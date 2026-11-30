@@ -48,6 +48,18 @@ async def _refresh_job() -> None:
         log.error("scryfall.refresh.failed", error=str(exc))
 
 
+async def _scanner_assets_job() -> None:
+    """Keep an installed scanner catalog current. A catalog nobody downloaded is left alone: the
+    first sync is something a person asks for, not a 70 MB surprise on a fresh install."""
+    try:
+        from src.scanner_assets import is_ready, sync_scanner_assets
+
+        if is_ready():
+            await sync_scanner_assets()
+    except Exception as exc:  # noqa: BLE001 - never let a scheduled job crash the loop
+        log.error("scanner.assets.refresh.failed", error=str(exc))
+
+
 async def _backup_job() -> None:
     settings = get_settings()
     if not settings.backup_dir:
@@ -74,6 +86,13 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
         id="scryfall_refresh",
         replace_existing=True,
     )
+    if settings.scanner_enabled:
+        _scheduler.add_job(
+            _scanner_assets_job,
+            IntervalTrigger(hours=refresh_hours),
+            id="scanner_assets",
+            replace_existing=True,
+        )
     # Scheduled on-disk backups are opt-in: a backup directory + a positive interval.
     if settings.backup_dir and settings.backup_interval_hours > 0:
         _scheduler.add_job(

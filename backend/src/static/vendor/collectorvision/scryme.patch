@@ -1,0 +1,57 @@
+--- a/scanner.worker.mjs
++++ b/scanner.worker.mjs
+@@ -735,6 +735,8 @@
+     const catalog = await BrowserCatalogV2.forGame("mtg", {
+       includeMetadata: false,
+       fetchImpl: (...args) => globalThis.fetch(...args),
++      // scryme: load the catalog from the feed the host page names (a same-origin mirror).
++      ...(catalogFeedUrl ? { feedUrl: catalogFeedUrl } : {}),
+     });
+     const expectedDimensions = this.manifest.catalog.dims;
+     if (catalog.dimension !== expectedDimensions) {
+@@ -1122,9 +1124,13 @@
+ // Message handler
+ // ---------------------------------------------------------------------------
+ 
++// scryme: optional catalog feed URL supplied by the host page in the "init" message.
++let catalogFeedUrl = null;
++
+ self.onmessage = async ({ data }) => {
+   try {
+     if (data.type === "init") {
++      catalogFeedUrl = typeof data.catalogFeedUrl === "string" ? data.catalogFeedUrl : null;
+       const enableWebGpu = data.enableWebGpu === true;
+       const disableReason = enableWebGpu ? webGpuDisableReason() : null;
+       const webgpuReady = enableWebGpu && !disableReason ? await configureWebGpu() : false;
+--- a/lib/collectorvision-catalog-v2.mjs
++++ b/lib/collectorvision-catalog-v2.mjs
+@@ -710,7 +710,7 @@
+ 
+   async #fetchGzipAsset(assetReference, label) {
+     validateAssetReference(assetReference, label);
+-    const url = new URL(assetReference.url);
++    const url = resolveAssetUrl(assetReference.url);
+     const compressed = await this.#fetchBytes(url);
+     if (compressed.byteLength !== assetReference.size) {
+       throw new CatalogV2Error(`asset size mismatch for ${label}`);
+@@ -1134,12 +1134,18 @@
+   }
+ }
+ 
++// scryme: asset URLs may be relative to the page's own origin (a same-origin mirror), which is
++// also exempt from the https requirement below so the scanner works on http://localhost.
++function resolveAssetUrl(value) {
++  return new URL(value, globalThis.location?.href);
++}
++
+ function validateAssetReference(reference, label) {
+   if (!isObject(reference) || typeof reference.url !== "string") {
+     throw new CatalogV2Error(`${label} is missing a valid url`);
+   }
+-  const url = new URL(reference.url);
+-  if (url.protocol !== "https:") {
++  const url = resolveAssetUrl(reference.url);
++  if (url.protocol !== "https:" && url.origin !== globalThis.location?.origin) {
+     throw new CatalogV2Error(`${label} must use https`);
+   }
+   if (!Number.isInteger(reference.size) || reference.size < 0) {

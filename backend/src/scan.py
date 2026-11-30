@@ -24,7 +24,9 @@ sitting unfiled. ``add_or_increment`` already keys on the full six-field key the
 unique constraint uses, and already bumps ``version`` for the concurrent-edit guard (#207), so
 reusing it keeps scans, manual adds and trade commits agreeing on what a stack is.
 
-Retries are handled a layer up, in the route, via the ``scan_batch`` replay record.
+Retries are handled by :func:`ingest_idempotent`, via the ``scan_batch`` replay record. Both
+callers — ``POST /api/v1/scan`` and the web scanner's ``POST /scan/commit`` — go through it, so a
+batch means the same thing whichever door it came in by.
 """
 
 from __future__ import annotations
@@ -32,17 +34,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.collection_edit import add_or_increment
 from src.importers.base import ImportRow
 from src.importers.matching import MatchedRow, match_rows
 from src.locations import find_or_create_location_by_name
-from src.models import Card, CollectionCard
+from src.models import Card, CollectionCard, ScanBatch
 
 # A scanner batch is a person holding a stack of cards, not a collection dump. The cap is a
 # guardrail against a client looping rather than a considered throughput limit.
 MAX_ROWS = 500
+
+# Longest idempotency key kept; anything past it is ignored rather than refused.
+MAX_KEY_LENGTH = 128
 
 _FINISHES = ("normal", "foil", "etched")
 
@@ -146,9 +152,9 @@ async def ingest_scan(
     contract the CSV importer offers.
 
     ``commit=False`` leaves the increments pending so the caller can commit them together with
-    something else. The route uses it to write the idempotency record in the *same* transaction as
-    the merge, which is what makes a duplicate batch key roll the whole thing back rather than
-    needing the applied rows to be un-applied afterwards.
+    something else. :func:`ingest_idempotent` uses it to write the idempotency record in the
+    *same* transaction as the merge, which is what makes a duplicate batch key roll the whole
+    thing back rather than needing the applied rows to be un-applied afterwards.
     """
     matched = await match_rows(session, rows)
     cards = await _display_names(session, matched)
@@ -207,3 +213,70 @@ async def ingest_scan(
         location=location,
         rows=results,
     )
+
+
+def report_payload(report: ScanReport, *, key: str | None) -> dict:
+    """A fresh ingest in the wire shape (``ScanOut`` in the API), which is also what is stored for
+    replay. One shape for both means a replayed answer cannot drift from a first answer."""
+    return {
+        "ok": True,
+        "replayed": False,
+        "idempotency_key": key,
+        "total_rows": report.total_rows,
+        "matched": report.matched,
+        "unmatched": report.unmatched,
+        "inserted": report.inserted,
+        "updated": report.updated,
+        "total_quantity": report.total_quantity,
+        "location": report.location,
+        "rows": [
+            {"index": r.index, "matched": r.matched, "method": r.method, "quantity": r.quantity,
+             "scryfall_id": r.scryfall_id, "name": r.name, "set": r.set_code,
+             "collector_number": r.collector_number}
+            for r in report.rows
+        ],
+    }
+
+
+async def _replay(session: AsyncSession, key: str) -> dict | None:
+    prior = await session.scalar(select(ScanBatch).where(ScanBatch.idempotency_key == key))
+    return None if prior is None else {**prior.response, "replayed": True}
+
+
+async def ingest_idempotent(
+    session: AsyncSession,
+    rows: list[ImportRow],
+    *,
+    location: str | None = None,
+    key: str | None = None,
+) -> dict:
+    """Apply a batch once per ``key``; a repeat returns the first answer with ``replayed: True``.
+
+    Without a key the batch is applied as given, which is the caller's choice to make.
+    """
+    key = (key or "").strip()[:MAX_KEY_LENGTH]
+    if not key:
+        return report_payload(await ingest_scan(session, rows, location=location), key=None)
+
+    replayed = await _replay(session, key)
+    if replayed is not None:
+        return replayed
+
+    # The merge and the record of having done it are one transaction. Checking for the key first
+    # (above) is only a fast path: two retries that race past that check both reach this commit,
+    # where the unique index lets exactly one through and rolls the other's increments back with
+    # it. Applying the batch and then discovering the key was taken would need the rows un-applied
+    # afterwards, and a compensating decrement is not something to get wrong in someone's
+    # collection.
+    report = await ingest_scan(session, rows, location=location, commit=False)
+    payload = report_payload(report, key=key)
+    session.add(ScanBatch(idempotency_key=key, response=payload))
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        replayed = await _replay(session, key)
+        if replayed is None:  # pragma: no cover - the index is the only source of this error
+            raise
+        return replayed
+    return payload

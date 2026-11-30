@@ -39,6 +39,7 @@ from src.routes import (
     prices,
     reusables,
     saved,
+    scan,
     search,
     sell,
     sets,
@@ -290,6 +291,7 @@ def create_app() -> FastAPI:
     app.include_router(sleeves.router)
     app.include_router(reusables.router)
     app.include_router(boxes.router)
+    app.include_router(scan.router)
 
     # Cached card images are served from the data volume.
     settings.image_cache_dir.mkdir(parents=True, exist_ok=True)

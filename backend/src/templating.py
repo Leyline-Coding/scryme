@@ -59,6 +59,8 @@ templates.env.filters["mana"] = mana_symbols
 templates.env.globals["set_symbol"] = set_symbol
 # True only in the desktop app (SCRYME_LAN_GUARD) — gates the "Share on LAN" affordance.
 templates.env.globals["lan_available"] = lambda: get_settings().lan_guard
+# False when SCRYME_SCANNER_ENABLED=false — hides the links to the card scanner (/scan).
+templates.env.globals["scanner_available"] = lambda: get_settings().scanner_enabled
 # Shown in the footer for quick reference.
 templates.env.globals["app_version"] = __version__
 

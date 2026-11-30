@@ -168,7 +168,18 @@ Tailwind · APScheduler · Docker + nginx.
 
 ## License
 
-See [LICENSE](LICENSE).
+scryme is licensed under the GNU General Public License v3.0 — see [LICENSE](LICENSE).
+
+The card scanner (`/scan`) includes code from
+[CollectorVision](https://github.com/HanClinto/CollectorVision), which is licensed under the GNU
+Affero General Public License v3.0, and downloads CollectorVision's recognition models (also
+AGPL-3.0) the first time it is used. GPLv3 permits this combination (section 13), but those files
+stay under the AGPL: **if you let other people use a scryme instance over a network, the AGPL
+requires you to offer them the source of that component**, including any changes you made to it.
+An unmodified scryme already does — the scanner page links to the source it serves, and this
+repository is the complete corresponding source. Set `SCRYME_SCANNER_ENABLED=false` to run without
+the scanner. Details and exact versions:
+[`backend/src/static/vendor/NOTICE.md`](backend/src/static/vendor/NOTICE.md).
 
 ## Disclaimer
 

@@ -35,6 +35,38 @@
     warmup: "Warming up",
   };
 
+  // Which way a camera faces, when the browser's label is one of Android's internal names
+  // ("Facing front:3", "camera2 1, facing back"), which mean little in a menu. Labels that are
+  // already written for people (iOS's "Back Ultra Wide Camera", a webcam's model name) do not
+  // match and are left alone.
+  function cameraFacing(label) {
+    const match = /\bfacing[\s:]*(front|user|back|rear|environment)\b/i.exec(label);
+    if (!match) return "";
+    return /front|user/i.test(match[1]) ? "Front" : "Back";
+  }
+
+  // The camera menu: "Front Camera" / "Back Camera", numbered from 1 in the order the browser
+  // lists them when a side has several lenses. Any other label is kept, minus the USB id some
+  // browsers append.
+  function cameraChoices(devices) {
+    const facings = devices.map((device) => cameraFacing(device.label || ""));
+    const totals = {};
+    facings.forEach((facing) => { totals[facing] = (totals[facing] || 0) + 1; });
+    const seen = {};
+    return devices.map((device, index) => {
+      const facing = facings[index];
+      let label;
+      if (facing) {
+        seen[facing] = (seen[facing] || 0) + 1;
+        label = facing + " Camera" + (totals[facing] > 1 ? " " + seen[facing] : "");
+      } else {
+        label = (device.label || "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").trim()
+          || "Camera " + (index + 1);
+      }
+      return { id: device.deviceId, label };
+    });
+  }
+
   function randomId() {
     // crypto.randomUUID needs a secure context; getRandomValues does not, and photo mode exists
     // precisely for pages that are not one.
@@ -287,12 +319,7 @@
         this.torchOn = false;
         // Device labels are only filled in once permission has been granted.
         const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-        this.cameras = devices
-          .filter((device) => device.kind === "videoinput")
-          .map((device, index) => ({
-            id: device.deviceId,
-            label: device.label || "Camera " + (index + 1),
-          }));
+        this.cameras = cameraChoices(devices.filter((device) => device.kind === "videoinput"));
         this.save();
         this.resetStreak();
         this.tick();

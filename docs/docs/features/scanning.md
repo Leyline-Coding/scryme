@@ -71,6 +71,9 @@ the cards twice.
 - One card at a time, filling a good part of the frame.
 - Even light, and tilt the card slightly if a sleeve or foil is throwing glare.
 - Upside-down and angled cards are fine.
+- If the picture is blurry, tap it where the card is to refocus. A browser has to allow a page to
+  do this, and today only Chrome on Android does; elsewhere, hold the card a little further away
+  or pick another camera from the menu.
 
 ## Phones and tablets: live camera needs HTTPS
 

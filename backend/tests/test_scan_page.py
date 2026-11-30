@@ -69,6 +69,19 @@ async def test_page_offers_the_download_before_the_scanner_is_set_up(client, tmp
 
 
 @pytest.mark.asyncio
+async def test_page_script_url_changes_with_the_script(client, tmp_path, monkeypatch):
+    """Static files are cached for a day, so the page's script URL has to change when it does."""
+    from src.routes import scan as scan_routes
+
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    monkeypatch.setattr(scan_routes, "_script_version", lambda: "abc123")
+    resp = await client.get("/scan")
+    assert '/static/scan.js?v=abc123"' in resp.text
+    monkeypatch.undo()
+    assert scan_routes._script_version() not in ("", "0")
+
+
+@pytest.mark.asyncio
 async def test_page_reports_a_ready_mirror_and_existing_locations(client, session, mirror):
     session.add(Box(name="Box <A>"))
     await session.commit()

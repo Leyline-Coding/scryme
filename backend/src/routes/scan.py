@@ -83,6 +83,20 @@ async def _location_names(session: AsyncSession) -> list[str]:
     return [*boxes, *binders]
 
 
+def _script_version() -> str:
+    """A token that changes whenever ``scan.js`` does, for the page's ``<script>`` URL.
+
+    Static files are cached for a day and are not fingerprinted, while the worker under
+    ``/scan/rt/`` always revalidates. Without this a browser could run yesterday's page script
+    against today's worker after an upgrade.
+    """
+    try:
+        stat = (STATIC_DIR / "scan.js").stat()
+    except OSError:
+        return "0"
+    return f"{stat.st_mtime_ns:x}-{stat.st_size:x}"
+
+
 @router.get("/scan", response_class=HTMLResponse, dependencies=[Depends(_require_enabled)])
 async def scan_page(request: Request, session: AsyncSession = Depends(get_session)) -> HTMLResponse:
     return templates.TemplateResponse(
@@ -96,6 +110,7 @@ async def scan_page(request: Request, session: AsyncSession = Depends(get_sessio
             # stack an edited one would.
             "condition_codes": _CONDITION_CODES,
             "runtime_url": scanner_assets.RUNTIME_URL,
+            "script_version": _script_version(),
             "max_rows": MAX_ROWS,
         },
     )

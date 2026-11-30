@@ -109,6 +109,10 @@
       cameraOn: false,
       torchAvailable: false,
       torchOn: false,
+      // Focus modes the open camera lets a page set (empty when the browser exposes none), and
+      // where the last tap landed, as fractions of the picture, for the ring drawn over it.
+      focusModes: [],
+      focusRing: { x: 0.5, y: 0.5, show: false },
       status: "",
       lastMatch: null,
       sound: saved.sound !== false,
@@ -317,6 +321,11 @@
         const capabilities = track.getCapabilities ? track.getCapabilities() : {};
         this.torchAvailable = Boolean(capabilities.torch);
         this.torchOn = false;
+        this.focusModes = Array.isArray(capabilities.focusMode) ? capabilities.focusMode : [];
+        if (this.focusModes.includes("continuous")) {
+          // Some phones open the camera with focus fixed; ask for autofocus where it can be asked.
+          track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+        }
         // Device labels are only filled in once permission has been granted.
         const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
         this.cameras = cameraChoices(devices.filter((device) => device.kind === "videoinput"));
@@ -337,7 +346,47 @@
         this.cameraOn = false;
         this.torchAvailable = false;
         this.torchOn = false;
+        this.focusModes = [];
+        this.focusRing.show = false;
         this.clearOverlay();
+      },
+
+      // Tap (or click) the picture to focus there. Focus is the camera's to control, and a page
+      // can only ask through the track's constraints, which today means Chrome on Android; other
+      // browsers expose nothing, so there the tap can only say so.
+      async focusAt(event) {
+        if (!this.cameraOn || !this._stream) return;
+        const box = this.$refs.video.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+        const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+        this.focusRing = { x, y, show: true };
+        window.clearTimeout(this._focusTimer);
+        this._focusTimer = window.setTimeout(() => { this.focusRing.show = false; }, 900);
+
+        const track = this._stream.getVideoTracks()[0];
+        const modes = this.focusModes;
+        const refocus = modes.includes("single-shot") ? "single-shot"
+          : modes.includes("continuous") ? "continuous" : "";
+        if (!track || !refocus) {
+          this.status = "This browser doesn't let a page focus the camera. Try holding the card "
+            + "a little further away, or pick another camera.";
+          return;
+        }
+        const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+        const point = capabilities.pointsOfInterest ? { pointsOfInterest: [{ x, y }] } : {};
+        try {
+          if (refocus === "continuous" && modes.includes("manual")) {
+            // No one-shot mode: leaving and re-entering autofocus makes the camera hunt again.
+            await track.applyConstraints({ advanced: [{ focusMode: "manual" }] });
+          }
+          await track.applyConstraints({ advanced: [{ ...point, focusMode: refocus }] });
+          this.status = refocus === "single-shot"
+            ? "Focus set. Tap the picture again to refocus."
+            : "Refocusing.";
+        } catch (error) {
+          this.status = "The camera would not refocus.";
+        }
       },
 
       async switchCamera() {

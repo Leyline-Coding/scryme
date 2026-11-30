@@ -377,15 +377,17 @@ function lockDownWebContents(contents) {
 app.on("web-contents-created", (_event, contents) => lockDownWebContents(contents));
 
 // Web permissions are denied unless security.js allows them for the app's own origin (clipboard
-// write for the copy buttons, notifications for alerts). No camera, microphone, geolocation,
-// device access, or protocol-handler launches from page content.
+// write for the copy buttons, notifications for alerts, the camera — video only — for the card
+// scanner). No microphone, geolocation, device access, or protocol-handler launches from page
+// content.
 function lockDownPermissions(ses) {
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     const origin = (details && details.requestingUrl) || (contents && contents.getURL()) || "";
-    callback(policy.permissionAllowed(permission, origin, appOrigin));
+    callback(policy.permissionAllowed(permission, origin, appOrigin, details));
   });
-  ses.setPermissionCheckHandler((contents, permission, requestingOrigin) =>
-    policy.permissionAllowed(permission, requestingOrigin || (contents && contents.getURL()) || "", appOrigin));
+  ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    policy.permissionAllowed(
+      permission, requestingOrigin || (contents && contents.getURL()) || "", appOrigin, details));
   ses.setDevicePermissionHandler(() => false);
 }
 

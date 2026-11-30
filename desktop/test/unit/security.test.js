@@ -66,6 +66,27 @@ test("permissions are denied by default and granted only to the app origin", () 
   assert.equal(policy.permissionAllowed("notifications", ORIGIN, null), false);
 });
 
+test("the camera is granted to the app origin for video only", () => {
+  // Electron describes a request with `mediaTypes` and a check with `mediaType`.
+  assert.equal(policy.permissionAllowed("media", `${ORIGIN}/scan`, ORIGIN, { mediaTypes: ["video"] }), true);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaType: "video" }), true);
+
+  // Never the microphone, alone or riding along with the camera.
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaTypes: ["audio"] }), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaTypes: ["video", "audio"] }), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaType: "audio" }), false);
+
+  // A request that does not say what it wants is not assumed to want the camera.
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaType: "unknown" }), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, { mediaTypes: [] }), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN, {}), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, ORIGIN), false);
+
+  // And never to anything but the app itself.
+  assert.equal(policy.permissionAllowed("media", "https://example.com", ORIGIN, { mediaTypes: ["video"] }), false);
+  assert.equal(policy.permissionAllowed("media", ORIGIN, null, { mediaTypes: ["video"] }), false);
+});
+
 test("backend environment drops inherited SCRYME_* settings except the allow-list", () => {
   const env = policy.backendEnv({
     PATH: "/usr/bin",

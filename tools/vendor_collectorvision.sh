@@ -10,7 +10,7 @@
 #                           which downloads the matching .wasm binary at run time
 #
 # scryme.patch holds the local changes (documented in NOTICE.md). If it stops applying after a
-# bump, the upstream code moved: re-make the same two changes by hand and regenerate the patch.
+# bump, the upstream code moved: re-make the same changes by hand and regenerate the patch.
 set -euo pipefail
 
 COLLECTORVISION_COMMIT="5b562f4ec62fed6938891c4f2209426ff5a07c0a"

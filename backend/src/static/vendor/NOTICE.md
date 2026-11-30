@@ -39,6 +39,8 @@ marked with a `// scryme:` comment in the file:
   loaded from this instance instead of the upstream host.
 - `collectorvision-catalog-v2.mjs` accepts catalog file URLs on the page's own origin (relative, and
   over plain http) in addition to absolute https URLs. Size and sha256 verification are unchanged.
+  It also verifies sha256 with a JavaScript implementation when `crypto.subtle` is missing, which
+  it is outside a secure context (a phone reaching the instance over plain http).
 - Upstream's `__BUILD_ID__` placeholder is replaced with the commit id above.
 
 The ONNX Runtime Web files are unmodified.

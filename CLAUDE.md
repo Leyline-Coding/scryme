@@ -168,7 +168,7 @@ attribute or `tojson|forceescape`. AI is disabled outright in read-only mode. We
 carry a statement timeout (`SCRYME_STATEMENT_TIMEOUT_MS`).
 
 **Web scanner (`/scan`).** Card recognition runs in the browser, in CollectorVision's scanner
-worker (AGPL-3.0, vendored under `static/vendor/collectorvision` at a pinned commit with the two
+worker (AGPL-3.0, vendored under `static/vendor/collectorvision` at a pinned commit with the
 small changes in `scryme.patch`; regenerate with `tools/vendor_collectorvision.sh`, never by hand).
 The models, the ONNX Runtime `.wasm` and the card catalog are **not** in git: `scanner_assets.py`
 mirrors them into `<data_dir>/scanner/`, sha256-verified, on first use and then daily. `/scan/rt/`

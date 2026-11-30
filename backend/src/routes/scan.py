@@ -16,7 +16,7 @@ and shares :func:`src.scan.ingest_idempotent`, so both doors mean the same thing
 **One URL prefix serves two directories.** ``/scan/rt/`` resolves a path against the vendored
 code first and the mirrored data second. Upstream's modules find each other, the ONNX Runtime
 binary and the models by relative URL; overlaying the two trees at one prefix keeps that layout
-intact, which is why the vendored files need only the two small changes in ``scryme.patch``.
+intact, which is why the vendored files need only the small changes in ``scryme.patch``.
 
 **Only an allowlist of file types is served** from that prefix. The data directory also holds
 state and half-written downloads, and a file route that serves "whatever is there" is one bug away

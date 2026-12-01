@@ -82,6 +82,7 @@ nav:
       - Decks: features/decks.md
       - AI Assistant: features/ai.md
       - Binders: features/binders.md
+      - Scanning Cards: features/scanning.md
       - Storage Locations: features/locations.md
       - Set Completion & Calendar: features/sets.md
       - Graded Cards: features/grading.md

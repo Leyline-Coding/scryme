@@ -47,6 +47,10 @@
         💾 Backup &amp; restore<span class="block text-xs text-muted">Download / restore / schedule</span></a>
       <a href="/admin" class="rounded-lg bg-surface ring-1 ring-edge hover:ring-accent px-3 py-2.5">
         📊 Status<span class="block text-xs text-muted">Ingest + image cache</span></a>
+      {% if scanner_available() %}
+      <a href="/scan" class="rounded-lg bg-surface ring-1 ring-edge hover:ring-accent px-3 py-2.5">
+        📷 Scan cards<span class="block text-xs text-muted">Add cards with a camera</span></a>
+      {% endif %}
       {% if lan_on %}
       <a href="/lan" class="rounded-lg bg-surface ring-1 ring-edge hover:ring-accent px-3 py-2.5">
         📡 Share on LAN<span class="block text-xs text-muted">Pair a device</span></a>

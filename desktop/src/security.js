@@ -52,13 +52,32 @@ function frameNavigationAllowed(raw, appOrigin) {
   return Boolean(url && url.protocol === "about:" && (url.pathname === "blank" || url.pathname === "srcdoc"));
 }
 
-// Deny-by-default web permissions. The UI needs exactly two: copy buttons call
-// navigator.clipboard.writeText (settings / pairing / share links) and saved-search + price alerts
-// raise a Notification. Both are granted to the app's own origin only.
+// Deny-by-default web permissions. The UI needs exactly three: copy buttons call
+// navigator.clipboard.writeText (settings / pairing / share links), saved-search + price alerts
+// raise a Notification, and the card scanner (/scan) opens the camera. All are granted to the
+// app's own origin only.
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "notifications"]);
 
-function permissionAllowed(permission, requestingUrl, appOrigin) {
-  return ALLOWED_PERMISSIONS.has(permission) && isAppUrl(requestingUrl, appOrigin);
+// What a "media" permission is being asked for. Electron reports it as `mediaTypes` (an array) on
+// a request and as `mediaType` (one value, possibly "unknown") on a check.
+function mediaKinds(details) {
+  if (!details) return [];
+  if (Array.isArray(details.mediaTypes)) return details.mediaTypes;
+  return details.mediaType ? [details.mediaType] : [];
+}
+
+// The scanner reads card images from the camera and nothing else, so "media" means video and only
+// video: a request that also asks for audio is refused whole rather than granted in part, and one
+// that does not say what it wants is refused too.
+function cameraOnly(details) {
+  const kinds = mediaKinds(details);
+  return kinds.length > 0 && kinds.every((kind) => kind === "video");
+}
+
+function permissionAllowed(permission, requestingUrl, appOrigin, details) {
+  if (!isAppUrl(requestingUrl, appOrigin)) return false;
+  if (permission === "media") return cameraOnly(details);
+  return ALLOWED_PERMISSIONS.has(permission);
 }
 
 // SCRYME_* variables the desktop backend may inherit from the launching environment. These are

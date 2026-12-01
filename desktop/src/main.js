@@ -387,7 +387,7 @@ function lockDownPermissions(ses) {
   });
   ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
     policy.permissionAllowed(
-      permission, requestingOrigin || (contents && contents.getURL()) || "", appOrigin, details));
+      permission, requestingOrigin || contents?.getURL() || "", appOrigin, details));
   ses.setDevicePermissionHandler(() => false);
 }
 

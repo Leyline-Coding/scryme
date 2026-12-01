@@ -60,7 +60,7 @@
         seen[facing] = (seen[facing] || 0) + 1;
         label = facing + " Camera" + (totals[facing] > 1 ? " " + seen[facing] : "");
       } else {
-        label = (device.label || "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").trim()
+        label = (device.label || "").trim().replace(/\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "").trim()
           || "Camera " + (index + 1);
       }
       return { id: device.deviceId, label };
@@ -82,7 +82,8 @@
     try {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
       return saved && typeof saved === "object" ? saved : {};
-    } catch (_error) {
+    } catch {
+      // Storage is blocked or holds something unreadable: start with an empty tray.
       return {};
     }
   }
@@ -101,7 +102,7 @@
       errorMessage: "",
 
       canLive: Boolean(
-        window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia,
+        window.isSecureContext && navigator.mediaDevices?.getUserMedia,
       ),
       mode: "photo",
       cameras: [],
@@ -163,12 +164,12 @@
         document.addEventListener("visibilitychange", () => {
           if (document.hidden) this.stopCamera();
         });
-        this.describe(this.tray.map((row) => row.id));
+        void this.describe(this.tray.map((row) => row.id));
         if (this.assets.progress.state === "running") {
           this.phase = "downloading";
           this.pollAssets();
         } else if (this.assets.ready) {
-          this.startWorker();
+          void this.startWorker();
         }
       },
 
@@ -204,7 +205,7 @@
           } else if (progress.state === "error") {
             this.fail(new Error(progress.message || "The download failed."));
           } else if (this.assets.ready) {
-            this.startWorker();
+            void this.startWorker();
           } else {
             this.phase = "setup";
           }
@@ -278,7 +279,7 @@
       fail(error) {
         this.stopCamera();
         this.phase = "error";
-        this.errorMessage = (error && error.message) || String(error);
+        this.errorMessage = error?.message || String(error);
       },
 
       async detail(response) {
@@ -305,7 +306,7 @@
         try {
           this._stream = await navigator.mediaDevices.getUserMedia(constraints);
         } catch (error) {
-          this.status = error && error.name === "NotAllowedError"
+          this.status = error?.name === "NotAllowedError"
             ? "Camera access was refused. Allow it for this site, or use photo mode."
             : "No camera could be opened. You can still use photo mode.";
           return;
@@ -358,16 +359,19 @@
         if (!this.cameraOn || !this._stream) return;
         const box = this.$refs.video.getBoundingClientRect();
         if (!box.width || !box.height) return;
-        const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-        const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+        // A keyboard activation carries no position (detail is 0): focus on the middle.
+        const pointed = event.detail !== 0;
+        const x = pointed ? Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) : 0.5;
+        const y = pointed ? Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)) : 0.5;
         this.focusRing = { x, y, show: true };
         window.clearTimeout(this._focusTimer);
         this._focusTimer = window.setTimeout(() => { this.focusRing.show = false; }, 900);
 
         const track = this._stream.getVideoTracks()[0];
         const modes = this.focusModes;
-        const refocus = modes.includes("single-shot") ? "single-shot"
-          : modes.includes("continuous") ? "continuous" : "";
+        let refocus = "";
+        if (modes.includes("single-shot")) refocus = "single-shot";
+        else if (modes.includes("continuous")) refocus = "continuous";
         if (!track || !refocus) {
           this.status = "This browser doesn't let a page focus the camera. Try holding the card "
             + "a little further away, or pick another camera.";
@@ -384,7 +388,8 @@
           this.status = refocus === "single-shot"
             ? "Focus set. Tap the picture again to refocus."
             : "Refocusing.";
-        } catch (error) {
+        } catch {
+          // The camera refused the constraint; nothing is broken, the picture just stays as it is.
           this.status = "The camera would not refocus.";
         }
       },
@@ -396,12 +401,13 @@
       },
 
       async toggleTorch() {
-        const track = this._stream && this._stream.getVideoTracks()[0];
+        const track = this._stream?.getVideoTracks()[0];
         if (!track) return;
         try {
           await track.applyConstraints({ advanced: [{ torch: !this.torchOn }] });
           this.torchOn = !this.torchOn;
-        } catch (_error) {
+        } catch {
+          // The camera advertised a light it will not switch: stop offering the button.
           this.torchAvailable = false;
         }
       },
@@ -430,7 +436,7 @@
       },
 
       async onPhoto(event) {
-        const file = event.target.files && event.target.files[0];
+        const file = event.target.files?.[0];
         event.target.value = "";
         if (!file || this.phase !== "ready" || this._busy) return;
         let bitmap;
@@ -496,7 +502,9 @@
         this._streak.push({ key, result });
         if (this._streak.length < MATCH_STREAK) return;
 
-        const best = this._streak.reduce((a, b) => (b.result.score > a.result.score ? b : a));
+        const best = this._streak.reduce(
+          (a, b) => (b.result.score > a.result.score ? b : a), this._streak[0],
+        );
         this._streak = [];
         if (key === this._lastKey) {
           this.status = "Already added. Take it out of view to scan another copy.";
@@ -595,29 +603,34 @@
           this.tray.unshift({
             key: randomId(), id, quantity: 1, finish: this.finish, card: null, unknown: false,
           });
-          this.describe([id]);
+          void this.describe([id]);
         }
         this.save();
       },
 
       async describe(ids) {
         const unique = Array.from(new Set(ids));
+        const batches = [];
         for (let start = 0; start < unique.length; start += LOOKUP_BATCH) {
-          const batch = unique.slice(start, start + LOOKUP_BATCH);
-          const query = batch.map((id) => "id=" + encodeURIComponent(id)).join("&");
-          try {
-            const response = await fetch("/scan/lookup?" + query);
-            if (!response.ok) continue;
-            const body = await response.json();
-            const cards = new Map(body.cards.map((card) => [card.scryfall_id, card]));
-            const unknown = new Set(body.unknown);
-            this.tray.forEach((row) => {
-              if (cards.has(row.id)) this.applyCard(row, cards.get(row.id));
-              else if (unknown.has(row.id)) row.unknown = true;
-            });
-          } catch (_error) {
-            // offline or interrupted: rows keep their placeholder and can still be removed
-          }
+          batches.push(unique.slice(start, start + LOOKUP_BATCH));
+        }
+        await Promise.all(batches.map((batch) => this.describeBatch(batch)));
+      },
+
+      async describeBatch(batch) {
+        const query = batch.map((id) => "id=" + encodeURIComponent(id)).join("&");
+        try {
+          const response = await fetch("/scan/lookup?" + query);
+          if (!response.ok) return;
+          const body = await response.json();
+          const cards = new Map(body.cards.map((card) => [card.scryfall_id, card]));
+          const unknown = new Set(body.unknown);
+          this.tray.forEach((row) => {
+            if (cards.has(row.id)) this.applyCard(row, cards.get(row.id));
+            else if (unknown.has(row.id)) row.unknown = true;
+          });
+        } catch {
+          // Offline or interrupted: rows keep their placeholder and can still be removed.
         }
       },
 

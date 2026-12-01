@@ -130,6 +130,12 @@ MANIFEST = {
 }
 
 
+# Said wherever the feed's structure is not what this code was written against.
+_BAD_FEED = "the catalog feed is not in the expected shape"
+# The log event for a sync that did not finish, whichever layer noticed.
+_FAILED_EVENT = "scanner.assets.failed"
+
+
 class ScannerAssetError(RuntimeError):
     """The mirror could not be brought up to date; whatever was there before is untouched."""
 
@@ -275,10 +281,10 @@ def _feed_references(entry: dict) -> Iterator[dict]:
     for block in blocks:
         assets = block.get("assets") if isinstance(block, dict) else None
         if not isinstance(assets, dict):
-            raise ScannerAssetError("the catalog feed is not in the expected shape")
+            raise ScannerAssetError(_BAD_FEED)
         for reference in assets.values():
             if not isinstance(reference, dict):
-                raise ScannerAssetError("the catalog feed is not in the expected shape")
+                raise ScannerAssetError(_BAD_FEED)
             yield reference
 
 
@@ -345,7 +351,7 @@ async def _fetch_feed(client: httpx.AsyncClient) -> dict:
     except ValueError as exc:
         raise ScannerAssetError("the catalog feed is not valid JSON") from exc
     if not isinstance(feed, dict):
-        raise ScannerAssetError("the catalog feed is not in the expected shape")
+        raise ScannerAssetError(_BAD_FEED)
     return feed
 
 
@@ -433,11 +439,11 @@ async def sync_scanner_assets(
             result = await _sync(client, base)
         except ScannerAssetError as exc:
             _set_progress(state="error", message=str(exc))
-            log.error("scanner.assets.failed", error=str(exc))
+            log.error(_FAILED_EVENT, error=str(exc))
             raise
         except OSError as exc:
             _set_progress(state="error", message=f"could not write scanner data: {exc}")
-            log.error("scanner.assets.failed", error=str(exc))
+            log.error(_FAILED_EVENT, error=str(exc))
             raise ScannerAssetError(f"could not write scanner data: {exc}") from exc
         finally:
             if owns_client:
@@ -457,7 +463,7 @@ async def _background_sync() -> None:
     except ScannerAssetError:
         pass  # logged, and recorded in the progress the page is polling
     except Exception as exc:  # noqa: BLE001 - a background task has nobody to raise to
-        log.error("scanner.assets.failed", error=str(exc))
+        log.error(_FAILED_EVENT, error=str(exc))
         _set_progress(state="error", message="The download failed unexpectedly.")
 
 

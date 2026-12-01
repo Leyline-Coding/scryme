@@ -46,7 +46,7 @@
   </section>
 
   <section x-show="phase === 'loading'" class="mt-6 max-w-2xl rounded-xl bg-surface ring-1 ring-edge p-5">
-    <h2 class="font-semibold" x-text="loadMessage + '…'"></h2>
+    <h2 class="font-semibold"><span x-text="loadMessage"></span>…</h2>
     <div class="mt-3 h-2 rounded-full bg-surface-3 overflow-hidden">
       <div class="h-full bg-accent transition-all" :style="{ width: Math.round(loadRatio * 100) + '%' }"></div>
     </div>
@@ -89,9 +89,11 @@
 
       <div x-show="mode === 'live'" class="mt-3">
         <div class="relative rounded-xl overflow-hidden bg-black ring-1 ring-edge">
-          <video x-ref="video" playsinline muted @click="focusAt($event)"
-                 :class="cameraOn ? 'cursor-crosshair' : ''"
-                 class="block w-full h-auto min-h-48"></video>
+          <video x-ref="video" playsinline muted class="block w-full h-auto min-h-48"></video>
+          {# A real button over the picture, so focusing works from the keyboard as well as by tap. #}
+          <button type="button" x-show="cameraOn" x-cloak @click="focusAt($event)"
+                  aria-label="Focus the camera"
+                  class="absolute inset-0 h-full w-full cursor-crosshair bg-transparent"></button>
           <canvas x-ref="overlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
           <span x-show="focusRing.show" x-cloak aria-hidden="true"
                 :style="{ left: (focusRing.x * 100) + '%', top: (focusRing.y * 100) + '%' }"
@@ -128,7 +130,7 @@
         </label>
       </div>
 
-      <p class="mt-3 text-sm text-muted" role="status" aria-live="polite" x-text="status"></p>
+      <output class="mt-3 block text-sm text-muted" aria-live="polite" x-text="status"></output>
     </section>
 
     <section>
@@ -251,10 +253,11 @@
   </div>
 
   {# --- wrong-printing picker -------------------------------------------------------------------- #}
-  <div x-show="picker.open" x-transition.opacity @keydown.escape.window="picker.open = false"
-       class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-6">
-    <div @click.outside="picker.open = false" role="dialog" aria-modal="true" aria-label="Choose a printing"
-         class="w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-bg ring-1 ring-edge p-4">
+  <dialog :open="picker.open" x-show="picker.open" x-cloak x-transition.opacity aria-label="Choose a printing"
+          @keydown.escape.window="picker.open = false"
+          @click.self="picker.open = false" @keydown.escape="picker.open = false"
+          class="fixed inset-0 z-50 m-0 h-full w-full max-h-none max-w-none border-0 flex items-end sm:items-center justify-center bg-black/60 text-fg p-0 sm:p-6">
+    <div class="w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-bg ring-1 ring-edge p-4">
       <div class="flex items-center">
         <h2 class="font-semibold">Choose the printing</h2>
         <button type="button" @click="picker.open = false" aria-label="Close"
@@ -277,7 +280,7 @@
         </template>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <p class="mt-10 text-xs text-muted">
     Card recognition by <a href="https://github.com/HanClinto/CollectorVision" rel="noopener" class="underline">CollectorVision</a>

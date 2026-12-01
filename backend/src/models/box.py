@@ -9,9 +9,10 @@ from __future__ import annotations
 import datetime
 
 from sqlalchemy import DateTime, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from src.db import Base
+from src.models.location import Location
 
 
 class Box(Base):
@@ -21,4 +22,13 @@ class Box(Base):
     name: Mapped[str] = mapped_column(String(128), unique=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    location: Mapped[Location] = relationship(
+        "Location",
+        primaryjoin=lambda: (
+            (Box.id == foreign(Location.foreign_id)) &
+            (Location.type == "box")
+        ),
+        uselist=False,
+        viewonly=True,
     )

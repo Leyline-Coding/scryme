@@ -43,15 +43,13 @@ async def rename_binder(session: AsyncSession, binder: Binder, name: str) -> str
     return binder.name
 
 
-async def delete_binder(session: AsyncSession, binder_id: int) -> None:
+async def delete_binder(session: AsyncSession, binder: Binder) -> None:
     ''' When a binder is deleted, all the cards that point to that location are moved to the
     parent object (unfiled is the root). '''
-    binder = await session.get(Binder, binder_id)
-    collection_cards = await get_all_binder_cards(session, binder_id)
-    if binder:
-        await move_stacks_location(session, [c.id for c in collection_cards], None)
-        await session.delete(binder)
-        await session.commit()
+    collection_cards = await get_all_binder_cards(session, binder.id)
+    await move_stacks_location(session, [c.id for c in collection_cards], None)
+    await session.delete(binder)
+    await session.commit()
 
 
 async def get_all_binder_cards(session: AsyncSession, binder_id: int) -> list[CollectionCard]:

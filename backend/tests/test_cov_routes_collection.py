@@ -231,22 +231,6 @@ async def test_bulk_no_ids(client):
     assert resp.status_code == 303
 
 
-# --- locations redirect + boxes -----------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_box_new_rename_delete(client, session):
-    from src.models.box import Box
-    new = await client.post("/collection/boxes/new", data={"name": "New Box"},
-                            follow_redirects=False)
-    assert new.status_code == 303
-    box_id = await session.scalar(select(Box.id).where(Box.name == "New Box"))
-
-    dele = await client.post(f"/collection/boxes/{box_id}/delete", follow_redirects=False)
-    assert dele.status_code == 303
-
-
-
 # --- read-only guards ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
@@ -263,8 +247,6 @@ async def test_read_only_blocks(client, session, monkeypatch):
         ("/collection/stack/1/grade", {"company": "PSA"}),
         ("/collection/stack/1/grade/clear", {}),
         ("/collection/bulk", {"bulk_action": "add"}),
-        ("/collection/boxes/new", {"name": "x"}),
-        ("/collection/boxes/1/delete", {}),
     ]:
         resp = await client.post(url, data=data)
         assert resp.status_code == 403, url

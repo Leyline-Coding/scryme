@@ -21,16 +21,23 @@
 {# Boxes — the physical bulk-storage containers you create here. #}
 <section class="mb-8">
   {% if unfiled and unfiled_card_count > 0 %}
-  <div class="mt-1 mb-3 p-2 pl-4 pr-4 rounded border border-amber-800/50 bg-amber-950/90 text-xs">
+  <div class="mb-3 rounded-lg bg-amber-500/10 ring-1 ring-amber-500/40 px-3 py-2 text-xs text-amber-500">
     <span>{{ unfiled_card_count }} card{{ 's' if unfiled_card_count != 1 else '' }} ({{ unfiled_stack_count }} distinct) are currently unfiled.</span>
     <a href="/search?q=loc%3A%22unfiled%22&scope=collection" class="underline text-accent hover:text-fg">View them</a>.
-    <form name="unfiled_location_select" hx-post="/collection/bulk" hx-trigger="hiddenChange" class="w-max inline-block ml-2 text-inherit">
+    <form name="unfiled_location_select" hx-post="/collection/bulk" hx-trigger="hiddenChange" class="w-max inline-block ml-2 text-fg">
       <input type="hidden" name="bulk_action" value="location"/>
       <input type="hidden" name="refresh" value="True"/>
       {% for u in unfiled %}
       <input type="hidden" name="stack_ids" value="{{u.id}}"/>
       {%endfor%}
-      {{ locations_select.render(grouped_locations, name="bulk_location_id", label="Move to ...", onchange="document.querySelector('form[name=\"unfiled_location_select\"]').dispatchEvent(new Event('hiddenChange'))", class="rounded-full bg-accent border border-edge hover:border-accent px-1.5 py-1 text-sm max-w-[10rem] overflow_hidden whitespace-nowrap") }}
+      {{ locations_select.render(
+        grouped_locations,
+        name="bulk_location_id",
+        label="Move To",
+        icon="fa-solid fa-compass",
+        onchange="document.querySelector('form[name=\"unfiled_location_select\"]').dispatchEvent(new Event('hiddenChange'))",
+        class="rounded-full bg-accent border border-edge hover:border-accent px-1.5 py-1 text-sm max-w-[10rem] overflow_hidden whitespace-nowrap"
+      ) }}
     </form>
   </div>
   {% endif %}
@@ -39,8 +46,8 @@
     {{ list_sorting.controls("/collection/locations", sort_by, sort_dir, sort_by_quantity=True) }}
     {% if not read_only %}
     <div class="flex justify-start md:justify-end gap-2 mb-4">
-      <form method="post" action="/collection/boxes/new" class="flex gap-2">
-        <input type="text" name="name" required placeholder="New box name"
+      <form hx-put="/boxes" hx-headers='{"X-Refresh-Page": "true"}' class="flex gap-2">
+        <input type="text" name="name" required placeholder="New box name" autocomplete="off"
               class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 text-sm hover:border-accent " />
         <button class="rounded-full bg-accent text-accent-fg px-3 py-2 text-sm font-medium"><i class="fa-solid fa-plus"></i> Add box</button>
       </form>
@@ -74,7 +81,7 @@
       </div>
       <div>
         {% if not read_only %}
-        <form method="post" action="/collection/boxes/{{ b.id }}/delete" class="shrink-0" @click.stop
+        <form hx-delete="/boxes/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}' class="shrink-0" @click.stop
               data-confirm="Delete box {{ b.name }}? Its cards become unfiled."
               onsubmit="return confirm(this.dataset.confirm)">
           <button class="text-muted hover:text-rose-500 tap" title="Delete"><i class="fa-solid fa-trash"></i></button>

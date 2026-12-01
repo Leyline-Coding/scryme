@@ -15,10 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.box_service import (
-    create_box,
-    delete_box,
-)
+
 from src.card import _image
 from src.collection_edit import (
     _CONDITION_CODES,
@@ -434,7 +431,7 @@ async def bulk(
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag)
         elif bulk_action == "tag-remove" and tag.strip():
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag, remove=True)
-        elif (bulk_action == "location") and bulk_location_id:
+        elif (bulk_action == "location"): # and bulk_location_id #location is nullable
             await move_stacks_location(
                 session, stack_ids=stack_ids, location_id=int(bulk_location_id)
             )
@@ -445,21 +442,3 @@ async def bulk(
     params = urlencode({"q": q, "scope": scope, "sort": sort, "dir": dir})
     return RedirectResponse(url=f"/search?{params}", status_code=303)
 
-
-
-@router.post("/collection/boxes/new")
-async def new_box(
-    name: str = Form(""), session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
-    _guard_writable()
-    await create_box(session, name)
-    return RedirectResponse(url='/collection/locations', status_code=303)
-
-
-@router.post("/collection/boxes/{box_id}/delete")
-async def delete_box_route(
-    box_id: int, session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
-    _guard_writable()
-    await delete_box(session, box_id)
-    return RedirectResponse(url='/collection/locations', status_code=303)

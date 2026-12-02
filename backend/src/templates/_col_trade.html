@@ -14,10 +14,12 @@
   
     {% if not read_only %}
     <form method="post" action="/trade/pools" class="flex justify-start md:justify-end gap-2 mb-4">
-      <input name="name" placeholder="Name, e.g. Friday night trade" required
-              class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 w-40 min-w-40 text-sm hover:border-accent" /></label>
-      <input name="partner" placeholder="who (optional)"
-              class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 w-40 min-w-40 text-sm hover:border-accent" /></label>
+      <label for="trade-pool-name" class="sr-only">Trade name</label>
+      <input id="trade-pool-name" name="name" placeholder="Name, e.g. Friday night trade" required
+              class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 w-40 min-w-40 text-sm hover:border-accent" />
+      <label for="trade-pool-partner" class="sr-only">Trading partner (optional)</label>
+      <input id="trade-pool-partner" name="partner" placeholder="who (optional)"
+              class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 w-40 min-w-40 text-sm hover:border-accent" />
       <button type="submit" class="rounded-full bg-accent text-accent-fg px-4 py-2 text-sm font-medium hover:opacity-90 whitespace-nowrap">
         <i class="fa-solid fa-plus"></i> Start a trade
       </button>

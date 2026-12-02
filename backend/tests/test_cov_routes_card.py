@@ -77,12 +77,12 @@ async def test_price_rows_name_every_source_and_flag_the_preferred_one(session, 
                                  {"label": "✦ foil", "amount": 25.0, "currency": "usd"}]
     assert rows[1]["prices"][0] == {"label": "normal", "amount": 2.5, "currency": "usd"}
     assert c.market_prices == before          # building the rows must not rewrite the card
-    assert "ManaPool" in card_route._chart_source_note(_req(), rows)
+    assert "ManaPool" in card_route._chart_source_note(rows)
 
     # With TCGplayer preferred the chips and the chart agree, so there is nothing to explain.
     rows = card_route._price_rows(_req(), c)
     assert rows[0]["code"] == "tcgplayer" and rows[0]["preferred"]
-    assert card_route._chart_source_note(_req(), rows) is None
+    assert card_route._chart_source_note(rows) is None
 
     # A converted currency converts every source; without a rate the amount stays, honestly, USD.
     monkeypatch.setitem(card_route.fx.FX_RATES, "cad", 1.4)

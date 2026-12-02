@@ -46,12 +46,13 @@
           hx-on::config-request="event.detail.parameters = { name: this.value }"
           @htmx:after-request="
             if ($event.detail.successful) {
+              $el.value = '';
               locations.push(JSON.parse($event.detail.xhr.responseText));
             }
           "
           @keydown.stop
           hx-swap="none"
-          hx-trigger="blur, keyup[key=='Enter']"
+          hx-trigger="keyup[key=='Enter']"
           autocomplete="off"
           autofocus
         />

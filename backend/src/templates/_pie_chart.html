@@ -3,8 +3,7 @@
    identified by colour alone. #}
 {% macro pie_chart(data, id, width=150, colors=None) %}
   <div class="relative mx-auto block" style="width: {{width}}px; height: {{width}}px;">
-    <canvas id="{{ id }}" width="{{width}}" height="{{width}}" class="max-w-[{{width}}px] mx-auto"
-            role="img" aria-label="Pie chart; the values are listed below."></canvas>
+    <canvas id="{{ id }}" width="{{width}}" height="{{width}}" class="max-w-[{{width}}px] mx-auto">Pie chart; the values are listed below.</canvas>
   </div>
   <ul id="{{ id }}-legend" class="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs"></ul>
   <script>

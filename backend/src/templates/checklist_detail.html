@@ -33,8 +33,9 @@
   {% if cov.rows %}
   <ul class="divide-y divide-edge rounded-xl bg-surface ring-1 ring-edge overflow-hidden mb-6">
     {% for r in cov.rows %}
-    <li class="px-4 py-2 text-sm {% if not r.matched %}text-amber-500{% endif %}{% if r.scryfall_id %} cursor-pointer"
-          @click="window.location.href = url"{% else %}"{% endif %} x-data="{ {% if r.scryfall_id %}url: '/card/{{ r.scryfall_id }}'{% endif %}}">
+    {# The row's click-through is a real link stretched over the row (after:inset-0), so it is
+       reachable by keyboard; the buttons sit above it (relative z-10). #}
+    <li class="relative px-4 py-2 text-sm {% if not r.matched %}text-amber-500{% endif %}">
       <div class="flex items-center gap-3">
         <span class="w-5 shrink-0 text-center">
           {% if r.owned %}
@@ -47,23 +48,22 @@
           </span>
           {% endif %}
         </span>
-        <span id="card-name-{{r.item_id}}" {% if not r.scryfall_id %}title="Not found in the card database"{% endif %}>{{ r.name }}</span>
+        <span id="card-name-{{r.item_id}}" {% if not r.scryfall_id %}title="Not found in the card database"{% endif %}>{% if r.scryfall_id %}<a href="/card/{{ r.scryfall_id }}" class="after:absolute after:inset-0 after:content-['']">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</span>
         {% if not read_only %}
         <button type="button" 
                 hx-get="/checklists/{{ cov.checklist.id }}/items/{{ r.item_id }}/edit-name"
                 hx-target="#card-name-{{r.item_id}}"
                 hx-swap="innerHTML"
                 hx-trigger="click"
-                class="mr-auto text-muted hover:text-accent"
-                @click.stop>
+                class="relative z-10 mr-auto text-muted hover:text-accent">
           <i class="fa-solid fa-pen"></i>
         </button>
         {% endif %}
         {% if not r.matched %}<span class="text-xs shrink-0">unrecognized</span>
         {% elif not r.owned %}<span class="text-xs text-muted shrink-0">missing</span>{% endif %}
         {% if not read_only %}
-        <button type="button" title="Remove from checklist" class="shrink-0 text-xs text-muted hover:text-rose-500 tap"
-            hx-post="/checklists/{{ cov.checklist.id }}/items/{{ r.item_id }}/delete" hx-swap="none" @click.stop>
+        <button type="button" title="Remove from checklist" class="relative z-10 shrink-0 text-xs text-muted hover:text-rose-500 tap"
+            hx-post="/checklists/{{ cov.checklist.id }}/items/{{ r.item_id }}/delete" hx-swap="none">
           <i class="fa-solid fa-trash"></i>
         </button>
         {% endif %}

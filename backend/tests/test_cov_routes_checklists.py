@@ -111,9 +111,9 @@ async def test_add_edit_remove_items(session):
     await R.edit_item(_request("/checklists/{cl.id}/items/{renamed.id}"),
                       cl.id, renamed.id, name="   ", session=session)  # blank name -> no-op
     # Missing checklist / foreign item are graceful.
+    missing = _request("/checklists/999999/items")
     with pytest.raises(HTTPException):
-        await R.add_items(_request("/checklists/999999/items"),
-                          999999, cards="X", session=session)
+        await R.add_items(missing, 999999, cards="X", session=session)
     assert (await R.delete_item(_request("/checklists/{cl.id}/items/999999"),
                                 cl.id, 999999, session=session)).status_code == 303
 

@@ -48,7 +48,8 @@ def _back(request: Request, binder: Binder):
         return Response(status_code=200, headers={"HX-Refresh": "true"})
     if(binder):
         return {"id": binder.id, "name": binder.name, "location_id":  binder.location.id}
-    else: return {}
+    else:
+        return {}
 
 
 @dataclass

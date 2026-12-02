@@ -1,5 +1,6 @@
 """LLM foundation (#163): config encryption/resolution, connection test, grounded deck features."""
 
+import asyncio
 import uuid
 
 import httpx
@@ -26,6 +27,26 @@ class FakeChat:
         if self.raise_exc:
             raise self.raise_exc
         return self.reply
+
+
+class GatedChat(FakeChat):
+    """A model that is still answering: ``chat`` blocks until the test releases it."""
+
+    def __init__(self, reply="ok"):
+        super().__init__(reply=reply)
+        self.asked = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def chat(self, messages, **kwargs):
+        self.asked.set()
+        await self.release.wait()
+        return self.reply
+
+
+async def _drain_jobs():
+    """Wait for the background jobs a request queued, so their writes are not a race."""
+    from src import background_service as bg
+    await asyncio.gather(*list(bg.background_tasks_set))
 
 
 async def _own(session, name, identity=("R",)):
@@ -243,6 +264,9 @@ async def test_deck_chat_and_card_question_units(session):
 async def test_deck_chat_routes(client, session, monkeypatch):
     from sqlalchemy import func, select
     from src.models import DeckChatMessage
+    # The reply is produced by a background job. Fake the model it calls (the real client would
+    # try to reach http://x/v1) and wait for the job, so the reply's arrival is not left to timing.
+    monkeypatch.setattr("src.llm.ChatClient", lambda cfg: FakeChat(reply="Add more one-drops."))
     await save_config(session, base_url="http://x/v1", api_key="k", chat_model="m",
                       embed_model="e", enabled=True)
     await _own(session, "Lightning Bolt")
@@ -250,10 +274,33 @@ async def test_deck_chat_routes(client, session, monkeypatch):
 
     resp = await client.post(f"/decks/{deck.id}/ai/chat", data={"message": "help me"})
     assert resp.status_code == 200
-    assert await session.scalar(select(func.count()).select_from(DeckChatMessage)) == 1
+    await _drain_jobs()
+    rows = (await session.execute(
+        select(DeckChatMessage.role, DeckChatMessage.content).order_by(DeckChatMessage.id))).all()
+    assert [tuple(r) for r in rows] == [("user", "help me"), ("assistant", "Add more one-drops.")]
 
     clr = await client.post(f"/decks/{deck.id}/ai/chat/clear")
     assert clr.status_code == 200
+    assert await session.scalar(select(func.count()).select_from(DeckChatMessage)) == 0
+
+
+@pytest.mark.asyncio
+async def test_deck_chat_reply_is_dropped_when_the_chat_was_cleared_meanwhile(
+        client, session, monkeypatch):
+    from sqlalchemy import func, select
+    from src.models import DeckChatMessage
+    model = GatedChat(reply="Too late.")
+    monkeypatch.setattr("src.llm.ChatClient", lambda cfg: model)
+    await save_config(session, base_url="http://x/v1", api_key="k", chat_model="m",
+                      embed_model="e", enabled=True)
+    await _own(session, "Lightning Bolt")
+    deck = await create_deck(session, "D", "1 Lightning Bolt")
+
+    await client.post(f"/decks/{deck.id}/ai/chat", data={"message": "help me"})
+    await asyncio.wait_for(model.asked.wait(), timeout=10)     # the model is now "thinking"
+    await client.post(f"/decks/{deck.id}/ai/chat/clear")
+    model.release.set()                                        # ...and answers after the clear
+    await _drain_jobs()
     assert await session.scalar(select(func.count()).select_from(DeckChatMessage)) == 0
 
 

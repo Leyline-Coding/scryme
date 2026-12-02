@@ -739,6 +739,7 @@ async def ai_deck_chat_response_worker(
     last_user_message, prior = await _deck_chat_history(session, deck_id)
     if not last_user_message:
         return False
+    asked_id = last_user_message.id
     history = [{"role": m.role, "content": m.content} for m in prior]
     try:
         reply = await deck_chat(
@@ -753,6 +754,12 @@ async def ai_deck_chat_response_worker(
         )
     except (httpx.HTTPError, KeyError, IndexError, ValueError):
         reply = ""
+    # The chat may have been cleared while the model was answering. A reply to a message that is
+    # no longer there would turn up in the log the user just emptied, so it is dropped.
+    still_asked = await session.scalar(
+        select(DeckChatMessage.id).where(DeckChatMessage.id == asked_id))
+    if still_asked is None:
+        return None
     # Immediately add the ai's message to the chat log
     deck_message = DeckChatMessage(deck_id=deck_id, role="assistant",
                                 content=reply or "(the AI endpoint didn't respond — try again)")

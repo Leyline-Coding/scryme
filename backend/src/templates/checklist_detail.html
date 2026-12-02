@@ -75,11 +75,9 @@
 
   {% if not read_only %}
   <section class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-6">
-    <div class="flex items-center justify-between cursor-pointer" @click="open = !open">
-      <h2 class="text-sm font-semibold text-muted mb-2 uppercase tracking-wide">
-        Add cards
-      </h2>
-    </div>
+    <h2 class="text-sm font-semibold text-muted mb-2 uppercase tracking-wide">
+      <label for="add-cards">Add cards</label>
+    </h2>
     <form method="post" action="/checklists/{{ cov.checklist.id }}/items" class="flex-col gap-1">
       <textarea id="add-cards" name="cards" rows="4" placeholder="One card name per line"
                   class="w-full rounded-lg bg-surface-2 border border-edge px-3 py-2 font-mono text-sm"></textarea>

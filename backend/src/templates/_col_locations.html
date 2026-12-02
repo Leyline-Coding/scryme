@@ -34,7 +34,7 @@
         grouped_locations,
         name="bulk_location_id",
         label="Move To",
-        icon="fa-solid fa-compass",
+        icon="fa-solid fa-arrow-right-to-bracket",
         onchange="document.querySelector('form[name=\"unfiled_location_select\"]').dispatchEvent(new Event('hiddenChange'))",
         class="rounded-full bg-accent border border-edge hover:border-accent px-1.5 py-1 text-sm max-w-[10rem] overflow_hidden whitespace-nowrap"
       ) }}
@@ -67,7 +67,7 @@
           {% if not read_only %}
           <button type="button" 
                   hx-post="/edit-name"
-                  hx-vals="{{ {'placeholder': b.name, 'action': '/box/' ~ b.id ~ '/rename', 'target': '#box-name-' ~ b.id} | tojson | forceescape }}"
+                  hx-vals="{{ {'placeholder': b.name, 'action': '/boxes/' ~ b.id ~ '/rename', 'target': '#box-name-' ~ b.id} | tojson | forceescape }}"
                   hx-target="#box-name-{{b.id}}"
                   hx-swap="innerHTML"
                   hx-trigger="click"

@@ -49,6 +49,7 @@
               locations.push(JSON.parse($event.detail.xhr.responseText));
             }
           "
+          @keydown.stop
           hx-swap="none"
           hx-trigger="blur, keyup[key=='Enter']"
           autocomplete="off"

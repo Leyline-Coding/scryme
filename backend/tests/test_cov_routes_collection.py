@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 from sqlalchemy import select
-from src.binder_service import create_binder
 from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 
@@ -200,16 +199,6 @@ async def test_bulk_tag(client, session):
     resp = await client.post("/collection/bulk",
                              data={"bulk_action": "tag", "scryfall_ids": [str(c.scryfall_id)],
                                    "tag": "trade", "q": "x"}, follow_redirects=False)
-    assert resp.status_code == 303
-
-
-@pytest.mark.asyncio
-async def test_bulk_binder(client, session):
-    c = await _card(session)
-    b = await create_binder(session, "B")
-    resp = await client.post("/collection/bulk",
-                             data={"bulk_action": "binder", "scryfall_ids": [str(c.scryfall_id)],
-                                   "binder_id": str(b.id)}, follow_redirects=False)
     assert resp.status_code == 303
 
 

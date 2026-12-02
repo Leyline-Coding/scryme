@@ -97,12 +97,16 @@ async def new_binder(
     binder = await create_binder(session, name)
     if binder is None:
         raise HTTPException(status_code=404, detail=_BINDER_NOT_FOUND)
+    await session.refresh(binder, ["location"])
     return _back(request, binder)
 
 
 @router.post("/binders/{binder_id}/rename")
 async def rename_binder_route(
-    binder_id: int, name: str = Form(""), session: AsyncSession = Depends(get_session)
+    request: Request,
+    binder_id: int,
+    name: str = Form(""),
+    session: AsyncSession = Depends(get_session)
 ) -> HTMLResponse:
     _guard_writable()
     binder = await session.get(Binder, binder_id)
@@ -127,7 +131,8 @@ async def delete_binder_route(
     # broken app rather than as "that isn't shared any more" (#80).
     # Deprecated: this looks like a model concern, not a route concern,
     # to enforce cohesive behaviour on delete
-    await revoke_links_for(session, BINDER, binder_id) 
+    await revoke_links_for(session, BINDER, binder_id)
+    await session.refresh(binder, ["location"])
     binder = await delete_binder(session, binder)
     return _back(request, binder)
 

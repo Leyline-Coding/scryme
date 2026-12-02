@@ -32,6 +32,9 @@ async def create_binder(session: AsyncSession, name: str) -> Binder | None:
         return None
     binder = Binder(name=name)
     session.add(binder)
+    await session.flush()
+    loc = Location(type='binder', foreign_id=binder.id)
+    session.add(loc)
     await session.commit()
     return binder
 

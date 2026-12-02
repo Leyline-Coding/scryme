@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-
 from src.box_service import (
     create_box,
     delete_box,
@@ -45,6 +44,7 @@ async def new_box_route(
     box = await create_box(session, name)
     if box is None:
         raise HTTPException(status_code=404, detail=_BOX_NOT_FOUND)
+    await session.refresh(box, ["location"])
     return _back(request, box)
 
 
@@ -71,6 +71,7 @@ async def delete_box_route(
     box = await session.get(Box, box_id)
     if box is None:
         raise HTTPException(status_code=404, detail=_BOX_NOT_FOUND)
+    await session.refresh(box, ["location"])
     await delete_box(session, box_id)
     return _back(request, box)
 

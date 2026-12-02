@@ -169,16 +169,16 @@
     <input type="hidden" name="sort" /><input type="hidden" name="dir" />
     <input type="hidden" name="bulk_action" id="bulk_action" />
 
-    <div id="bulkbar" class="hidden sticky top-2 z-30 mb-3 flex justify-between items-center w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg">
+    <div id="bulkbar" class="hidden sticky top-2 z-30 mb-3 grid grid-cols-1 md:grid-cols-3 gap-4 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg whitespace-nowrap">
       <!-- Left side buttons -->
-      <div class="flex gap-2 items-center">
+      <div class="flex flex-wrap gap-2 items-center">
         <span><b id="bulkcount">0</b> selected</span>
         <button type="button" onclick="bulkClear()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square"></i> Clear Selection</button>
         <button type="button" onclick="bulkSelectAll()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square-check"></i> Select All</button>
       </div>
 
       <!-- Right side buttons -->
-      <div class="flex gap-2 items-center" x-data="{quick_counter: 1}">
+      <div class="flex flex-wrap md:justify-end gap-2 items-center md:col-span-2" x-data="{quick_counter: 1}">
         <input type="hidden" name="quantity" id="quick_counter_input" x-model="quick_counter" />
         <input name="tag" placeholder="tag" class="rounded-full bg-surface px-2 py-1 w-28 border border-edge hover:border-accent" :class="scope=='all' ? 'hidden' : ''" />
         <button type="button" onclick="bulkSubmit('tag')" :class="scope=='all' ? 'hidden' : ''"
@@ -188,7 +188,7 @@
           grouped_locations,
           name="bulk_location_id",
           label="Move To",
-          icon="fa-solid fa-compass", 
+          icon="fa-solid fa-arrow-right-to-bracket", 
           class="rounded-full bg-surface-2 px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
           x_class="scope=='all' ? 'hidden' : ''",
           onchange="bulkSubmit('location')"
@@ -290,6 +290,10 @@
         // Let the checkbox handle its own change event (which calls bulkCount)
         return;
       }
+
+      // Prevent default link behavior 
+      e.preventDefault();
+      e.stopPropagation();
       
       // Find the checkbox within this card
       const checkbox = cardElement.querySelector('input[name="scryfall_ids"]');
@@ -297,13 +301,6 @@
         // Toggle the checkbox
         checkbox.checked = !checkbox.checked;
         bulkCount();
-        
-        // Update button visibility when scope changes
-        updateBulkAddButtonVisibility();
-        
-        // Prevent default link behavior 
-        e.preventDefault();
-        e.stopPropagation();
       }
     }
   });

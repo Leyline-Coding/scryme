@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-
 from src.card import _image
 from src.collection_edit import (
     _CONDITION_CODES,
@@ -403,7 +402,7 @@ async def bulk(
     scryfall_ids: list[str] = Form(default=[]),
     stack_ids: list[int] = Form(default=[]),
     tag: str = Form(""),
-    bulk_location_id: str = Form(""),
+    bulk_location_id: int = Form(default=None),
     pool_id: str = Form(""),
     q: str = Form(""),
     scope: str = Form("collection"),
@@ -433,7 +432,7 @@ async def bulk(
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag, remove=True)
         elif (bulk_action == "location"): # and bulk_location_id #location is nullable
             await move_stacks_location(
-                session, stack_ids=stack_ids, location_id=int(bulk_location_id)
+                session, stack_ids=stack_ids, location_id=bulk_location_id
             )
         elif bulk_action == "trade_out" and pool_id.strip().isdigit():
             await trade_pool_out(session, int(pool_id), stack_ids=stack_ids)

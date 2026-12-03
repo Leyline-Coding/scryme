@@ -796,13 +796,13 @@ async def restore_deck_version(
     deck = await session.get(Deck, deck_id)
     if deck is None:
         raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
-    
+
     version = await session.get(DeckVersion, version_id)
     if version is None or version.deck_id != deck_id:
         raise HTTPException(status_code=404, detail="Version not found.")
-    
+
     await checkout_deck_version(session, deck, version)
-    
+
     return RedirectResponse(url=f"/decks/{deck.id}", status_code=303)
 
 

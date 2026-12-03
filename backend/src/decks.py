@@ -1209,7 +1209,8 @@ async def checkout_deck(
             moved_cards_count = await move_qty_from_existing_stack(
                 session,
                 collection_card=unreserved_matching_stacks[unique_stack_key][stack_to_move_ix],
-                quantity=quantity_to_checkout, new_location_id=deck.location.id
+                quantity=quantity_to_checkout, new_location_id=deck.location.id,
+                deck_card_creation_check=False,
             )
             quantity_to_checkout -= moved_cards_count
             available_cards -= moved_cards_count
@@ -1240,7 +1241,7 @@ async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | No
 
             # Move each matching collection card to the specified location
             for collection_card in collection_cards:
-                await move_stack_location(session, collection_card.id, location_id=location)
+                await move_stack_location(session, collection_card.id, location_id=location, deck_card_creation_check=False)
 
     await session.commit()
     return True
@@ -1254,12 +1255,12 @@ async def checkout_deck_version(
 
     # Deconstruct the current deck (move all cards back to unfiled)
     await deconstruct_deck(session, deck)
-    
+
     # Clear existing deck cards
     for card in deck.cards:
         await session.delete(card)
     await session.flush()
-    
+
     # Add cards from the version
     from src.decks import (
         _merge_lines,
@@ -1268,19 +1269,19 @@ async def checkout_deck_version(
         _resolve_names,
         parse_decklist,
     )
-    
+
     # Convert version cards to a decklist format for parsing
     decklist_text = ""
     for card in version.cards:
         if card.get('board') == 'side':
             decklist_text += "SB: "
         decklist_text += f"{card['quantity']} {card['name']}\n"
-    
+
     parsed = _merge_lines(parse_decklist(decklist_text))
     owned_sids = set(await session.scalars(select(CollectionCard.scryfall_id)))
     resolved = await _resolve_names(session, [p.name for p in parsed], owned_sids)
     exact = await _resolve_exact(session, {(p.set_code, p.collector_number) for p in parsed})
-    
+
     # Add new cards from the version
     for p in parsed:
         oracle, sid = _printing_for(p, exact, resolved)
@@ -1288,10 +1289,10 @@ async def checkout_deck_version(
             DeckCard(name=p.name, quantity=p.quantity, board=p.board,
                       oracle_id=oracle, scryfall_id=sid, finish=p.finish)
         )
-    
+
     # Manually update the updated_at timestamp
     deck.updated_at = datetime.datetime.now(datetime.UTC)
-    
+
     await session.commit()
 
     return True

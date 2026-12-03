@@ -41,6 +41,7 @@ from src.decks import (
     add_card_to_deck,
     apply_deck_card_edit,
     checkout_deck,
+    checkout_deck_version,
     create_deck,
     deck_coverage,
     deck_printings,
@@ -366,6 +367,9 @@ async def view_deck(
             "locations": locations,
             "sort_by": sort_by,
             "sort_dir": sort_dir,
+            "grouped_locations": await find_or_create_grouped_locations(
+              session, binders=True, boxes=True, decks=False
+            ),
         },
     )
 
@@ -783,6 +787,25 @@ async def delete_deck_version(
     return RedirectResponse(url=f"/decks/{int(deck_id)}", status_code=303)
 
 
+@router.post("/decks/{deck_id}/versions/{version_id}/restore")
+async def restore_deck_version(
+    deck_id: int, version_id: int, session: AsyncSession = Depends(get_session)
+) -> RedirectResponse:
+    """Restore a deck to the state it was in at a saved version."""
+    _guard_writable()
+    deck = await session.get(Deck, deck_id)
+    if deck is None:
+        raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
+    
+    version = await session.get(DeckVersion, version_id)
+    if version is None or version.deck_id != deck_id:
+        raise HTTPException(status_code=404, detail="Version not found.")
+    
+    await checkout_deck_version(session, deck, version)
+    
+    return RedirectResponse(url=f"/decks/{deck.id}", status_code=303)
+
+
 async def _diff_source(session: AsyncSession, deck: Deck, src: str):
     """Resolve a diff source — the literal ``current`` or a version id — to (label, cards)."""
     if src == _CURRENT:
@@ -915,33 +938,6 @@ async def deck_deconstruct(
     return RedirectResponse(url=f"/decks/{deck.id}", status_code=303)
 
 
-@router.get("/decks/{deck_id}/deconstruct", response_class=HTMLResponse)
-async def deconstruct_form(
-    request: Request,
-    deck_id: int,
-    session: AsyncSession = Depends(get_session),
-) -> HTMLResponse:
-    """Show the deconstruction form for a deck."""
-    _guard_writable()
-    deck = await session.get(Deck, deck_id)
-    if deck is None:
-        raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
-
-    # Get locations for the location picker
-    grouped_locations = await find_or_create_grouped_locations(
-        session, binders=True, boxes=True, decks=False
-    )
-
-    return templates.TemplateResponse(
-        request,
-        "deck_deconstruct.html",
-        {
-            "deck": deck,
-            "grouped_locations": grouped_locations,
-        },
-    )
-
-
 @router.post("/decks/{deck_id}/update-description", response_class=HTMLResponse)
 async def update_deck_description(
     deck_id: int,
@@ -959,8 +955,6 @@ async def update_deck_description(
     deck.description = description or None
     await session.commit()
     return html.escape(deck.description or "")
-
-
 
 
 @router.post("/decks/{deck_id}/set-commander")

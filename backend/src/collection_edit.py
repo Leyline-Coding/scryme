@@ -498,8 +498,8 @@ async def move_qty_from_existing_stack(
 ) -> int:
     """ Move arbitrary qty of cards in CollectionCard to the specified location.
 
-    Will attempt to move up to but no more than collection_card.quantity. Returns the number of
-    cards in the new location, thus the number of cards actualyl moved.
+    Will attempt to move up to, but no more than, collection_card.quantity. Returns the number
+    of cards in the new location, thus returns the number of cards that actually moved.
     """
     # If the stack has more cards than we need, split it into the new location
     if(collection_card.quantity > quantity):

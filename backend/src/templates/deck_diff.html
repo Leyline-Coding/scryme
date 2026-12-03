@@ -31,8 +31,8 @@
 
   <p class="mb-4 text-sm text-muted">
     Comparing <span class="font-medium text-fg">{{ a_label }}</span>
-    → <span class="font-medium text-fg">{{ b_label }}</span>
-    <span class="text-xs">(added / removed / changed are relative to the second)</span>
+    <i class="fa-solid fa-arrow-right-long"></i> <span class="font-medium text-fg">{{ b_label }}</span>
+    <span class="text-xs">(added / removed / changed are relative to <span class="font-medium text-fg">{{ b_label }}</span>)</span>
   </p>
 
   {% if not diff.has_changes %}

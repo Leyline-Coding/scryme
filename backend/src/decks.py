@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.collection_edit import move_qty_from_existing_stack, move_stack_location
 from src.currency import unit_price
 from src.deck_card import find_swappable_deck_card_in_collection_card
-from src.models import Card, CollectionCard, Deck, DeckCard, Location
+from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location
 from src.pricing import resolve_prices
 from src.stats import Bar, _bars, _color_bucket, _primary_type
 
@@ -1163,13 +1163,14 @@ async def checkout_deck(
     session: AsyncSession, deck: Deck, mainboard: bool = True, sideboard: bool = False
 ) -> bool:
     """ Move cards in the collection (other than decks) to this deck's location.
+    deck_card are filed by multiple matching collection_card if necessary
 
-    For each card in the deck:
-    1. If there is no matching unreserved cards in collection, do nothing
+    For each deck_card stack and for each matching collection_card:
+    1. If there is no matching unreserved collection_card, do nothing
     2. If there are more than 0 but insufficient cards (quantity), move existing cards to the deck
-    3. If there are matching card stack quanities in collection simply move them
-    4. If there are more cards than needed (quantity), handle properly via splitting and quantity
-       adjustment
+       and try next stack if available
+    3. If there are exactly matching card stack quanities in collection simply move them and stop
+    4. If there are more cards than needed (quantity), splitting by quantity and then move them
     """
     await session.refresh(deck, ["location"])
 
@@ -1195,7 +1196,6 @@ async def checkout_deck(
         existing_cards = sum([c.quantity for c in deck_matching_stacks[unique_stack_key]])
         quantity_to_checkout = deck_card.quantity-existing_cards
 
-
         # Look through available stacks as long as not all cards are checked out and there are still
         # cards to checkout
         while quantity_to_checkout > 0 and available_cards > 0:
@@ -1215,17 +1215,12 @@ async def checkout_deck(
             available_cards -= moved_cards_count
 
             # If the stack was insufficient to fill the need, and more stacks exist, we will pop
-            # this stack out of the canddidates sos that we can move to the next biggest stack.
+            # this stack out of the candidates so that we can move to the next biggest stack.
             if(quantity_to_checkout > 0 and available_cards > 0):
                 unreserved_matching_stacks[unique_stack_key].pop(stack_to_move_ix)
 
-
     await session.commit()
     return True
-
-
-
-
 
 
 async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | None = None) -> bool:
@@ -1248,4 +1243,55 @@ async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | No
                 await move_stack_location(session, collection_card.id, location_id=location)
 
     await session.commit()
+    return True
+
+
+async def checkout_deck_version(
+    session: AsyncSession,
+    deck: Deck,
+    version: DeckVersion
+) -> bool:
+
+    # Deconstruct the current deck (move all cards back to unfiled)
+    await deconstruct_deck(session, deck)
+    
+    # Clear existing deck cards
+    for card in deck.cards:
+        await session.delete(card)
+    await session.flush()
+    
+    # Add cards from the version
+    from src.decks import (
+        _merge_lines,
+        _printing_for,
+        _resolve_exact,
+        _resolve_names,
+        parse_decklist,
+    )
+    
+    # Convert version cards to a decklist format for parsing
+    decklist_text = ""
+    for card in version.cards:
+        if card.get('board') == 'side':
+            decklist_text += "SB: "
+        decklist_text += f"{card['quantity']} {card['name']}\n"
+    
+    parsed = _merge_lines(parse_decklist(decklist_text))
+    owned_sids = set(await session.scalars(select(CollectionCard.scryfall_id)))
+    resolved = await _resolve_names(session, [p.name for p in parsed], owned_sids)
+    exact = await _resolve_exact(session, {(p.set_code, p.collector_number) for p in parsed})
+    
+    # Add new cards from the version
+    for p in parsed:
+        oracle, sid = _printing_for(p, exact, resolved)
+        deck.cards.append(
+            DeckCard(name=p.name, quantity=p.quantity, board=p.board,
+                      oracle_id=oracle, scryfall_id=sid, finish=p.finish)
+        )
+    
+    # Manually update the updated_at timestamp
+    deck.updated_at = datetime.datetime.now(datetime.UTC)
+    
+    await session.commit()
+
     return True

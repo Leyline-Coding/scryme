@@ -79,7 +79,7 @@
           </div>
           {% if not read_only and cov.unique_missing > cov.unmatched %}
           <form method="post" action="/decks/{{ cov.deck.id }}/wishlist" class="mt-1">
-            <button type="submit" class="text-xs rounded-full bg-surface-2 hover:bg-surface-3 px-2 py-1">
+            <button type="submit" class="text-xs rounded-full bg-surface-2 border border-edge hover:border-accent  px-2 py-1">
               ☆ Add missing to wishlist
             </button>
           </form>
@@ -135,28 +135,39 @@
       </div>
 
       {% if not read_only %}
-      <div class="flex mt-3">
-        {# Checkout buttons #}
+      <div class="flex gap-2 mt-3 text-xs">
+        {# Deck Construction buttons #}
         {% if cov.pct_in_deck < 100 %}
-        <form method="post" action="/decks/{{ cov.deck.id }}/checkout" class="mb-1">
+        <form method="post" action="/decks/{{ cov.deck.id }}/checkout">
           <input type="hidden" name="mainboard" value="true">
-          <button type="submit" class="rounded-full bg-accent hover:bg-surface-3 px-2.5 py-1 text-xs mb-1">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Checkout Mainboard
+          <button type="submit" class="rounded-full bg-accent px-2.5 py-1">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Construct Mainboard
           </button>
         </form>
         {% if cov.side %}
-        <form method="post" action="/decks/{{ cov.deck.id }}/checkout" class="mb-1">
+        <form method="post" action="/decks/{{ cov.deck.id }}/checkout">
+
           <input type="hidden" name="sideboard" value="true">
-          <button type="submit" class="rounded-full bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs mb-1">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Checkout Sideboard
+          <button type="submit" class="rounded-full bg-surface-2 border border-edge hover:border-accent px-2.5 py-1">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Construct Sideboard
           </button>
         </form>
         {% endif %}
         {% endif %}
         {% if cov.total_in_deck > 0 %}
-        <a href="/decks/{{ cov.deck.id }}/deconstruct" class="rounded-full bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs mb-1 block text-center">
-          <i class="fa-solid fa-arrow-right-from-bracket"></i> Deconstruct Deck
-        </a>
+        <form method="post" action="/decks/{{ cov.deck.id }}/deconstruct" id="deconstrcut-deck">
+          <input type="hidden" name="mainboard" value="true">
+          <input type="hidden" name="sideboard" value="true">
+          <input type="hidden" name="mainboard" value="true">
+          {{ locations_select.render(
+            grouped_locations,
+            name="location_id",
+            id="deconstruction_location_selector",
+            label="Deconstruct deck to ...",
+            onchange='document.getElementById("deconstrcut-deck").submit()',
+            class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"
+          ) }}
+        </form>
         {% endif %}
       </div>
       {% endif %}
@@ -181,14 +192,10 @@
       hx-on::before-request="document.getElementById('edit-description-btn').style.display = 'inline'">
         <p class="text-sm text-muted" id="deck-description">{{ deck.description or "No description provided." }}</p>
       </form>
-
-
     </section>
 
-    {# Deck Construction #}
+
     <section class="md:col-span-1 rounded-xl bg-surface ring-1 ring-edge p-4">
-
-
         {# Include the sleeve display logic #}
         {% set commander_cov = cov.main | selectattr("card_id", "equalto", deck.commander_id) | first | default(None) if deck.commander_id else None %}
         {% set commander = commander_cov.scryfall_card if commander_cov else None %}
@@ -200,9 +207,6 @@
           </div>
         </div>
         <a href="/collection/sleeves" class="text-sm text-muted hover:text-fg shrink-0">Manage sleeves →</a>
-
-
-
     </section>
   </div>
 
@@ -229,23 +233,30 @@
             class="text-xs text-muted hover:text-accent truncate max-w-[18rem]">{{ deck.source_url }}</a>
           <form method="post" action="/decks/{{ cov.deck.id }}/resync" class="ml-auto">
             <button type="submit" title="Re-fetch the source and correct each line's printing + finish"
-                    class="rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs"><i class="fa-solid fa-arrow-rotate-left"></i> Re-sync printings</button>
+                    class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+              <i class="fa-solid fa-arrow-rotate-left"></i> Re-sync printings
+            </button>
           </form>
         </div>
         {% else %}
           <form method="post" action="/decks/{{ cov.deck.id }}/replace-list" class="mb-4">
             <label class="text-muted block mb-1">Replace list:</label>
             <textarea name="decklist_text" rows="5" class="w-full rounded bg-surface-2 border border-edge px-2 py-1 text-xs" placeholder="Enter card list (e.g. 4 Lightning Bolt)"></textarea>
-            <button type="submit" class="mt-2 rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs">Replace list</button>
-            <input name="backup_before_import" type="checkbox" class="w-4 h-4 accent-[color:var(--c-accent)]"> <span>Backup current cardlist before importing</span>
+            <button type="submit" class="mt-2 rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+              <i class="fa-solid fa-repeat"></i> Replace list
+            </button>
+            <input name="backup_before_import" type="checkbox" class="w-4 h-4 accent-[color:var(--c-accent)]">
+            <span class="text-xs">Backup current cardlist before importing</span>
           </form>
           <form method="post" action="/decks/{{ cov.deck.id }}/resync" class="flex items-center gap-2 flex-wrap">
 
           <label class="text-muted shrink-0" for="resync-url">Re-sync printings from</label>
           <input id="resync-url" type="url" name="url" required placeholder="https://moxfield.com/decks/… or archidekt.com/decks/…"
-                class="flex-1 min-w-[12rem] rounded bg-surface-2 border border-edge px-2 py-1 text-xs" />
+                class="flex-1 min-w-[12rem] rounded bg-surface-2 border border-edge hover:border-accent  px-2 py-1 text-xs" />
           <button type="submit" title="Fetch this source and correct each line's printing + finish"
-                  class="rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs"><i class="fa-solid fa-arrow-rotate-left"></i> Re-sync</button>
+                  class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+            <i class="fa-solid fa-arrow-rotate-left"></i> Re-sync
+          </button>
         </form>
         <p class="mt-1 text-[11px] text-muted">Link a deck imported before printings were tracked to
           its source to correct each line's printing and foil/etched finish.</p>
@@ -288,13 +299,15 @@
 
       {# Versions & diff (#100) #}
       <div class="mt-3 pt-3 border-t border-edge flex items-center gap-2 flex-wrap text-sm mb-2">
-        <span class="text-muted">🕑 Versions</span>
+        <span class="text-muted"><i class="fa-solid fa-clock"></i> Versions</span>
         {% if not read_only %}
         <form method="post" action="/decks/{{ cov.deck.id }}/versions" class="flex items-center gap-1 ml-auto">
           <label class="sr-only" for="ver-label">Version label</label>
           <input id="ver-label" type="text" name="label" maxlength="128" placeholder="label (optional)"
-                class="w-40 rounded bg-surface-2 border border-edge px-2 py-1 text-xs" />
-          <button type="submit" class="rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs">Save version</button>
+                class="w-40 rounded-full bg-bg border border-edge hover:border-accent  px-2 py-1 text-xs" />
+          <button type="submit" class="rounded-full bg-accent hover:bg-surface-3 px-2.5 py-1 text-xs">
+            <i class="fa-solid fa-floppy-disk"></i> Save version
+          </button>
         </form>
         {% endif %}
       </div>
@@ -306,10 +319,20 @@
           <span class="text-xs text-muted">{{ v.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ v.cards|length }} cards</span>
           <span class="flex-1"></span>
           <a href="/decks/{{ cov.deck.id }}/diff?a={{ v.id }}&b=current"
-            class="shrink-0 rounded bg-surface hover:bg-surface-3 px-2 py-0.5 text-xs">Diff vs current</a>
+            class="shrink-0 rounded-full bg-surface-3 border border-edge hover:border-accent  px-2 py-0.5 text-xs">
+            <i class="fa-solid fa-code-compare"></i> Diff vs current
+          </a>
           {% if not read_only %}
+          <form method="post" action="/decks/{{ cov.deck.id }}/versions/{{ v.id }}/restore" class="shrink-0">
+            <button type="submit" title="Restore this version" class="text-xs text-muted hover:text-accent" 
+                    onclick="return confirm('Are you sure you want to restore this deck version? This will replace the current deck contents with the saved version.')">
+              <i class="fa-solid fa-code-pull-request"></i>
+            </button>
+          </form>
           <form method="post" action="/decks/{{ cov.deck.id }}/versions/{{ v.id }}/delete" class="shrink-0">
-            <button type="submit" title="Delete version" class="text-xs text-muted hover:text-rose-500 tap">✕</button>
+            <button type="submit" title="Delete version" class="text-xs text-muted hover:text-rose-500 tap">
+              <i class="fa-solid fa-trash"></i>
+            </button>
           </form>
           {% endif %}
         </li>
@@ -319,15 +342,17 @@
         <span class="text-muted">Compare</span>
         {% for side in ['a', 'b'] %}
         <label class="sr-only" for="cmp-{{ side }}">Compare {{ side|upper }}</label>
-        <select id="cmp-{{ side }}" name="{{ side }}" class="rounded bg-surface-2 border border-edge px-1.5 py-0.5">
+        <select id="cmp-{{ side }}" name="{{ side }}" class="rounded-full bg-bg border border-edge hover:border-accent px-1.5 py-0.5">
           <option value="current">current</option>
           {% for v in versions %}
           <option value="{{ v.id }}" {% if side == 'a' and loop.first %}selected{% endif %}>{{ v.label }}</option>
           {% endfor %}
         </select>
-        {% if side == 'a' %}<span class="text-muted">→</span>{% endif %}
+        {% if side == 'a' %}<span class="text-muted"><i class="fa-solid fa-arrow-right-long"></i></span>{% endif %}
         {% endfor %}
-        <button type="submit" class="rounded-lg bg-surface hover:bg-surface-3 px-2.5 py-0.5">Diff</button>
+        <button type="submit" class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-0.5">
+          <i class="fa-solid fa-code-compare"></i> Diff
+        </button>
       </form>
       {% else %}
       <p class="text-xs text-muted">No saved versions yet. Save one to track changes over time.</p>

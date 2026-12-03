@@ -4,10 +4,10 @@
 """
 
 import uuid
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
-from datetime import datetime
 import src.routes.export as export_mod
 from src.binder_service import create_binder
 from src.models import Card, CollectionCard, Location

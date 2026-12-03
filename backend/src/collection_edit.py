@@ -227,7 +227,10 @@ async def delete_stack(session: AsyncSession, stack_id: int, expected_version: i
 
 
 async def move_stacks_location(
-    session: AsyncSession, stack_ids: list[int], location_id: int | None = None
+    session: AsyncSession,
+    stack_ids: list[int],
+    location_id: int | None = None,
+    deck_card_creation_check: bool = True,
 ) -> list[int]:
     """Move stacks to a new location. Returns a list of scryfall_ids (or None if it didn't exist).
 
@@ -272,8 +275,8 @@ async def move_stacks_location(
             stack_to_move.location = location_id
             sids += [stack_to_move.id]
 
-        # If moving to a deck, we need to populate deck cards there too.
-        if(location and location.type=='deck'):
+        # If moving to a deck (from outside of this deck), we need to populate deck cards there too.
+        if(location and location.type=='deck' and deck_card_creation_check):
             new_deck_card = DeckCard(
                 deck_id=location.foreign_id,
                 name=stack_to_move.card.name,
@@ -292,13 +295,14 @@ async def move_stacks_location(
     return sids
 
 
-
 async def move_stack_location(
-    session: AsyncSession, stack_id: int, location_id: int | None = None
+    session: AsyncSession,
+    stack_id: int,
+    **kwargs,
 ) -> int | None:
     """Move a single stack to a new location. Returns its scryfall_id (or None if it didn't exist).
     """
-    result = await move_stacks_location(session, [stack_id], location_id)
+    result = await move_stacks_location(session, [stack_id], **kwargs)
     return result[0] if result else None
 
 
@@ -506,8 +510,11 @@ async def pull_stack_from_existing_stack(
 
 
 async def move_qty_from_existing_stack(
-    session: AsyncSession, collection_card: CollectionCard, quantity: int,
-    new_location_id: int | None
+    session: AsyncSession,
+    collection_card: CollectionCard,
+    quantity: int,
+    new_location_id: int | None,
+    **kwargs
 ) -> int:
     """ Move arbitrary qty of cards in CollectionCard to the specified location.
 
@@ -515,6 +522,7 @@ async def move_qty_from_existing_stack(
     of cards in the new location, thus returns the number of cards that actually moved.
     """
     # If the stack has more cards than we need, split it into the new location
+
     if(collection_card.quantity > quantity):
         await pull_stack_from_existing_stack(
             session, stack_id=collection_card.id, num_cards=quantity,
@@ -523,5 +531,5 @@ async def move_qty_from_existing_stack(
         return quantity
     # If the stack has as many or fewer cards than we need, move the whole stack
     else:
-        await move_stack_location(session, collection_card.id, location_id=new_location_id)
+        await move_stack_location(session, collection_card.id, location_id=new_location_id, **kwargs)
         return collection_card.quantity

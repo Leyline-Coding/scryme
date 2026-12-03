@@ -61,20 +61,13 @@
           <input type="hidden" name="version" value="{{ s.version }}" />
           <div x-data="{ finish_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
             <button @click="finish_select_{{s.id}} = !finish_select_{{s.id}}" type="button" class="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap">
-              {% if s.finish == 'foil' %}
-              <span class="rounded-full foil-chip px-2 py-0.5 text-xs font-semibold">✦ Foil</span>
-              {% elif s.finish == 'etched' %}
-              <span class="rounded-full etched-chip px-2 py-0.5 text-xs font-semibold">❖ Etched</span>
-              {% else %}
-              {{ s.finish }}
-              {% endif %}
-              ▾
+              {{ s.finish | finish_badge(True) }} ▾
             </button>
             <input type="hidden" name="finish" id="finish_{{s.id}}">
             <div x-show="finish_select_{{s.id}}" @click.outside="finish_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-24 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
               <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'normal'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">Normal</button>
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'foil'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2"><span class="capitalize rounded-full foil-chip px-2 py-0.5 text-xs font-semibold">✦ Foil</span></button>
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'etched'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2"><span class="capitalize rounded-full etched-chip px-2 py-0.5 text-xs font-semibold">❖ Etched</span></button>
+              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'foil'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">{{'foil'|finish_badge}}</button>
+              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'etched'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">{{'etched'|finish_badge}}</button>
             </div>
           </div>
         </form>
@@ -275,11 +268,9 @@
       {% else %}
       <span class="rounded-full bg-accent text-accent-fg text-xs font-semibold px-2 py-0.5">×{{ s.quantity }}</span>
       {% endif %}
-      <a href="/card/{{s.scryfall_id}}" class="ml-1 text-xs normal-case font-normal"> {{ s.card.set_name }} #{{ s.card.collector_number }} {{ set_symbol(s.card.set_code, s.card.rarity) }} {{ s.language|upper }} {% if s.finish=='foil' %}
-      <span class="ml-1 rounded-full foil-chip px-2 py-0.5 text-xs font-semibold">✦ Foil</span>
-      {% elif s.finish=='etched' %}
-      <span class="ml-1 rounded-full etched-chip px-2 py-0.5 text-xs font-semibold">❖ Etched</span>
-      {% endif %} →</a>
+      <a href="/card/{{s.scryfall_id}}" class="ml-1 text-xs normal-case font-normal">
+        {{ s.card.set_name }} #{{ s.card.collector_number }} {{ set_symbol(s.card.set_code, s.card.rarity) }} {{ s.language|upper }} {{s.finish | finish_badge}} →
+      </a>
     </li>
     {% endfor %}
     {% if owned_cards|length > 5 %}

@@ -145,6 +145,8 @@ async def get_location_summaries_remapped(*args, **kwargs) -> dict:
 
 
 async def get_location_name(session, location):
+    if location is None:
+        return None
     model = LOCATION_TYPES[location.type]
 
     return await session.scalar(

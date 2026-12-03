@@ -1337,12 +1337,10 @@ async def checkout_deck_version(
 
     # Deconstruct the current deck (move all cards back to unfiled)
     await deconstruct_deck(session, deck)
-
     # Clear existing deck cards
     for card in deck.cards:
         await session.delete(card)
     await session.flush()
-
     # Add cards from the version
     from src.decks import (
         _merge_lines,
@@ -1351,14 +1349,12 @@ async def checkout_deck_version(
         _resolve_names,
         parse_decklist,
     )
-
     # Convert version cards to a decklist format for parsing
     decklist_text = ""
     for card in version.cards:
         if card.get('board') == 'side':
             decklist_text += "SB: "
         decklist_text += f"{card['quantity']} {card['name']}\n"
-
     parsed = _merge_lines(parse_decklist(decklist_text))
     owned_sids = set(await session.scalars(select(CollectionCard.scryfall_id)))
     resolved = await _resolve_names(session, [p.name for p in parsed], owned_sids)

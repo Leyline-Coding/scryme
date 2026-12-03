@@ -97,7 +97,7 @@ def _manabox_stream(stacks):
             location_name or "", "", card.name, card.set_code, card.set_name or "",
             card.collector_number, stack.finish, card.rarity or "", stack.quantity, "",
             str(card.scryfall_id), price, "false", "false", stack.condition or "",
-            stack.language, "USD" if price != "" else "", "",
+            stack.language, "USD" if price != "" else "", stack.added_at,
         ])
         yield flush()
 

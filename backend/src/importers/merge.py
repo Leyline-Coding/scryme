@@ -14,6 +14,7 @@ Strategies:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import delete, func, select
@@ -42,6 +43,7 @@ class Stack:
     purchase_price: float | None
     name: str  # for display only
     location: str | None = None
+    added_at: str | None = None  # Optional; Added to support import timestamps
 
     @property
     def key(self) -> StackKey:
@@ -76,6 +78,7 @@ def aggregate(matched: list[MatchedRow]) -> dict[StackKey, Stack]:
             purchase_price=r.purchase_price,
             name=r.name,
             location=r.location,
+            **({'added_at': r.added_at} if r.added_at else {}),
         )
         if stack.key in stacks:
             stacks[stack.key].quantity += r.quantity
@@ -131,6 +134,7 @@ def _insert(
             source_location_name=stack.source_location_name,
             location=location,
             source_format=source_format,
+            **({'added_at': datetime.fromisoformat(stack.added_at)} if stack.added_at else {}),
         )
     )
 

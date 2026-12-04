@@ -27,6 +27,6 @@ class Location(Base):
 
     def set_label_ctx_temporarily(self, label):
         """ Not a formal model attribute.
-         
+
         Just a utility to consistently label the polymorphic representation. """
         self.label = label

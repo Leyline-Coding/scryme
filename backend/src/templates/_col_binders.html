@@ -31,12 +31,19 @@
         <span title="Updated {{ b.updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ time.humanize_dt(b.updated_at, now) }}</span>
       </div>
     </a>
-    {% if not read_only %}
-    <form hx-delete="/binders/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}'
-          onsubmit="return confirm('Delete this binder? All cards will be shuffled back into the nearest parent container.')">
-      <button class="text-muted hover:text-rose-500 text-sm tap" title="Delete"><i class="fa-solid fa-trash"></i></button>
-    </form>
-    {% endif %}
+    <div class="flex items-center gap-3">
+      <a class="text-muted hover:text-accent text-sm tap" 
+        href="/search?q={{ ('loc:\"binder:' ~ b.name ~ '\"') | urlencode }}&scope=collection"
+        title="View in searchable collection">
+        <i class="fa-solid fa-book-bookmark"></i>
+      </a>
+      {% if not read_only %}
+      <form hx-delete="/binders/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}'
+            onsubmit="return confirm('Delete this binder? All cards will be shuffled back into the nearest parent container.')">
+        <button class="text-muted hover:text-rose-500 text-sm tap" title="Delete"><i class="fa-solid fa-trash"></i></button>
+      </form>
+      {% endif %}
+    </div>
   </li>
   {% endfor %}
 </ul>

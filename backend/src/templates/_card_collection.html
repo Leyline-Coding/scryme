@@ -129,7 +129,15 @@
         <form hx-post="/collection/stack/{{ s.id }}/edit" name="location_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="location_moved" value="True"/>
           <input type="hidden" name="version" value="{{ s.version }}" />
-          {{ locations_select.render(grouped_locations, selected_location=s.location, name="location_id", id="stack_" ~ s.id ~ "_location_selector", selectedAsLabel=True, onchange="document.querySelector('form[name=\"location_select_%s\"]').dispatchEvent(new Event('hiddenChange'))" % s.id, class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap") }}
+          {{ locations_select.render(
+            grouped_locations,
+            selected_location=s.location,
+            name="location_id",
+            id="stack_" ~ s.id ~ "_location_selector",
+            selectedAsLabel=True,
+            onchange="document.querySelector('form[name=\"location_select_%s\"]').dispatchEvent(new Event('hiddenChange'))" % s.id,
+            class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"
+            ) }}
         </form>
         {% endif %}
         {% if trade_pools and not read_only %}

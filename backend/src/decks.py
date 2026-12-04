@@ -492,12 +492,18 @@ class StackCoverage:
     owned: int     # Quantity owned but not in this deck (perfect match)
     swappable: int # Quantity eligible for substitution by name match
 
-    def __init__(self, scryfall_id: uuid.UUID, quantity: int):
+    def __init__(self,
+                 scryfall_id: uuid.UUID,
+                 quantity: int,
+                 in_deck: int = 0,
+                 owned: int = 0,
+                 swappable: int = 0,
+                ):
         self.scryfall_id = scryfall_id
         self.quantity = quantity
-        self.in_deck = 0
-        self.owned = 0
-        self.swappable = 0
+        self.in_deck = in_deck
+        self.owned = owned
+        self.swappable = swappable
 
     @property
     def total_available(self) -> int:
@@ -557,7 +563,7 @@ class DeckCoverage:
 # (nobody needs to proxy a Plains). Snow-Covered basics count as basics too.
 _BASICS = ("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes")
 BASIC_LAND_NAMES = frozenset([*_BASICS, *(f"Snow-Covered {b}" for b in _BASICS)])
-PROXY_SOURCES = ("proxy", "missing", "all")
+PROXY_SOURCES = ("proxy", "not in deck", "not in collection", "all")
 
 
 @dataclass
@@ -567,31 +573,47 @@ class ProxyCard:
     special: bool = False
 
 
-def proxy_cards(cov: DeckCoverage, source: str = "proxy",
-                include_lands: bool = False) -> list[ProxyCard]:
+def proxy_cards(
+    cov: DeckCoverage,
+    source: str = "proxy",
+    include_lands: bool = False,
+    force_proxies: bool = True
+) -> list[ProxyCard]:
     """Flat, quantity-expanded list of cards to print as proxies for a deck (#161).
 
-    source: 'proxy' = lines flagged Proxy; 'missing' = copies not yet owned; 'all' = the
-    whole deck. Basic lands are skipped unless ``include_lands``. Main + sideboard are both
-    considered so you can proxy a missing sideboard card too.
+    source:
+        'proxy'|default = only lines flagged Proxy;
+        'not in deck' = copies not in deck;
+        'not in collection' = copies not in collection;
+        'all' = the whole deck
+    
+    Basic lands are skipped unless ``include_lands`` or explicitly declared.
+    Main + sideboard are both considered so you can proxy a missing sideboard card too.
     """
     if source not in PROXY_SOURCES:
         source = "proxy"
-    out: list[ProxyCard] = []
+    proxies: list[ProxyCard] = []
     for row in [*cov.main, *cov.side]:
-        if not include_lands and row.name in BASIC_LAND_NAMES:
-            continue
-        if source == "proxy":
-            copies = row.quantity if row.proxy else 0
-        elif source == "missing":
-            copies = max(0, row.quantity - row.stack_coverage.owned)
-        else:  # all
+        if force_proxies and row.proxy:
             copies = row.quantity
-        out.extend(
-            ProxyCard(row.name, str(row.scryfall_card.scryfall_id), row.special)
+        elif (not include_lands and row.name in BASIC_LAND_NAMES) or not row.stack_coverage:
+            continue
+        elif source == "not in deck":
+            copies = max(0, row.quantity - row.stack_coverage.in_deck)
+        elif source == "not in collection":
+            copies = max(0, row.quantity
+                         - row.stack_coverage.in_deck
+                         - row.stack_coverage.owned
+                         - row.stack_coverage.swappable)
+        elif source == "all":
+            copies = row.quantity
+        else:
+            continue
+        proxies.extend(
+            ProxyCard(row.name, str(getattr(row.scryfall_card,'scryfall_id', '')), row.special)
             for _ in range(copies)
         )
-    return out
+    return proxies
 
 
 def _card_legality(c, fmt: str | None, legal_by_oracle: dict, illegal_oracles: set) -> str | None:
@@ -1241,7 +1263,12 @@ async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | No
 
             # Move each matching collection card to the specified location
             for collection_card in collection_cards:
-                await move_stack_location(session, collection_card.id, location_id=location, deck_card_creation_check=False)
+                await move_stack_location(
+                    session,
+                    stack_id=collection_card.id,
+                    location_id=location,
+                    deck_card_creation_check=False
+                )
 
     await session.commit()
     return True

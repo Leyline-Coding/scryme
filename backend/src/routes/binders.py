@@ -121,7 +121,7 @@ async def locate_binder_stack(
     session: AsyncSession = Depends(get_session),
 ) -> RedirectResponse:
     _guard_writable()
-    sid = await move_stack_location(session, stack_id, location_id)
+    sid = await move_stack_location(session, stack_id=stack_id, location_id=location_id)
     if(not sid):
         raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
     return local_redirect(f"/binders/view/{binder_id}")

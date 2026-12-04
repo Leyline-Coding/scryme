@@ -285,11 +285,12 @@ async def move_stacks_location(
 async def move_stack_location(
     session: AsyncSession,
     stack_id: int,
+    *args,
     **kwargs,
 ) -> int | None:
     """Move a single stack to a new location. Returns its scryfall_id (or None if it didn't exist).
     """
-    result = await move_stacks_location(session, [stack_id], **kwargs)
+    result = await move_stacks_location(session, [stack_id], *args, **kwargs)
     return result[0] if result else None
 
 
@@ -518,5 +519,10 @@ async def move_qty_from_existing_stack(
         return quantity
     # If the stack has as many or fewer cards than we need, move the whole stack
     else:
-        await move_stack_location(session, collection_card.id, location_id=new_location_id, **kwargs)
+        await move_stack_location(
+            session,
+            collection_card.id,
+            location_id=new_location_id,
+            **kwargs
+        )
         return collection_card.quantity

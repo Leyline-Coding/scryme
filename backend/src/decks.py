@@ -586,7 +586,6 @@ def proxy_cards(
         'not in deck' = copies not in deck;
         'not in collection' = copies not in collection;
         'all' = the whole deck
-
     Basic lands are skipped unless ``include_lands`` or explicitly declared.
     Main + sideboard are both considered so you can proxy a missing sideboard card too.
     """

@@ -12,13 +12,13 @@ from fastapi import HTTPException
 from src.binder_service import create_binder
 from src.collection_edit import move_stack_location
 from src.config import get_settings
-from src.models import Card, CollectionCard, Location
+from src.models import Card, CollectionCard
 from src.routes import binders as R
 from src.scryfall.mapping import card_to_columns
 from starlette.requests import Request
 
 
-def _request(path="/"):
+def _request(path="/", method="GET"):
     return Request({"type": "http", "http_version": "1.1", "method": "GET", "scheme": "http",
                     "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
                     "headers": [], "server": ("test", 80), "client": ("test", 80),
@@ -52,11 +52,9 @@ async def test_binder_view_and_404(session):
     b = await create_binder(session, "Ramp")
     c, cc = await _own(session, "Swords to Plowshares")
     assert b is not None
-
-    loc = Location(type='binder', foreign_id=b.id)
-    session.add(loc)
     await session.commit()
-    await move_stack_location(session, cc.id, loc.id)
+    await session.refresh(b, ["location"])
+    await move_stack_location(session, cc.id, b.location.id)
 
     view = await R.binder_view(_request(f"/binders/view/{b.id}"), b.id, session)
     assert view.status_code == 200 and b"Swords to Plowshares" in view.body
@@ -71,9 +69,9 @@ async def test_binder_view_and_404(session):
 async def test_readonly_guards(session, monkeypatch):
     monkeypatch.setattr(get_settings(), "read_only", True)
     for coro in (
-        R.new_binder(name="x", session=session),
-        R.rename_binder_route(1, name="x", session=session),
-        R.delete_binder_route(1, session=session),
+        R.new_binder(_request("/binders", "PUT"), name="x", session=session),
+        R.rename_binder_route(_request("/binders/1", "POST"), 1, name="x", session=session),
+        R.delete_binder_route(_request("/binders/1", "DELETE"), 1, session=session),
     ):
         with pytest.raises(HTTPException) as e:
             await coro

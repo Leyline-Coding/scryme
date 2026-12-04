@@ -1,7 +1,37 @@
 {# One search-result grid card. Shared by search_results.html and the infinite-scroll
    _search_more.html fragment so the markup isn't duplicated. #}
 {% macro grid_card(v, read_only, preferedLang) %}
-<div class="relative">
+<div class="relative touch-manipulation" 
+  x-data="{
+    timer: null,
+    triggered: false,
+    start(ms = 500) {
+      this.triggered = false;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        this.triggered = true;
+        if ('vibrate' in navigator) {
+          navigator.vibrate(50); // 50ms buzz on Android
+        }
+        // Long press detected - select the card and activate bulk mode
+        const checkbox = document.getElementById('bulk-{{ v.card.scryfall_id }}');
+        if (checkbox) {
+          checkbox.checked = true;
+          bulkCount();
+        }
+      }, ms);
+    },
+    cancel() {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }"
+  @touchstart.passive="start(500)"
+  @touchend="cancel()"
+  @touchcancel="cancel()"
+  @touchmove.passive="cancel()"
+  @contextmenu.prevent
+>
   {% if not read_only %}
   <label for="bulk-{{ v.card.scryfall_id }}" class="sr-only">Select for bulk edit</label>
   <input id="bulk-{{ v.card.scryfall_id }}" type="checkbox" name="scryfall_ids" value="{{ v.card.scryfall_id }}"

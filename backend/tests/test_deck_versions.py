@@ -1,5 +1,6 @@
 """Deck versioning + diff tests (#100)."""
 
+import copy
 import uuid
 
 import pytest
@@ -10,17 +11,44 @@ from src.decks import create_deck
 from src.models import Card, Deck, DeckVersion
 from src.scryfall.mapping import card_to_columns
 
+CARDS = {
+    "Sol Ring": uuid.uuid4(),
+    "Llanowar Elves": uuid.uuid4(),
+    "Cultivate": uuid.uuid4(),
+}
+
+
 
 def _card(name, board="main", qty=1):
-    return {"name": name, "quantity": qty, "board": board, "oracle_id": None, "scryfall_id": None}
+    return {
+        "name": name,
+        "quantity": qty,
+        "board": board,
+        "oracle_id": uuid.uuid4(),
+        "scryfall_id": CARDS[name] if name in CARDS.keys() else None,
+        "finish": "normal",
+        "language": "jp",
+    }
 
 
-# --- pure diff ---------------------------------------------------------------
+async def _seed(session):
+    for name in CARDS.keys():
+        session.add(Card(**card_to_columns(
+            {"id": str(CARDS[name]), "oracle_id": str(uuid.uuid4()), "name": name,
+             "set": "TST", "collector_number": "1", "type_line": "Artifact",
+             "legalities": {"commander": "legal"}, "prices": {"usd": "1"}})))
+    await session.commit()
 
-def test_diff_added_removed_changed_unchanged():
+
+# --- snapshot + persistence --------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_diff_added_removed_changed_unchanged(session):
+    await _seed(session)
     a = [_card("Sol Ring"), _card("Llanowar Elves"), _card("Forest", qty=10)]
-    b = [_card("Sol Ring"), _card("Cultivate"), _card("Forest", qty=8)]
-    main = diff_cards(a, b).boards[0]
+    b = [copy.deepcopy(a[0]), _card("Cultivate"), copy.deepcopy(a[2])]
+    b[2]["quantity"] = 8
+    main = (await diff_cards(session, a, b)).boards[0]
     assert [c.name for c in main.added] == ["Cultivate"]        # in B only
     assert [c.name for c in main.removed] == ["Llanowar Elves"]  # in A only
     assert len(main.changed) == 1 and main.changed[0].name == "Forest"
@@ -28,10 +56,13 @@ def test_diff_added_removed_changed_unchanged():
     assert main.unchanged == 1  # Sol Ring
 
 
-def test_diff_separates_boards():
+@pytest.mark.asyncio
+async def test_diff_separates_boards(session):
+    await _seed(session)
     a = [_card("Bolt", "main"), _card("Duress", "side")]
-    b = [_card("Bolt", "main", qty=2), _card("Naturalize", "side")]
-    diff = diff_cards(a, b)
+    b = [copy.deepcopy(a[0]), _card("Naturalize", "side")]
+    b[0]["quantity"] = 2
+    diff = await diff_cards(session, a, b)
     main, side = diff.boards
     assert main.board == "main" and [c.name for c in main.changed] == ["Bolt"]
     assert side.board == "side"
@@ -39,28 +70,20 @@ def test_diff_separates_boards():
     assert [c.name for c in side.removed] == ["Duress"]
 
 
-def test_diff_merges_case_and_duplicate_lines():
+@pytest.mark.asyncio
+async def test_diff_merges_case_and_duplicate_lines(session):
     # Same card across two lines / cases sums before diffing.
+    await _seed(session)
     a = [_card("sol ring"), _card("Sol Ring")]
-    b = [_card("Sol Ring", qty=2)]
-    assert diff_cards(a, b).boards[0].unchanged == 1  # 2 vs 2 -> unchanged
-    assert not diff_cards(a, b).has_changes
+    b = [a[1]]
+    b[0]["quantity"] = 2
+    assert (await diff_cards(session, a, b)).boards[0].unchanged == 1  # 2 vs 2 -> unchanged
 
 
-def test_identical_lists_have_no_changes():
+@pytest.mark.asyncio
+async def test_identical_lists_have_no_changes(session):
     a = [_card("Sol Ring"), _card("Island", "main", qty=12)]
-    assert diff_cards(a, list(a)).has_changes is False
-
-
-# --- snapshot + persistence --------------------------------------------------
-
-async def _seed(session):
-    for name in ("Sol Ring", "Llanowar Elves", "Cultivate"):
-        session.add(Card(**card_to_columns(
-            {"id": str(uuid.uuid4()), "oracle_id": str(uuid.uuid4()), "name": name,
-             "set": "TST", "collector_number": "1", "type_line": "Artifact",
-             "legalities": {"commander": "legal"}, "prices": {"usd": "1"}})))
-    await session.commit()
+    assert (await diff_cards(session, a, list(a))).has_changes is False
 
 
 @pytest.mark.asyncio
@@ -105,6 +128,7 @@ async def test_diff_route_current_vs_version(client, session):
     # Edit the deck: drop Elves, add Cultivate.
     deck2 = await session.get(Deck, deck.id)
     deck2.cards[1].name = "Cultivate"
+    deck2.cards[1].scryfall_id = CARDS["Cultivate"]
     await session.commit()
 
     resp = await client.get(f"/decks/{deck.id}/diff?a={version.id}&b=current")

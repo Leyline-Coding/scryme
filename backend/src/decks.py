@@ -586,7 +586,7 @@ def proxy_cards(
         'not in deck' = copies not in deck;
         'not in collection' = copies not in collection;
         'all' = the whole deck
-    
+
     Basic lands are skipped unless ``include_lands`` or explicitly declared.
     Main + sideboard are both considered so you can proxy a missing sideboard card too.
     """
@@ -1310,11 +1310,18 @@ async def checkout_deck_version(
     exact = await _resolve_exact(session, {(p.set_code, p.collector_number) for p in parsed})
 
     # Add new cards from the version
-    for p in parsed:
+    for i, p in enumerate(parsed):
         oracle, sid = _printing_for(p, exact, resolved)
+        # Use finish and language from the version snapshot if available,
+        # otherwise use default from parsing
+        finish = version.cards[i].get('finish', 'normal') if i < len(version.cards) else p.finish
+        language = version.cards[i].get('language', 'en') if i < len(version.cards) else 'en'
+        proxy = version.cards[i].get('proxy', False) if i < len(version.cards) else False
+        special = version.cards[i].get('special', False) if i < len(version.cards) else False
         deck.cards.append(
             DeckCard(name=p.name, quantity=p.quantity, board=p.board,
-                      oracle_id=oracle, scryfall_id=sid, finish=p.finish)
+                      oracle_id=oracle, scryfall_id=sid, finish=finish, language=language,
+                      proxy=proxy, special=special)
         )
 
     # Manually update the updated_at timestamp

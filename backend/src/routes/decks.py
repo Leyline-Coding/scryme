@@ -837,8 +837,11 @@ async def deck_diff_view(
         raise HTTPException(status_code=404, detail="Version not found.")
     return templates.TemplateResponse(
         request, "deck_diff.html",
-        {"deck": deck, "versions": versions, "a": a, "b": b,
-         "a_label": src_a[0], "b_label": src_b[0], "diff": diff_cards(src_a[1], src_b[1])},
+        {
+            "deck": deck, "versions": versions, "a": a, "b": b,
+            "a_label": src_a[0], "b_label": src_b[0],
+            "diff": await diff_cards(session, src_a[1], src_b[1])
+        },
     )
 
 

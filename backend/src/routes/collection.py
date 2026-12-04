@@ -293,7 +293,7 @@ async def locate_collection_stack(
         stack.scryfall_id = uuid.UUID(printing)
     await session.commit()
     if(location_moved):
-      new_stack_id = await move_stack_location(session, stack_id, location_id)
+      new_stack_id = await move_stack_location(session, stack_id=stack_id, location_id=location_id)
       if(not new_stack_id):
           raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
     return await _collection_partial(request, session, scryfall_id)

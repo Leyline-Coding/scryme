@@ -71,3 +71,15 @@ def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
         f'<i class="ss ss-{code}{rar_cls}" role="img" '
         f'aria-label="{label} set symbol" title="{label}"></i>'
     )
+
+
+def language_badge(value: str | None = "", show_system_language: bool = False) -> Markup:
+    """ Badge to show card language inline.
+    always_show forces the badge even if value matches the system language."""
+    if value=='' or (value=="en" and not show_system_language):
+        return Markup("")
+
+    return Markup('<span class="rounded bg-surface-3 px-1 py-0.25 font-bold'+
+                  f'uppercase text-muted">{value}</span>')
+
+

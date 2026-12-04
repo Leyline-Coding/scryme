@@ -56,7 +56,7 @@ async def test_binder_view_and_404(session):
     loc = Location(type='binder', foreign_id=b.id)
     session.add(loc)
     await session.commit()
-    await move_stack_location(session, cc.id, loc.id)
+    await move_stack_location(session, stack_id=cc.id, location_id=loc.id)
 
     view = await R.binder_view(_request(f"/binders/view/{b.id}"), b.id, session)
     assert view.status_code == 200 and b"Swords to Plowshares" in view.body

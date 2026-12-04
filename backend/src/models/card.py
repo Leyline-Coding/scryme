@@ -156,7 +156,7 @@ class Card(Base):
         """ From Oracle text, attempt to identify any mana production.
         Returns a list of potential mana production outcomes, and each
         outcome lists the mana produced for each color.
-        
+
         This is more sophisticated source over self.raw.produced_mana,
         since produced_mana does not track quantity or outcome options.
         """
@@ -222,9 +222,9 @@ class Card(Base):
                             seen.add(key)
                             results.append(counts)
 
-        if(include_mana_generated_by_spells and self.type_line and 
-           ('Instant' in self.type_line or 'Sorcery' in self.type_line)): 
-          
+        if(include_mana_generated_by_spells and self.type_line and
+           ('Instant' in self.type_line or 'Sorcery' in self.type_line)):
+
             # 1. Capture each contiguous block of mana symbols after "Add"
             blocks = re.findall(r"Add\s+((?:\{[WUBRGC]\})+)", self.oracle_text)
 

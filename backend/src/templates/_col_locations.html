@@ -79,9 +79,14 @@
         </div>
         <div class="text-xs text-muted">{{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings</div>
       </div>
-      <div>
+      <div class="flex items-center gap-3" @click.stop>
+        <a class="text-muted hover:text-accent text-sm tap" 
+          href="/search?q={{ ('loc:\"box:' ~ b.name ~ '\"') | urlencode }}&scope=collection"
+          title="View in searchable collection">
+          <i class="fa-solid fa-book-bookmark"></i>
+        </a>
         {% if not read_only %}
-        <form hx-delete="/boxes/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}' class="shrink-0" @click.stop
+        <form hx-delete="/boxes/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}' class="shrink-0"
               data-confirm="Delete box {{ b.name }}? Its cards become unfiled."
               onsubmit="return confirm(this.dataset.confirm)">
           <button class="text-muted hover:text-rose-500 tap" title="Delete"><i class="fa-solid fa-trash"></i></button>
@@ -108,7 +113,12 @@
       {% for b in binders %}
       <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm" >
         <a href="/binders/view/{{ b.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="fa-solid fa-book-open"></i> {{ b.name }}</a>
-         <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings</span>
+        <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings</span>
+        <a class="text-muted hover:text-accent text-sm tap" 
+          href="/search?q={{ ('loc:\"binder:' ~ b.name ~ '\"') | urlencode }}&scope=collection"
+          title="View in searchable collection">
+          <i class="fa-solid fa-book-bookmark"></i>
+        </a>
       </li>
       {% endfor %}
     </ul>
@@ -130,6 +140,11 @@
           <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('deck', {}).get(d.id, {}) | attr('quantity') | default(0)) }} of {{deck_sizes[d.id]['main'] + deck_sizes[d.id]['side']}} cards</span>
           <span class="text-muted tabular-nums shrink-0 inline-block w-10 text-right" title="Mainboard deck size">({{deck_sizes[d.id]['main']}})</span>
         </span>
+        <a class="text-muted hover:text-accent text-sm tap" 
+          href="/search?q={{ ('loc:\"deck:' ~ d.name ~ '\"') | urlencode }}&scope=collection"
+          title="View in searchable collection">
+          <i class="fa-solid fa-book-bookmark"></i>
+        </a>
       </li>
       {% endfor %}
     </ul>

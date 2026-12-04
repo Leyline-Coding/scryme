@@ -24,3 +24,9 @@ class Location(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    def set_label_ctx_temporarily(self, label):
+        """ Not a formal model attribute.
+         
+        Just a utility to consistently label the polymorphic representation. """
+        self.label = label

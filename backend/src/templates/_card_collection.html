@@ -60,14 +60,14 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="finish_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           <div x-data="{ finish_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="finish_select_{{s.id}} = !finish_select_{{s.id}}" type="button" class="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap">
-              {{ s.finish | finish_badge(True) }} ▾
+            <button @click="finish_select_{{s.id}} = !finish_select_{{s.id}}" type="button"class="capitalize rounded-full {%if s.finish=='foil'%}foil-chip{%elif s.finish=='etched'%}etched-chip{%else%}bg-surface-2{%endif%} border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap" title="Finish">
+              {{ s.finish | finish_badge(True, True, True, '') }} ▾
             </button>
             <input type="hidden" name="finish" id="finish_{{s.id}}">
-            <div x-show="finish_select_{{s.id}}" @click.outside="finish_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-24 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'normal'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">Normal</button>
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'foil'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">{{'foil'|finish_badge}}</button>
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = 'etched'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">{{'etched'|finish_badge}}</button>
+            <div x-show="finish_select_{{s.id}}" @click.outside="finish_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-32 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
+              {% for finish in ('normal', 'foil', 'etched') %}
+              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = '{{finish}}'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.finish==finish %}bg-surface-2 {%endif%}hover:bg-surface-2">{{finish|finish_badge(True)}}</button>
+              {%endfor%}
             </div>
           </div>
         </form>
@@ -78,7 +78,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="condition_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           <div x-data="{ condition_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="condition_select_{{s.id}} = !condition_select_{{s.id}}" type="button" class="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap">{% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key }}{% endfor %}{% else %}*{% endif %}
+            <button @click="condition_select_{{s.id}} = !condition_select_{{s.id}}" type="button" class="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap">{% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %}
               ▾
             </button>
             <input type="hidden" name="condition" id="condition_{{s.id}}">
@@ -122,7 +122,15 @@
         <form hx-post="/collection/stack/{{ s.id }}/edit" name="location_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="location_moved" value="True"/>
           <input type="hidden" name="version" value="{{ s.version }}" />
-          {{ locations_select.render(grouped_locations, selected_location=s.location, name="location_id", id="stack_" ~ s.id ~ "_location_selector", selectedAsLabel=True, onchange="document.querySelector('form[name=\"location_select_%s\"]').dispatchEvent(new Event('hiddenChange'))" % s.id, class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap") }}
+          {{ locations_select.render(
+            grouped_locations,
+            selected_location=s.location,
+            name="location_id",
+            id="stack_" ~ s.id ~ "_location_selector",
+            selectedAsLabel=True,
+            onchange="document.querySelector('form[name=\"location_select_%s\"]').dispatchEvent(new Event('hiddenChange'))" % s.id,
+            class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[6rem]"
+          ) }}
         </form>
         {% endif %}
         {% if trade_pools and not read_only %}

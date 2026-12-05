@@ -5,13 +5,15 @@
   {% if cards %}
   <ul class="space-y-1.5 text-sm">
     {% for c in cards %}
-    <li class="flex flex-wrap items-center gap-x-2 text-xs">
+    <li class="flex flex-nowrap items-center gap-1 text-xs">
       <a href="/card/{{ c.scryfall_id }}"
-         class="basis-full sm:basis-0 sm:flex-1 min-w-0 truncate hover:text-accent">
-        {{ c.name }} {{ set_symbol(c.set_code, c.rarity) }}
-        {{ c.finish | finish_badge }}
-        {% if c.quantity > 1 %}<span class="text-muted text-xs">×{{ c.quantity }}</span>{% endif %}
+         class="min-w-0 truncate hover:text-accent">
+        {{ c.name }} 
       </a>
+      <span class="shrink-0 flex flex-nowrap items-center gap-1 ">
+        {{ set_symbol(c.set_code, c.rarity, c.collector_number) }}
+        {{ c.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
+      </span>
       <span class="ml-auto shrink-0 text-gray-400 dark:text-gray-600 tabular-nums text-[0.625rem]">
           {{ (c.cost * fx_rate) | currency_filter(currency) }} → {{ (c.market * fx_rate) | currency_filter(currency) }}
       </span>
@@ -30,12 +32,15 @@
   {% if movers %}
   <ul class="space-y-1.5 text-sm">
     {% for m in movers %}
-    <li class="flex flex-wrap items-center gap-x-2 text-xs">
+    <li class="flex flex-nowrap items-center gap-x-2 text-xs">
       <a href="/card/{{ m.scryfall_id }}"
-         class="basis-full sm:basis-0 sm:flex-1 min-w-0 truncate hover:text-accent">
-        {{ m.name }} {{ set_symbol(m.set_code, m.rarity) }}
-        {{ m.finish | finish_badge }}
+         class="min-w-0 truncate hover:text-accent">
+        {{ m.name }}
       </a>
+      <span class="shrink-0 flex flex-nowrap items-center gap-1 ">
+        {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
+        {{ m.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
+      </span>
       <span class="ml-auto shrink-0 text-gray-400 dark:text-gray-600 tabular-nums text-[0.625rem]">
         {{ (m.old * fx_rate) | currency_filter(currency) }} → {{ (m.new * fx_rate) | currency_filter(currency) }}
       </span>

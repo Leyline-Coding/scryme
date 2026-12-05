@@ -369,7 +369,8 @@ async def card_series_in_currency(
 class Mover:
     name: str
     set_code: str
-    rarity: str
+    rarity: str | None
+    collector_number: int | None
     scryfall_id: str
     old: float
     new: float
@@ -413,20 +414,29 @@ async def _movers_between(
     if not shared:
         return [], []
     names = {
-        sid: (name, set_code, rarity)
-        for sid, name, set_code, rarity in (
+        sid: (name, set_code, rarity, collector_number)
+        for sid, name, set_code, rarity, collector_number in (
             await session.execute(
-                select(Card.scryfall_id, Card.name, Card.set_code, Card.rarity).where(
-                    Card.scryfall_id.in_(shared)
+                select(
+                    Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
+                    Card.collector_number
                 )
+                .where(Card.scryfall_id.in_(shared))
             )
         ).all()
     }
     movers = []
     for sid in shared:
-        name, set_code, rarity = names.get(sid, ("?", "", ""))
-        movers.append(Mover(name=name, set_code=(set_code or "").upper(), rarity=(rarity or ""),
-                            scryfall_id=str(sid), old=prev[sid], new=latest[sid]))
+        name, set_code, rarity, collector_number = names.get(sid, ("?", "", "", ""))
+        movers.append(Mover(
+            name=name,
+            set_code=(set_code or "").upper(),
+            rarity=(rarity or None),
+            collector_number = (collector_number or None),
+            scryfall_id=str(sid),
+            old=prev[sid],
+            new=latest[sid],
+        ))
     gainers = sorted([m for m in movers if m.delta > 0], key=lambda m: m.delta, reverse=True)
     losers = sorted([m for m in movers if m.delta < 0], key=lambda m: m.delta)
     return gainers[:limit], losers[:limit]
@@ -504,7 +514,8 @@ class PLCard:
 
     name: str
     set_code: str
-    rarity: str
+    rarity: str | None
+    collector_number: int | None
     scryfall_id: str
     finish: str
     quantity: int
@@ -560,13 +571,14 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
             select(
                 CollectionCard.quantity, CollectionCard.finish, CollectionCard.purchase_price,
                 Card.prices, Card.name, Card.set_code, Card.rarity, Card.scryfall_id,
+                Card.collector_number
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
 
     pl = ProfitLoss()
     cards: list[PLCard] = []
-    for qty, finish, purchase, prices, name, set_code, rarity, sid in rows:
+    for qty, finish, purchase, prices, name, set_code, rarity, sid, collector_number in rows:
         qty = qty or 0
         if not qty:
             continue
@@ -583,6 +595,7 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
             name=name,
             set_code=(set_code or "").upper(),
             rarity=rarity,
+            collector_number=collector_number,
             scryfall_id=str(sid),
             finish=finish,
             quantity=qty,

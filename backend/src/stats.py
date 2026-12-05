@@ -41,6 +41,8 @@ _COLOR_QUERIES = {
 class ValuedCard:
     name: str
     set_code: str
+    rarity: str | None
+    collector_number: int | None
     scryfall_id: str
     usd: float
 
@@ -177,10 +179,10 @@ async def collection_stats(
     rows = (
         await session.execute(
             select(
-                CollectionCard.quantity, CollectionCard.finish,
-                Card.rarity, Card.color_identity, Card.type_line, Card.cmc, Card.prices,
-                Card.market_prices,
-                Card.name, Card.set_code, Card.set_name, Card.oracle_id, Card.scryfall_id,
+                CollectionCard.quantity, CollectionCard.finish, Card.rarity,
+                Card.color_identity, Card.type_line, Card.cmc, Card.prices,
+                Card.market_prices, Card.name, Card.set_code, Card.set_name,
+                Card.oracle_id, Card.scryfall_id, Card.collector_number,
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
@@ -197,7 +199,7 @@ async def collection_stats(
     valued: dict[str, ValuedCard] = {}
 
     for (qty, finish, rarity, color_identity, type_line, cmc, prices, market_prices,
-         name, set_code, set_name, oracle_id, sid) in rows:
+         name, set_code, set_name, oracle_id, sid, collector_number) in rows:
         qty = qty or 0
         s.total_cards += qty
         printings.add(sid)
@@ -217,8 +219,13 @@ async def collection_stats(
         curve[bucket] = curve.get(bucket, 0) + qty
 
         if unit > 0 and (sid not in valued or unit > valued[str(sid)].usd):
-            valued[str(sid)] = ValuedCard(name=name, set_code=set_code.upper(),
-                                          scryfall_id=str(sid), usd=unit)
+            valued[str(sid)] = ValuedCard(
+                name=name,
+                set_code=set_code.upper(),
+                rarity=rarity,
+                collector_number=collector_number,
+                scryfall_id=str(sid), usd=unit
+            )
 
     s.printings = len(printings)
     s.distinct_cards = len(oracles)

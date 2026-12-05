@@ -59,7 +59,11 @@ def mana_symbols(text: str | None) -> Markup:
     return Markup("".join(parts))
 
 
-def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
+def set_symbol(
+    set_code: str | None,
+    rarity: str | None = None,
+    collector_number: str | None = None
+) -> Markup:
     """Keyrune set symbol for *set_code*, tinted by *rarity* when known."""
     if not set_code:
         return Markup("")
@@ -67,6 +71,8 @@ def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
     rar = (rarity or "").lower()
     rar_cls = f" ss-{rar}" if rar in _RARITIES else ""
     label = escape(set_code.upper())
+    if(collector_number):
+        label += ' • #'+escape(collector_number)
     if(rarity):
         label += ' • '+escape(rarity.upper())
     return Markup(
@@ -75,18 +81,28 @@ def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
     )
 
 
-def finish_badge(value: str | None = "", return_default_value: bool = False) -> Markup:
+def finish_badge(
+    value: str | None = "",
+    return_default_value: bool = False,
+    never_show_label:bool = False,
+    no_bg:bool = False,
+    padding:str='px-2 py-0.5',
+) -> Markup:
     """ Badge to show card finish inline. """
     if value=='foil':
         return Markup(
-            '<span class="rounded-full foil-chip px-2 py-0.5 font-semibold">✦ Foil</span>'
+            f'<span class="rounded-full{'' if no_bg else ' foil-chip'} {padding} font-semibold" title="Foil">✦<span class="hidden{'' if never_show_label else ' md:inline'}"> Foil</span></span>'
         )
     elif value=='etched':
         return Markup(
-            '<span class="rounded-full etched-chip px-2 py-0.5 font-semibold">❖ Etched</span>'
+            f'<span class="rounded-full{'' if no_bg else ' etched-chip'} {padding} font-semibold" title="Etched">❖<span class="hidden{'' if never_show_label else ' md:inline'}"> Etched</span></span>'
         )
     elif value is None or not return_default_value:
         return Markup("")
+    elif value=='normal':
+        return Markup(
+            f'<span class="rounded-full{'' if no_bg else ' bg-bg'} {padding} font-semibold" title="Normal">◆<span class="hidden{'' if never_show_label else ' md:inline'}"> Normal</span></span>'
+        )
     return Markup(value)
 
 

@@ -20,8 +20,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.importers.matching import MatchedRow
-from src.models import CollectionCard, Card
-from src.pricing import effective_prices
+from src.models import Card, CollectionCard
 
 StackKey = tuple[str, str, str | None, str, str | None]  # (sid, finish, condition, lang, binder)
 
@@ -128,7 +127,7 @@ def _insert(
             from src.pricing import effective_prices
             effective_price = (effective_prices(card) or {}).get("usd")
             stack.purchase_price = float(effective_price) if effective_price else None
-    
+
     session.add(
         CollectionCard(
             scryfall_id=stack.scryfall_id,

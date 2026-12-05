@@ -217,35 +217,36 @@ async def _restore(path: str, apply: bool, passphrase: str | None) -> None:
 
 async def _backfill_purchase_prices() -> None:
     """Backfill missing purchase prices using the nearest available market price based on added_at date."""
+
+    from sqlalchemy import select
+
     from src.db import SessionLocal
-    from src.models import CollectionCard, Card, PriceSnapshot, CardPricePoint
-    from sqlalchemy import select, func, desc, and_
-    from datetime import datetime
+    from src.models import CardPricePoint, CollectionCard, PriceSnapshot
 
     async with SessionLocal() as session:
         # Get collection cards that don't have a purchase price yet
         stmt = select(CollectionCard).where(CollectionCard.purchase_price.is_(None))
         unpriced_cards = (await session.execute(stmt)).scalars().all()
-        
+
         if not unpriced_cards:
             print("No unpriced cards found.")
             return
-            
+
         print(f"Found {len(unpriced_cards)} unpriced cards to backfill...")
-        
+
         # Get all price snapshots ordered by date
         snapshots = (await session.execute(
             select(PriceSnapshot).order_by(PriceSnapshot.captured_at)
         )).scalars().all()
-        
+
         if not snapshots:
             print("No price snapshots found. Cannot backfill prices.")
             return
-            
+
         # Create a mapping of snapshot dates to snapshot IDs
         snapshot_map = {snap.captured_at: snap.id for snap in snapshots}
-        snapshot_dates = sorted(snapshot_map.keys())
-        
+        sorted(snapshot_map.keys())
+
         # Get all card prices from the latest snapshot for reference
         latest_snapshot_id = snapshots[-1].id
         snapshot_prices = {}
@@ -253,23 +254,23 @@ async def _backfill_purchase_prices() -> None:
             select(CardPricePoint.scryfall_id, CardPricePoint.usd)
             .where(CardPricePoint.snapshot_id == latest_snapshot_id)
         )).all()
-        
+
         for sid, usd in price_points:
             snapshot_prices[str(sid)] = usd
-            
+
         # For each unpriced card, find the nearest available market price
         updated_count = 0
         for card in unpriced_cards:
             # Get the card's current market price from the latest snapshot
             market_price = snapshot_prices.get(str(card.scryfall_id))
-            
+
             if market_price is not None and market_price > 0:
                 # Update the purchase price with the market price
                 card.purchase_price = market_price
                 updated_count += 1
-                
+
         await session.commit()
-        
+
         print(f"Backfilled {updated_count} cards with market prices.")
 
 

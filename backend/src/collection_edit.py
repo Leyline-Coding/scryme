@@ -81,7 +81,7 @@ async def add_or_increment(
     Returns the stack, or None if the printing is unknown. ``commit=False`` leaves the row pending
     so a caller that has to apply several changes as one unit (a trade commit, #332) can own the
     transaction — the stack-key logic is subtle enough that a second copy of it would drift.
-    
+
     If no explicit purchase_price is provided and there's no existing stack with a purchase price,
     the purchase_price will use the current market price from the collection's snapshot history.
     """

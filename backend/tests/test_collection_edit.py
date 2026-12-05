@@ -167,10 +167,10 @@ async def test_read_only_blocks_edits(client, session, monkeypatch):
 async def test_add_or_increment_with_no_purchase_price(session: AsyncSession):
     """Test that when no purchase_price is provided, it defaults to the card's market price."""
     c = await _card(session)
-        
+
     # Add a stack without specifying purchase_price
     stack = await add_or_increment(
-        session, 
+        session,
         scryfall_id=c.scryfall_id,
         quantity=1,
         finish="normal",
@@ -189,11 +189,11 @@ async def test_add_or_increment_with_no_purchase_price(session: AsyncSession):
 async def test_add_or_increment_with_explicit_purchase_price(session: AsyncSession):
     """Test that when purchase_price is explicitly provided, it's used as-is."""
     c = await _card(session)
-        
+
     # Add a stack with explicit purchase_price
     explicit_price = 5.99
     stack = await add_or_increment(
-        session, 
+        session,
         scryfall_id=c.scryfall_id,
         quantity=1,
         finish="normal",
@@ -207,7 +207,7 @@ async def test_add_or_increment_with_explicit_purchase_price(session: AsyncSessi
 
     # Test that incrementing an existing stack does not change the purchase_price
     stack = await add_or_increment(
-        session, 
+        session,
         scryfall_id=c.scryfall_id,
         quantity=3,
         finish="normal",

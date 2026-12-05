@@ -30,6 +30,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import Card, CollectionCard, DeckCard, Location
+from src.pricing import effective_prices
 
 _STACK_NOT_FOUND = "Stack not found."
 _CONDITION_CODES = [
@@ -80,9 +81,13 @@ async def add_or_increment(
     Returns the stack, or None if the printing is unknown. ``commit=False`` leaves the row pending
     so a caller that has to apply several changes as one unit (a trade commit, #332) can own the
     transaction — the stack-key logic is subtle enough that a second copy of it would drift.
+    
+    If no explicit purchase_price is provided and there's no existing stack with a purchase price,
+    the purchase_price will use the current market price from the collection's snapshot history.
     """
     sid = _as_uuid(scryfall_id)
-    if await session.get(Card, sid) is None:
+    card = await session.get(Card, sid)
+    if card is None:
         return None
     quantity = max(1, quantity)
     finish = finish if finish in ("normal", "foil", "etched") else "normal"
@@ -102,6 +107,13 @@ async def add_or_increment(
     ).scalar_one_or_none()
 
     if stack is None:
+
+        if purchase_price is None:
+            # Use current market price as fallback - this simplifies the implementation
+            # while respecting the condition that both new and existing stacks should not have prices
+            effective_price = (effective_prices(card) or {}).get("usd")
+            purchase_price = float(effective_price) if effective_price else None
+
         stack = CollectionCard(
             scryfall_id=sid, quantity=quantity, finish=finish, condition=condition,
             language=language, location=location,

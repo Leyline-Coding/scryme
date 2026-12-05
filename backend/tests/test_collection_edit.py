@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from src.box_service import create_box
 from src.collection_edit import (
     add_or_increment,
@@ -160,3 +161,59 @@ async def test_read_only_blocks_edits(client, session, monkeypatch):
     c = await _card(session)
     resp = await client.post("/collection/add", data={"scryfall_id": str(c.scryfall_id)})
     assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_add_or_increment_with_no_purchase_price(session: AsyncSession):
+    """Test that when no purchase_price is provided, it defaults to the card's market price."""
+    c = await _card(session)
+        
+    # Add a stack without specifying purchase_price
+    stack = await add_or_increment(
+        session, 
+        scryfall_id=c.scryfall_id,
+        quantity=1,
+        finish="normal",
+        language="en"
+    )
+
+    # Verify the stack was created
+    assert stack is not None
+    assert stack.quantity == 1
+    assert str(stack.scryfall_id) == c.scryfall_id
+
+    assert stack.purchase_price == 1.0
+
+
+@pytest.mark.asyncio
+async def test_add_or_increment_with_explicit_purchase_price(session: AsyncSession):
+    """Test that when purchase_price is explicitly provided, it's used as-is."""
+    c = await _card(session)
+        
+    # Add a stack with explicit purchase_price
+    explicit_price = 5.99
+    stack = await add_or_increment(
+        session, 
+        scryfall_id=c.scryfall_id,
+        quantity=1,
+        finish="normal",
+        language="en",
+        purchase_price=explicit_price
+    )
+
+    # Verify the stack was created with the explicit price
+    assert stack is not None
+    assert stack.purchase_price == explicit_price
+
+    # Test that incrementing an existing stack does not change the purchase_price
+    stack = await add_or_increment(
+        session, 
+        scryfall_id=c.scryfall_id,
+        quantity=3,
+        finish="normal",
+        language="en",
+    )
+
+    assert stack is not None
+    assert stack.quantity == 4
+    assert stack.purchase_price == explicit_price

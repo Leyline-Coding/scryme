@@ -20,7 +20,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.importers.matching import MatchedRow
-from src.models import CollectionCard
+from src.models import CollectionCard, Card
+from src.pricing import effective_prices
 
 StackKey = tuple[str, str, str | None, str, str | None]  # (sid, finish, condition, lang, binder)
 
@@ -120,6 +121,14 @@ class MergeSummary:
 def _insert(
     session: AsyncSession, stack: Stack, source_format: str | None, location: int | None = None
 ) -> None:
+    # Only populate purchase price if it's not already set in the import data
+    if stack.purchase_price is None:
+        card = session.get(Card, stack.scryfall_id)
+        if card:
+            from src.pricing import effective_prices
+            effective_price = (effective_prices(card) or {}).get("usd")
+            stack.purchase_price = float(effective_price) if effective_price else None
+    
     session.add(
         CollectionCard(
             scryfall_id=stack.scryfall_id,

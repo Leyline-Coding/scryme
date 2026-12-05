@@ -216,7 +216,9 @@ async def _restore(path: str, apply: bool, passphrase: str | None) -> None:
 
 
 async def _backfill_purchase_prices() -> None:
-    """Backfill missing purchase prices using the nearest available market price based on added_at date."""
+    """Backfill missing purchase prices using the nearest
+    available market price based on added_at date.
+    """
 
     from sqlalchemy import select
 

@@ -110,7 +110,8 @@ async def add_or_increment(
 
         if purchase_price is None:
             # Use current market price as fallback - this simplifies the implementation
-            # while respecting the condition that both new and existing stacks should not have prices
+            # while respecting the condition that both new and existing stacks
+            # should not have prices
             effective_price = (effective_prices(card) or {}).get("usd")
             purchase_price = float(effective_price) if effective_price else None
 

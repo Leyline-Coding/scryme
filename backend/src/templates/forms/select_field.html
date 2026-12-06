@@ -1,0 +1,29 @@
+{% macro render(identifier, field_name, label, label_style='', title='') %}
+<div x-data="{ {{identifier}}: false }" class="md:relative" 
+  x-effect="document.body.classList.toggle('overflow-hidden', {{identifier}} && window.innerWidth < 768)">
+  <button @click="{{identifier}} = !{{identifier}}" type="button"
+    class="{{label_style}}" title="title">
+    {{label}}
+  </button>
+  <input type="hidden" name="{{field_name}}" id="{{identifier}}"/>
+  <!-- Mobile Backdrop -->
+  <div 
+    x-show="{{identifier}}" x-cloack x-transition.opacity
+    @click="{{identifier}} = false"
+    class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
+  </div>
+  <div x-show="{{identifier}}" x-cloack @click.outside="{{identifier}} = false"
+    class="
+      z-50 bg-surface border border-edge shadow-xl text-sm
+
+      /* Mobile: Centered Modal */
+      fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md max-h-[80vh] overflow-y-auto rounded-xl p-2 overscroll-contain
+      
+      /* MD and greater */
+      md:absolute md:left-0 md:top-full md:translate-x-0 md:translate-y-0 md:mt-2 md:w-64 md:max-w-none md:max-h-none md:overflow-visible md:rounded-lg md:py-1 md:px-0
+    ">
+    {{ caller() }}
+  </div>
+</div>
+
+{% endmacro %}

@@ -1,4 +1,5 @@
 {# Owned stacks for one printing, with inline edit controls. Swapped (outerHTML) after each edit. #}
+{% import "forms/select_field.html" as select_field %}
 <div id="card-collection" class="rounded-lg bg-surface ring-1 ring-edge p-3">
   {% if conflict %}
   {# Someone else changed this stack while the form was open (#207). Show what it is now rather
@@ -39,19 +40,22 @@
         {% if not read_only %}
         <form hx-post="/collection/stack/{{s.id}}/edit" name="printing_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
-          <div x-data="{ printing_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="printing_select_{{s.id}} = !printing_select_{{s.id}}" type="button" class="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"> 
-              <span class="uppercase">{{card.set_code}}</span> {{ set_symbol(card.set_code, card.rarity) }} #{{ card.collector_number }} ▾
+          {% set label %}
+            <span class="uppercase">{{card.set_code}}</span> {{ set_symbol(card.set_code, card.rarity) }} #{{ card.collector_number }} ▾
+          {% endset %}
+          {% call select_field.render(
+            identifier="printing_"~s.id,
+            field_name="printing",
+            label=label,
+            label_style="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
+            title="Set"
+          )%}
+            {% for printing in printings %}
+            <button type="button" @click="printing_select_{{s.id}} = false; document.getElementById('printing_{{s.id}}').value = '{{printing[0].scryfall_id}}'; document.querySelector('form[name=&quot;printing_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%} hover:bg-surface-2 capitalize">
+              {{ printing[0].set_name }} #{{ printing[0].collector_number }} {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span>
             </button>
-            <input type="hidden" name="printing" id="printing_{{s.id}}">
-            <div x-show="printing_select_{{s.id}}" @click.outside="printing_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-80 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-              {% for printing in printings %}
-              <button type="button" @click="printing_select_{{s.id}} = false; document.getElementById('printing_{{s.id}}').value = '{{printing[0].scryfall_id}}'; document.querySelector('form[name=&quot;printing_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-                {{ printing[0].set_name }} #{{ printing[0].collector_number }} {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span>
-              </button>
-              {% endfor %}
-            </div>
-          </div>
+            {% endfor %}
+          {% endcall %}
         </form>
         {% else %}
         <span class="px-2 py-0.5">{{ s.card.set_code }}</span>
@@ -59,17 +63,20 @@
         {% if not read_only %}
         <form hx-post="/collection/stack/{{s.id}}/edit" name="finish_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
-          <div x-data="{ finish_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="finish_select_{{s.id}} = !finish_select_{{s.id}}" type="button"class="capitalize rounded-full {%if s.finish=='foil'%}foil-chip{%elif s.finish=='etched'%}etched-chip{%else%}bg-surface-2{%endif%} border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap" title="Finish">
-              {{ s.finish | finish_badge(True, True, True, '') }} ▾
-            </button>
-            <input type="hidden" name="finish" id="finish_{{s.id}}">
-            <div x-show="finish_select_{{s.id}}" @click.outside="finish_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-32 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-              {% for finish in ('normal', 'foil', 'etched') %}
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = '{{finish}}'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.finish==finish %}bg-surface-2 {%endif%}hover:bg-surface-2">{{finish|finish_badge(True)}}</button>
-              {%endfor%}
-            </div>
-          </div>
+          {% set label %}
+            {{ s.finish | finish_badge(True, True, 'never') }} ▾
+          {% endset %}
+          {% call select_field.render(
+            identifier="finish_select_"~s.id,
+            field_name="finish",
+            label=label,
+            label_style="capitalize rounded-full border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap "~("foil-chip" if s.finish=='foil' else "etched-chip" if s.finish=='etched' else "bg-surface-2"),
+            title="Finish"
+          )%}
+            {% for finish in ('normal', 'foil', 'etched') %}
+              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = '{{finish}}'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.finish==finish %}bg-surface-2 {%endif%}hover:bg-surface-2">{{finish|finish_badge(True, False, 'always')}}</button>
+            {%endfor%}
+          {% endcall %}
         </form>
         {% else %}
         <span class="px-2 py-0.5 capitalize">{{ s.card.finish }}</span>
@@ -77,17 +84,20 @@
         {% if not read_only %}
         <form hx-post="/collection/stack/{{s.id}}/edit" name="condition_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
-          <div x-data="{ condition_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="condition_select_{{s.id}} = !condition_select_{{s.id}}" type="button" class="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap">{% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %}
-              ▾
-            </button>
-            <input type="hidden" name="condition" id="condition_{{s.id}}">
-            <div x-show="condition_select_{{s.id}}" @click.outside="condition_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-60 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-              {% for c_code, condition_name in condition_codes %}
-              <button type="button" @click="condition_select_{{s.id}} = false; document.getElementById('condition_{{s.id}}').value = '{{condition_name}}'; document.querySelector('form[name=&quot;condition_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{c_code}} — {{condition_name}}</button>
-              {% endfor %}
-            </div>
-          </div>
+          {% set label %}
+            {% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %} ▾
+          {% endset %}
+          {% call select_field.render(
+            identifier="condition_select_"~s.id,
+            field_name="condition",
+            label=label,
+            label_style="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
+            title="Card Condition"
+          )%}
+            {% for c_code, condition_name in condition_codes %}
+            <button type="button" @click="condition_select_{{s.id}} = false; document.getElementById('condition_{{s.id}}').value = '{{condition_name}}'; document.querySelector('form[name=&quot;condition_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{c_code}} — {{condition_name}}</button>
+            {% endfor %}
+          {% endcall %}
         </form>
         {% else %}
         <span class="text-muted">{{ s.condition }}</span>
@@ -95,17 +105,20 @@
         {% if not read_only %}
         <form hx-post="/collection/stack/{{s.id}}/edit" name="language_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
-          <div x-data="{ language_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
-            <button @click="language_select_{{s.id}} = !language_select_{{s.id}}" type="button" class="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"> {{s.language}}
-              ▾
-            </button>
-            <input type="hidden" name="language" id="language_{{s.id}}">
-            <div x-show="language_select_{{s.id}}" @click.outside="language_select_{{s.id}} = false" x-transition="" style="display: none" class="absolute left-0 mt-2 w-48 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-              {% for l_code, language_name in languages %}
-              <button type="button" @click="language_select_{{s.id}} = false; document.getElementById('language_{{s.id}}').value = '{{l_code}}'; document.querySelector('form[name=&quot;language_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{l_code}} — {{language_name}}</button>
-              {% endfor %}
-            </div>
-          </div>
+          {% set label %}
+             {{s.language}} ▾
+          {% endset %}
+          {% call select_field.render(
+            identifier="language_"~s.id,
+            field_name="language",
+            label=label,
+            label_style="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
+            title="Card Language"
+          )%}
+          {% for l_code, language_name in languages %}
+            <button type="button" @click="language_select_{{s.id}} = false; document.getElementById('language_{{s.id}}').value = '{{l_code}}'; document.querySelector('form[name=&quot;language_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{l_code}} — {{language_name}}</button>
+            {% endfor %}
+          {% endcall %}
         </form>
         {% else %}
         <span class="px-2 py-0.5 capitalize">{{ s.language }}</span>

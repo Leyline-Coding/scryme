@@ -8,7 +8,9 @@ field without a schema migration.
 from __future__ import annotations
 
 import datetime
+import re
 import uuid
+from collections import Counter
 
 from sqlalchemy import Date, Float, Index, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
@@ -17,7 +19,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from src.db import Base
 from src.scryfall.mapping import image_url as cdn_image_url
 
-
+COLORED_MANA_TYPES = {"W", "U", "B", "R", "G"}
+MANA_TYPES = ['R', 'B', 'W', 'G', 'U', 'C']
 class Card(Base):
     __tablename__ = "cards"
 
@@ -148,3 +151,153 @@ class Card(Base):
         else:
             return None
 
+
+    def parse_mana_sources(self) -> list[dict[str,int]]:
+        """ From Oracle text, attempt to identify any mana production
+        returns a list of potential mana production outcomes, and each
+        outcome lists the mana produced for each color.
+        """
+        if(not self.oracle_text):
+            return []
+
+
+        NUMBER_WORDS = {
+            "one": 1,
+            "two": 2,
+            "three": 3,
+            "four": 4,
+            "five": 5,
+            "six": 6,
+            "seven": 7,
+            "eight": 8,
+            "nine": 9,
+            "ten": 10,
+        }
+
+        # Matches a full "{T}: Add ..." clause:
+        #   Group 1: Symbol choices, e.g. "{G}{W}", "{R}, {G} or {B}"
+        #   Group 2: Amount word/digit for any color, e.g. "two" or "2"
+        CLAUSE_RE = re.compile(
+            r"\{T\}:\s*Add\s+"
+            r"(?:"
+            r"((?:\{[RBWGUC]\})+(?:(?:,\s*(?:or\s+)?|\s+or\s+)(?:\{[RBWGUC]\})+)*)"
+            r"|([a-zA-Z0-9]+)\s+mana\s+of\s+any\s+(?:one\s+)?color(?:s|\s+combination)?"
+            r")",
+            re.IGNORECASE,
+        )
+
+        # Splits a symbol choice list on ", " or " or "
+        OPTION_SPLIT_RE = re.compile(r"\s*(?:,|\bor\b)\s*", re.IGNORECASE)
+        SYMBOL_RE = re.compile(r"\{([RBWGUC])\}")
+
+
+        def parse_number(token: str) -> int:
+            low = token.lower()
+            if low in NUMBER_WORDS:
+                return NUMBER_WORDS[low]
+            if low.isdigit():
+                return int(low)
+            return 1  # Fallback (e.g., if 'X' appears)
+
+        seen = set()
+        results = []
+
+        for symbols_clause, any_color_qty in CLAUSE_RE.findall(self.oracle_text):
+            if any_color_qty:
+                mana_dict = {"M": parse_number(any_color_qty)}
+                key = tuple(mana_dict.items())
+                if key not in seen:
+                    seen.add(key)
+                    results.append(mana_dict)
+            else:
+                for option in OPTION_SPLIT_RE.split(symbols_clause):
+                    symbols = SYMBOL_RE.findall(option)
+                    if symbols:
+                        counts = dict(sorted(Counter(symbols).items()))
+                        key = tuple(counts.items())
+                        if key not in seen:
+                            seen.add(key)
+                            results.append(counts)
+
+        return results
+
+
+    def get_mana_sources(self) -> dict:
+        results = self.parse_mana_sources()
+        if not results:
+            return {}
+
+        return {mana_type: max(
+            (
+                option.get(mana_type, 0) + (option.get("M", 0)
+                    if mana_type in COLORED_MANA_TYPES else 0)
+                for option in results
+            ),
+            default=0,
+        ) for mana_type in MANA_TYPES}
+
+
+    def get_combined_mana_sources(self) -> dict:
+        results = self.parse_mana_sources()
+        if not results:
+            return {}
+
+        # 1. Find the max obtainable amount for each individual color
+        max_per_color = {
+            c: max(
+                (opt.get(c, 0) + opt.get("M", 0) for opt in results),
+                default=0,
+            )
+            for c in COLORED_MANA_TYPES
+        }
+        # Keep only colors that can actually be produced (> 0)
+        active = {c: amt for c, amt in max_per_color.items() if amt > 0}
+
+        if not active:
+            # Fallback if only colorless {'C': n} is produced
+            max_c = max((opt.get("C", 0) for opt in results), default=0)
+            return {"C": max_c} if max_c else {}
+
+        # 2. If only 1 color is producible, return {color: amount}
+        if len(active) == 1:
+            color, amt = next(iter(active.items()))
+            return {color: amt}
+
+        # 3. Multiple colors producible: shared baseline becomes 'M'
+        shared_m = min(active.values())
+        output: dict[str, int] = {"M": shared_m}
+
+        # 4. Add any remaining surplus above the shared 'M' baseline
+        for color, amt in sorted(active.items()):
+            surplus = amt - shared_m
+            if surplus > 0:
+                output[color] = surplus
+
+        return output
+
+
+    def parse_mana_cost(self) -> dict[str,int]:
+        """
+          Parses Scryfall mana cost and returns the
+          combined mana value (CMC) and a breakdown by symbol.
+          """
+        if(not self.mana_cost):
+            return {}
+
+        counts = {}
+        symbols = re.findall(r"\{([^}]+)\}", self.mana_cost)
+
+        for sym in symbols:
+            if sym.isdigit():
+                counts["C"] = counts.get("C", 0) + int(sym)
+            else:
+                if sym=='X':
+                    continue #X costs are ignored
+                # Split on '/' so '{G/U}' becomes ['G', 'U']
+                for part in sym.split("/"):
+                    if part.isdigit():
+                        # Handles twobrid mana like {2/W}
+                        counts["C"] = counts.get("C", 0) + int(part)
+                    else:
+                        counts[part] = counts.get(part, 0) + 1
+        return counts

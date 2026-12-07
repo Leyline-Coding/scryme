@@ -72,7 +72,7 @@
                 <span class="" title="Purchase price" x-show="attribute_view=='price'">{{ (r.scryfall_card.simple_price()*fx_rate) | currency_filter(currency) }}</span>
             {% endif %}
             {% if r.scryfall_card and r.scryfall_card.mana_cost %}
-                <span class="" title="Mana cost" x-show="attribute_view=='casting_cost'">{{ r.scryfall_card.mana_cost | mana }}</span>
+                <span class="flex gap-0.5" title="Mana cost" x-show="attribute_view=='casting_cost'">{{ r.scryfall_card.mana_cost | mana }}</span>
             {% endif %}
         </span>
         {% endif %}

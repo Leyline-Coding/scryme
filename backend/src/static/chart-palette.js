@@ -191,7 +191,29 @@
     };
   }
 
-  var api = { palette: palette, inkOn: inkOn, fromTheme: fromTheme };
+  /** 
+   * Custom palette for mana colors - maps mana symbols to specific hex codes
+   * This is used specifically for pie charts where we want fixed color codes
+   */
+  function manaPalette(manaColors) {
+    // Default fallback colors in case some are missing
+    const defaultColors = {
+      "W": "#f5f1ed", // White
+      "U": "#006ba7", // Blue
+      "B": "#3c3734", // Black
+      "R": "#e5412b", // Red
+      "G": "#006c47", // Green
+      "C": "#beb9b2", // Colorless
+      "M": "#C8A032", // Multicolor
+      "P": "#000000"  // Phyrexian mana
+    };
+    
+    return manaColors.map(key => defaultColors[key]);
+
+  }
+  
+  var api = { palette: palette, inkOn: inkOn, fromTheme: fromTheme, manaPalette: manaPalette};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.scrymeChartPalette = api;
 })(typeof window !== "undefined" ? window : globalThis);
+

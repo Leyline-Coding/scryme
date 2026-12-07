@@ -15,7 +15,7 @@ aiofiles==25.1.0
 ijson==3.6.0
 apscheduler==3.11.3
 structlog==26.1.0
-cryptography==50.0.2
+cryptography==51.0.1
 qrcode==8.2
 nh3==0.3.8
 markdown==3.11.4

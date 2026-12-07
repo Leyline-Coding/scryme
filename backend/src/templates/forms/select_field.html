@@ -2,8 +2,8 @@
 <div x-data="{ {{identifier}}: false }" class="md:relative" 
   x-effect="document.body.classList.toggle('overflow-hidden', {{identifier}} && window.innerWidth < 768)">
   <button @click="{{identifier}} = !{{identifier}}" type="button"
-    class="{{label_style}}" title="title">
-    {{label}}
+    class="{{label_style}}" title="{{title}}">
+    {{label}} ▾
   </button>
   <input type="hidden" name="{{field_name}}" id="{{identifier}}"/>
   <!-- Mobile Backdrop -->

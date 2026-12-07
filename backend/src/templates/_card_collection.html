@@ -41,7 +41,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="printing_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-            <span class="uppercase">{{card.set_code}}</span> {{ set_symbol(card.set_code, card.rarity) }} #{{ card.collector_number }} ▾
+            {{ set_symbol(card.set_code, card.rarity, card.collector_number, 'px-1 text-sm -my-1') }}
           {% endset %}
           {% call select_field.render(
             identifier="printing_"~s.id,
@@ -51,8 +51,8 @@
             title="Set"
           )%}
             {% for printing in printings %}
-            <button type="button" @click="printing_select_{{s.id}} = false; document.getElementById('printing_{{s.id}}').value = '{{printing[0].scryfall_id}}'; document.querySelector('form[name=&quot;printing_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%} hover:bg-surface-2 capitalize">
-              {{ printing[0].set_name }} #{{ printing[0].collector_number }} {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span>
+            <button type="button" @click="printing_select_{{s.id}} = false; document.getElementById('printing_{{s.id}}').value = '{{printing[0].scryfall_id}}'; document.querySelector('form[name=&quot;printing_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
+              <span>{{ printing[0].set_name }}</span> {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span> <span>#{{ printing[0].collector_number }}</span>
             </button>
             {% endfor %}
           {% endcall %}
@@ -64,7 +64,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="finish_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-            {{ s.finish | finish_badge(True, True, 'never') }} ▾
+            {{ s.finish | finish_badge(True, True, 'never', 'px-1 py-0.5') }}
           {% endset %}
           {% call select_field.render(
             identifier="finish_select_"~s.id,
@@ -85,7 +85,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="condition_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-            {% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %} ▾
+            {% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key | condition_badge }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %}
           {% endset %}
           {% call select_field.render(
             identifier="condition_select_"~s.id,
@@ -95,7 +95,7 @@
             title="Card Condition"
           )%}
             {% for c_code, condition_name in condition_codes %}
-            <button type="button" @click="condition_select_{{s.id}} = false; document.getElementById('condition_{{s.id}}').value = '{{condition_name}}'; document.querySelector('form[name=&quot;condition_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{c_code}} — {{condition_name}}</button>
+            <button type="button" @click="condition_select_{{s.id}} = false; document.getElementById('condition_{{s.id}}').value = '{{condition_name}}'; document.querySelector('form[name=&quot;condition_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.condition==condition_name %}bg-surface-2 {%endif%} hover:bg-surface-2 capitalize">{{c_code | condition_badge}} — {{condition_name | replace('_', ' ')}}</button>
             {% endfor %}
           {% endcall %}
         </form>
@@ -106,7 +106,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="language_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-             {{s.language}} ▾
+             {{s.language}}
           {% endset %}
           {% call select_field.render(
             identifier="language_"~s.id,
@@ -116,7 +116,7 @@
             title="Card Language"
           )%}
           {% for l_code, language_name in languages %}
-            <button type="button" @click="language_select_{{s.id}} = false; document.getElementById('language_{{s.id}}').value = '{{l_code}}'; document.querySelector('form[name=&quot;language_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 uppercase">{{l_code}} — {{language_name}}</button>
+            <button type="button" @click="language_select_{{s.id}} = false; document.getElementById('language_{{s.id}}').value = '{{l_code}}'; document.querySelector('form[name=&quot;language_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.language==l_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">{{l_code}} — {{language_name}}</button>
             {% endfor %}
           {% endcall %}
         </form>
@@ -166,8 +166,13 @@
           </label>
         </form>
         {% endif %}
+        {% set location = grouped_locations.values() | sum(start=[]) | selectattr('id', 'equalto', s.location) | first | default(none) %}
+        <span class="ml-auto"></span>
+        {%if location.type=='deck'%}
+        <a href="/decks/{{location.foreign_id}}" type="button" title="Go to location..." class="shrink-0 hover:text-accent tap text-muted"><i class="fa-solid fa-book-bookmark"></i></a>
+        {%endif%}
         {% if not read_only %}
-        <button type="button" @click="tags = !tags" title="Toggle tag editor" :class="tags ? 'text-accent' : 'text-muted'" class="ml-auto shrink-0 hover:text-accent tap"><i class="fa-solid fa-tags"></i></button>
+        <button type="button" @click="tags = !tags" title="Toggle tag editor" :class="tags ? 'text-accent' : 'text-muted'" class="shrink-0 hover:text-accent tap"><i class="fa-solid fa-tags"></i></button>
         <button type="button" @click="g = !g" title="Toggle grading editor" :class="g ? 'text-accent' : 'text-muted'" class="shrink-0 hover:text-accent tap"><i class="fa-solid fa-medal"></i></button>
         <button type="button" title="Pull one card into a new copied stack, i.e. to distinguish one copy from the others"
                 class="shrink-0 text-muted hover:text-accent tap {% if s.quantity <= 1 %} disabled disabled:opacity-50 disabled:pointer-events-none{% endif %}"
@@ -237,8 +242,6 @@
         {% include "_card_tags.html" %}
       </div>
       {% endif %}
-
-
     </li>
     {% endfor %}
   </ul>
@@ -247,7 +250,7 @@
     <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide flex flex-wrap items-center gap-2">You don't own this printing yet.</h2>
     {% if not read_only %}
     <li class="py-1.5 text-sm text-accent-fg">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2" x-data="{quick_counter: 1}">
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0 text-sm">
           <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.max(1, quick_counter - 1)" :disabled="quick_counter <= 1">−</button>
           <span class="px-1 tabular-nums" x-text="quick_counter">1</span>
@@ -255,7 +258,7 @@
         </span>
         <form class="flex flex-wrap items-end gap-1.5"
               hx-post="/collection/add" hx-target="#card-collection" hx-swap="outerHTML"
-              hx-on::after-request="this.reset()" x-data="{quick_counter: 1}">
+              hx-on::after-request="this.reset()">
           <input type="hidden" name="scryfall_id" value="{{ card_id }}" />
           <input type="hidden" name="quantity" x-model="quick_counter" />
           <button type="submit" class="rounded-full bg-accent text-accent-fg px-3 py-1 font-medium">+<span x-text="quick_counter">1</span> to collection</button>

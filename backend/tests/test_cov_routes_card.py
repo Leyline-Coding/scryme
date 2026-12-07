@@ -73,9 +73,9 @@ async def test_price_rows_name_every_source_and_flag_the_preferred_one(session, 
     rows = card_route._price_rows(_req(scryme_price_source="manapool"), c)
     assert [(r["label"], r["preferred"]) for r in rows] == [("ManaPool", True),
                                                              ("TCGplayer", False)]
-    assert rows[0]["prices"] == [{"label": "normal", "amount": 1.84, "currency": "usd"},
+    assert rows[0]["prices"] == [{"label": "◆", "amount": 1.84, "currency": "usd"},
                                  {"label": "✦ foil", "amount": 25.0, "currency": "usd"}]
-    assert rows[1]["prices"][0] == {"label": "normal", "amount": 2.5, "currency": "usd"}
+    assert rows[1]["prices"][0] == {"label": "◆", "amount": 2.5, "currency": "usd"}
     assert c.market_prices == before          # building the rows must not rewrite the card
     assert "ManaPool" in card_route._chart_source_note(_req(), rows)
 
@@ -87,11 +87,11 @@ async def test_price_rows_name_every_source_and_flag_the_preferred_one(session, 
     # A converted currency converts every source; without a rate the amount stays, honestly, USD.
     monkeypatch.setitem(card_route.fx.FX_RATES, "cad", 1.4)
     cad = card_route._price_rows(_req(scryme_currency="cad"), c)
-    assert cad[0]["prices"][0] == {"label": "normal", "amount": pytest.approx(3.5),
+    assert cad[0]["prices"][0] == {"label": "◆", "amount": pytest.approx(3.5),
                                    "currency": "cad"}
     monkeypatch.delitem(card_route.fx.FX_RATES, "cad")
     unconverted = card_route._price_rows(_req(scryme_currency="cad"), c)
-    assert unconverted[0]["prices"][0] == {"label": "normal", "amount": 2.5, "currency": "usd"}
+    assert unconverted[0]["prices"][0] == {"label": "◆", "amount": 2.5, "currency": "usd"}
 
 
 @pytest.mark.asyncio
@@ -99,7 +99,7 @@ async def test_price_rows_in_euro_lead_with_cardmarket(session):
     c = await _card(session)
     rows = card_route._price_rows(_req(scryme_currency="eur"), c)
     assert rows[0]["label"] == "Cardmarket" and rows[0]["preferred"]
-    assert rows[0]["prices"] == [{"label": "normal", "amount": 2.0, "currency": "eur"}]
+    assert rows[0]["prices"] == [{"label": "◆", "amount": 2.0, "currency": "eur"}]
     assert rows[1]["label"] == "TCGplayer" and rows[1]["prices"][0]["currency"] == "usd"
 
 

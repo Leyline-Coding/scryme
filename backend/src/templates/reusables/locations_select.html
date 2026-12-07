@@ -46,7 +46,7 @@
     {% for type, locations in grouped_locations.items() %}
     <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
     {% for location in locations %}
-    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {{location.id}}; {{onchange}}" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 {% if selected_location == location.id %}selected{% endif %}">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} {{ location.label }}</button>
+    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {{location.id}}; {{onchange}}" class="block w-full text-left px-3 py-1.5 {% if selected_location == location.id %}bg-surface-2 {% endif %}hover:bg-surface-3 ">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} {{ location.label }}</button>
     {% endfor %}
     {% endfor %}
   </div>

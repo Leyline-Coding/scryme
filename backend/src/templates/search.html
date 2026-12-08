@@ -2,7 +2,23 @@
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
-<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{ ai: {{ (true if nl else false) | tojson | forceescape }}, dir: {{ dir | tojson | forceescape }}, scope: {{ scope | tojson | forceescape }}, sidebarOpen: false}">
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{
+  ai: {{ (true if nl else false) | tojson | forceescape }},
+  dir: {{ dir | tojson | forceescape }},
+  scope: {{ scope | tojson | forceescape }},
+  sidebarOpen: false, 
+  columns: JSON.parse(localStorage.getItem('search_columns')) || {
+    name: true,
+    set: true,
+    number: false,
+    rarity: false,
+    quantity: true,
+    purchase_price: false,
+    current_price: true,
+    added_at: true
+  }
+}"
+x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)))">
   <header class="flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
@@ -73,6 +89,7 @@
             <option value="set" {% if sort == 'set' %}selected{% endif %}>Set</option>
             <option value="rarity" {% if sort == 'rarity' %}selected{% endif %}>Rarity</option>
             <option value="released" {% if sort == 'released' %}selected{% endif %}>Released</option>
+            <option value="added" {% if sort == 'added' %}selected{% endif %}>Added</option>
           </select>
           <button class="rounded-full bg-surface border border-edge px-3 py-1.5 md:hidden" @click="sidebarOpen = true">
             <i class="fa-solid fa-sliders"></i>

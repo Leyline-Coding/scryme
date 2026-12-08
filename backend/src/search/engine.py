@@ -19,7 +19,7 @@ from src.search.parser import parse
 
 DEFAULT_PAGE_SIZE = 60
 # Sort keys exposed in the UI. `name` is the default and preserves the original ordering.
-SORT_KEYS = ("name", "mv", "price", "set", "rarity", "released")
+SORT_KEYS = ("name", "mv", "price", "set", "rarity", "released", "added")
 DEFAULT_SORT = "name"
 
 # Printed rarity has no natural lexical order, so rank it explicitly (rarest last for asc).
@@ -48,6 +48,9 @@ def _order_by(sort: str, descending: bool) -> list:
         cols = [Card.released_at]
     elif sort == "set":
         cols = [Card.set_code, Card.collector_number]
+    elif sort == "added":
+        # Sort by when cards were added to the collection
+        cols = [CollectionCard.added_at]
     else:  # name (default)
         cols = [Card.name]
 
@@ -83,8 +86,12 @@ def build_search(
     node = parse(query)
     stmt = select(Card)
     if scope is SearchScope.COLLECTION:
-        # IN-subquery (not a join) keeps one row per printing even with multiple owned stacks.
-        stmt = stmt.where(Card.scryfall_id.in_(select(CollectionCard.scryfall_id)))
+        # For sorting by added_at, we need to join with CollectionCard
+        if sort == "added":
+            stmt = stmt.join(CollectionCard, Card.scryfall_id == CollectionCard.scryfall_id)
+        else:
+            # IN-subquery (not a join) keeps one row per printing even with multiple owned stacks.
+            stmt = stmt.where(Card.scryfall_id.in_(select(CollectionCard.scryfall_id)))
     if node is not None:
         stmt = stmt.where(compile_node(node))
     if sort not in SORT_KEYS:

@@ -7,6 +7,7 @@ to the Scryfall CDN otherwise, so results never show broken images before the ca
 
 from __future__ import annotations
 
+import datetime
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Request
@@ -20,11 +21,13 @@ from src.box_service import (
     all_boxes,
 )
 from src.config import get_settings
+from src.currency import get_currency
 from src.db import get_session
 from src.facets import compute_facets
+from src.fx import rate as fx_rate
 from src.llm import get_config
 from src.locations import find_or_create_grouped_locations
-from src.models import Card, Deck, NLQCache
+from src.models import Card, CollectionCard, Deck, NLQCache
 from src.perfcache import memoize
 from src.prices import biggest_movers
 from src.routes.saved import list_saved
@@ -99,6 +102,8 @@ class CardView:
     quantity: int
     scryfall_uri: str
     tags: list[str]
+    purchase_price: float | None = None
+    added_at: datetime.datetime | None = None
     flip_back: str | None = None  # back-face image for double-faced cards (grid hover-flip)
     shimmer: str | None = None    # 'foil'/'etched' for a foil-only or etched treatment (#9)
     card_languages: str = "en"     # the specific language of this printing in collection
@@ -126,8 +131,20 @@ def _apply_universal(q: str, universal: str) -> str:
     return f"({universal}) ({q})"
 
 
-def _to_views(result) -> list[CardView]:
+async def _to_views(result, session) -> list[CardView]:
     views = []
+
+    # Get collection card information for all cards in the result
+    collection_cards_map = {}
+    if result.cards:
+        card_ids = [str(card.scryfall_id) for card in result.cards]
+        # Query for collection cards that match these scryfall_ids
+        collection_query = select(CollectionCard).where(
+            CollectionCard.scryfall_id.in_(card_ids)
+        )
+        collection_results = await session.execute(collection_query)
+        for cc in collection_results.scalars().all():
+            collection_cards_map[str(cc.scryfall_id)] = cc
 
     for card in result.cards:
         sid = str(card.scryfall_id)
@@ -136,13 +153,19 @@ def _to_views(result) -> list[CardView]:
         # result.owned_languages is a dict of sid -> "en,fr"
         card_langs = result.owned_languages.get(sid, "en")
 
-        views.append(
+        # Get collection card info (if available)
+        collection_card = collection_cards_map.get(sid)
+        purchase_price = collection_card.purchase_price if collection_card else None
+        added_at = collection_card.added_at if collection_card else None
 
+        views.append(
             CardView(
                 card=card,
                 quantity=result.quantities.get(sid, 0),
                 scryfall_uri=card.raw.get("scryfall_uri", "#"),
                 tags=result.tags.get(sid, []),
+                purchase_price=purchase_price,
+                added_at=added_at,
                 shimmer=_treatment(card),
                 # Store the raw comma-separated languages
                 card_languages=card_langs,
@@ -257,7 +280,7 @@ async def _run_into_ctx(
         page_size=page_size,
     )
     ctx["result"] = result
-    ctx["views"] = _to_views(result)
+    ctx["views"] = await _to_views(result, session)
     if result.total and with_facets:
         ctx["facets"] = await memoize(
             ("facets", query, scope_enum.value),
@@ -323,7 +346,7 @@ async def search(
                   "universal": universal, "page_sizes": PAGE_SIZES, "page_size": page_size,
                   "infinite": infinite,
                   "prefs": dp, "ai_error": ai_error}
-
+    
     try:
         await _run_into_ctx(
             ctx, session, effective_q, scope_enum, page, sort, descending,
@@ -344,19 +367,19 @@ async def search(
                 ctx["error"] = str(exc)
         else:
             ctx["error"] = str(exc)
-
+    
+    code = get_currency(request)
+    ctx["rate"] = fx_rate(code)
+    
     # Infinite-scroll "load more": append just the next batch of cards + a fresh sentinel.
     if append and request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "_search_more.html", ctx)
 
     # HTMX swaps just the results; a normal navigation gets the whole page (with the saved-search
     # menu + read-only flag, which the partial doesn't render).
-    is_htmx = request.headers.get("HX-Request") == "true"
-    if is_htmx:
+    if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "search_results.html", ctx)
-
-
-
+    
     ctx["saved_searches"] = await list_saved(session)
     ctx["read_only"] = get_settings().read_only
     ctx["ai_ready"] = (await get_config(session)).ready
@@ -366,6 +389,7 @@ async def search(
     ctx["decks"] = list(ctx["decks"].scalars().all())
     ctx["grouped_locations"] = await find_or_create_grouped_locations(session)
     ctx["trade_pools"] = await open_pools(session)
+
     # Optional biggest-movers panel (opt-in via Settings).
     if dp.movers:
         ctx["movers"] = await memoize("movers", lambda: biggest_movers(session, limit=5))

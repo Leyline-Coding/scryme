@@ -37,7 +37,7 @@ def test_set_symbol_rarity_and_unknown():
     out = str(set_symbol("MH2", "rare"))
     assert 'class="ss ss-mh2 ss-rare"' in out
     # Unknown rarity -> no rarity modifier class.
-    assert str(set_symbol("MH2", "bogus")) == str(set_symbol("MH2"))
+    assert 'class="ss ss-mh2" role="img"' in str(set_symbol("MH2", "bogus"))
     assert "ss-bogus" not in str(set_symbol("MH2", "bogus"))
 
 

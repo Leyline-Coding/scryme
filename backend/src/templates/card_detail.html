@@ -36,8 +36,8 @@
       </div>
       {% if owned_foil or owned_etched %}
       <p class="text-center text-xs space-x-1">
-        {% if owned_foil %}<span class="rounded-full foil-chip px-2 py-0.5 font-semibold">✦ Foil</span>{% endif %}
-        {% if owned_etched %}<span class="rounded-full etched-chip px-2 py-0.5 font-semibold">❖ Etched</span>{% endif %}
+        {% if owned_foil %}{{'foil'|finish_badge}}{% endif %}
+        {% if owned_etched %}{{'etched'|finish_badge}}{% endif %}
         <span class="text-muted">in your collection</span>
       </p>
       {% endif %}

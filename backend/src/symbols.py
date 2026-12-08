@@ -11,6 +11,7 @@ filters are registered in ``templating``.
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from markupsafe import Markup, escape
 
@@ -59,7 +60,12 @@ def mana_symbols(text: str | None) -> Markup:
     return Markup("".join(parts))
 
 
-def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
+def set_symbol(
+    set_code: str | None,
+    rarity: str | None = None,
+    collector_number: str | None = None,
+    _class: str = ""
+) -> Markup:
     """Keyrune set symbol for *set_code*, tinted by *rarity* when known."""
     if not set_code:
         return Markup("")
@@ -67,7 +73,64 @@ def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
     rar = (rarity or "").lower()
     rar_cls = f" ss-{rar}" if rar in _RARITIES else ""
     label = escape(set_code.upper())
+    if(collector_number):
+        label += ' • #'+escape(collector_number)
+    if(rarity):
+        label += ' • '+escape(rarity.upper())
     return Markup(
-        f'<i class="ss ss-{code}{rar_cls}" role="img" '
+        f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img" '
         f'aria-label="{label} set symbol" title="{label}"></i>'
     )
+
+
+def finish_badge(
+    value: str | None = "",
+    return_default_value: bool = False,
+    no_bg:bool = False,
+    show_label:Literal["auto", "never", "always"] = 'auto',
+    padding:str='px-2 py-0.5',
+) -> Markup:
+    """ Badge to show card finish inline. """
+    if show_label=='never':
+        label_calss = 'hidden'
+    elif show_label=='always':
+        label_calss = ''
+    else: #auto
+        label_calss = 'hidden md:inline'
+
+    if value=='foil':
+        return Markup(
+            f'<span class="rounded-full{'' if no_bg else ' foil-chip'} {padding} font-semibold"'
+            f' title="Foil Finish">✦<span class="{label_calss}"> Foil</span></span>'
+        )
+    elif value=='etched':
+        return Markup(
+            f'<span class="rounded-full{'' if no_bg else ' etched-chip'} {padding} font-semibold"'
+            f' title="Etched Finish">❖<span class="{label_calss}"> Etched</span></span>'
+        )
+    elif value is None or not return_default_value:
+        return Markup("")
+    elif value=='normal':
+        return Markup(
+            f'<span class="rounded-full{'' if no_bg else ' bg-bg'} {padding} font-semibold"'
+            f' title="Normal Finish">◆<span class="{label_calss}"> Normal</span></span>'
+        )
+    return Markup(value)
+
+
+def condition_badge(
+    value: str | None = "",
+) -> Markup:
+    """ Badge to show card condition inline. """
+    if(value and value.lower()=="nm"):
+        bg="bg-emerald-500"
+    elif(value and value.lower()=="lp"):
+        bg="bg-amber-500"
+    elif(value and value.lower()=="mp"):
+        bg="bg-orange-500"
+    elif(value and value.lower()=="hp"):
+        bg="bg-red-500"
+    else:
+        bg="bg-sky-500"
+    return Markup(f'<span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full {bg}"'
+                  f' aria-hidden="true"></span>')

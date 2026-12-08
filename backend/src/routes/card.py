@@ -77,8 +77,8 @@ def _hist_currencies() -> list[dict]:
 
 
 # Scryfall-style price keys -> the finish label shown on a price chip.
-_FINISH_KEYS = (("usd", "normal"), ("usd_foil", "✦ foil"), ("usd_etched", "❖ etched"))
-_EUR_KEYS = (("eur", "normal"), ("eur_foil", "✦ foil"), ("eur_etched", "❖ etched"))
+_FINISH_KEYS = (("usd", "◆"), ("usd_foil", "✦ foil"), ("usd_etched", "❖ etched"))
+_EUR_KEYS = (("eur", "◆"), ("eur_foil", "✦ foil"), ("eur_etched", "❖ etched"))
 # The per-card history chart is built from snapshots of Scryfall's ``usd`` — TCGplayer's market
 # price for the non-foil printing — whatever source the visitor prefers (see ``snapshot_prices``).
 CHART_SOURCE = "tcgplayer"

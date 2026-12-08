@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.brackets import BRACKET_LABELS, estimate_bracket, normalize_bracket
 from src.collection_edit import add_or_increment
 from src.config import get_settings
-from src.currency import fx, get_currency, unit_price
+from src.currency import get_currency, unit_price
 from src.db import get_session
 from src.deck_builder import BuildError, build_commander_deck, owned_commanders
 from src.deck_card import quickswap_deck_card
@@ -53,6 +53,7 @@ from src.decks import (
     resolve_ownership_rows,
     resync_printings,
 )
+from src.fx import rate
 from src.llm import get_config
 from src.locations import find_or_create_grouped_locations, find_or_create_locations
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location, Sleeve
@@ -339,7 +340,7 @@ async def view_deck(
                 "sort_by": sort_by,
                 "sort_dir": sort_dir,
                 "read_only": get_settings().read_only,
-                "fx_rate": fx.rate(currency)
+                "fx_rate": rate(currency) or 1.0,
             },
         )
 
@@ -356,7 +357,7 @@ async def view_deck(
             "bracket_labels": BRACKET_LABELS,
             "stats": await deck_stats(session, deck, currency, source),
             "export_formats": EXPORT_FORMATS,
-            "fx_rate": fx.rate(currency),
+            "fx_rate": rate(currency) or 1.0,
             "read_only": get_settings().read_only,
             "share_kind": DECK,
             "share_target": deck.id,

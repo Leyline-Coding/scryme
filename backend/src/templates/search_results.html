@@ -1,3 +1,4 @@
+{% import "forms/select_field.html" as select_field %}
 {% if ai_error %}
 <div class="order-last w-full mb-4 p-3 bg-amber-500/15 text-amber-500 rounded-lg text-sm">
   <span class="font-medium">AI Error:</span> {{ ai_error }}
@@ -47,6 +48,40 @@
       <option value="{{ n }}" {% if n == page_size %}selected{% endif %}>{{ n }}/page</option>
       {% endfor %}
     </select>
+    
+    {# Column visibility dropdown for list view only #}
+    {% if view == 'list' %}
+    {% set label %}
+      <i class="fa-solid fa-table-list"></i> Columns
+    {% endset %}
+    {% call select_field.render(
+      identifier="column_selector",
+      field_name="column_selector",
+      label=label,
+      label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+      title="Column Selector"
+    )%}
+      {% set columns = [
+        {'key': 'name', 'label': 'Name'},
+        {'key': 'set', 'label': 'Set'},
+        {'key': 'number', 'label': '#'},
+        {'key': 'rarity', 'label': 'Rarity'},
+        {'key': 'quantity', 'label': 'Qty'},
+        {'key': 'purchase_price', 'label': 'Purchase Price'},
+        {'key': 'current_price', 'label': 'Current Price'},
+        {'key': 'added_at', 'label': 'Added At'}
+      ] %}
+      {% for col in columns %}
+      <div class="flex items-center px-3 py-1.5 hover:bg-surface-2">
+        <input type="checkbox" id="col-{{ col.key }}" 
+                class="mr-2 w-4 h-4 text-accent rounded focus:ring-accent"
+                 x-model="columns.{{ col.key }}">
+        <label for="col-{{ col.key }}" class="flex-1">{{ col.label }}</label>
+      </div>
+      {% endfor %}
+    {% endcall %}
+    {% endif %}
+    
     <label class="inline-flex items-center cursor-pointer">
       <input type="checkbox" name="infinite-scroll" onchange="setInfinite(this.checked)" autocomplete="off" {% if infinite %}checked{% endif %} class="sr-only peer">
       <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
@@ -145,12 +180,14 @@
       <thead class="text-xs text-muted text-left bg-surface-2">
         <tr>
           {% if not read_only %}<th class="w-8"></th>{% endif %}
-          <th class="py-2 px-2">Name</th>
-          <th class="px-2">Set</th>
-          <th class="px-2 text-right">#</th>
-          <th class="px-2">Rarity</th>
-          <th class="px-2 text-right">Qty</th>
-          <th class="px-2 text-right">{{ currency.symbol }}</th>
+          <th class="px-2 py-2" x-show="columns.name">Name</th>
+          <th class="px-2 py-2" x-show="columns.set">Set</th>
+          <th class="px-2 py-2 text-right" x-show="columns.number">#</th>
+          <th class="px-2 py-2" x-show="columns.rarity">Rarity</th>
+          <th class="px-2 py-2 text-right" x-show="columns.quantity">Qty</th>
+          <th class="px-2 py-2 text-right" x-show="columns.purchase_price">Purchase Price</th>
+          <th class="px-2 py-2 text-right"  x-show="columns.current_price">Current Price</th>
+          <th class="px-2 py-2 text-right" x-show="columns.added_at">Added At</th>
         </tr>
       </thead>
       <tbody>
@@ -163,18 +200,24 @@
                    class="w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
           </td>
           {% endif %}
-          <td class="py-1.5 px-2">
+          <td class="px-2 py-1.5" x-show="columns.name">
             <a href="/card/{{ v.card.scryfall_id }}" class="hover:text-accent">{{ v.card.name }}</a>
             {% for t in v.tags %}<span class="ml-1 rounded bg-surface-2 text-muted text-[10px] px-1 py-0.5">{{ t }}</span>{% endfor %}
           </td>
-          <td class="px-2 whitespace-nowrap">{{ set_symbol(v.card.set_code, v.card.rarity) }}
+          <td class="px-2 py-1.5 whitespace-nowrap" x-show="columns.set">{{ set_symbol(v.card.set_code, v.card.rarity) }}
             <span class="text-muted uppercase text-xs">{{ v.card.set_code }}</span></td>
-          <td class="px-2 text-right text-muted tabular-nums">{{ v.card.collector_number }}</td>
-          <td class="px-2 capitalize text-muted">{{ v.card.rarity }}</td>
-          <td class="px-2 text-right tabular-nums">{% if v.quantity %}{{ v.quantity }}{% endif %}</td>
-          <td class="px-2 text-right tabular-nums text-muted">
-            {%- set p = v.card.prices.get(currency.key) if v.card.prices else None -%}
-            {% if p %}{{ (p | float) | currency_filter(currency) }}{% endif %}
+          <td class="px-2 py-1.5 text-right text-muted tabular-nums" x-show="columns.number">{{ v.card.collector_number }}</td>
+          <td class="px-2 py-1.5 capitalize text-muted" x-show="columns.rarity">{{ v.card.rarity }}</td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.quantity">{% if v.quantity %}{{ v.quantity }}{% endif %}</td>
+          <td class="px-2 py-1.5 text-right tabular-nums text-muted" x-show="columns.purchase_price">
+            {% if v.purchase_price %}{{ ((v.purchase_price | float)*rate) | currency_filter(currency) }}{% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.current_price">
+            {%- set p = v.card.prices.get('usd') if v.card.prices else None -%}
+            {% if p %}{{ ((p | float) * rate) | currency_filter(currency) }}{% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums text-muted" x-show="columns.added_at">
+            {% if v.added_at %}{{ v.added_at.strftime('%Y-%m-%d') }}{% endif %}
           </td>
         </tr>
         {% endfor %}

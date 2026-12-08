@@ -200,8 +200,30 @@ async def collection(
 
 
     elif tab == "binders":
+        from src.binder_service import get_all_binder_cards
+        from src.fx import rate as fx_rate
+
         ctx["locations"] = await get_location_summaries_remapped(session)
         ctx["binders"] = await all_binders(session)
+
+        fx_rate = fx_rate(currency) or 1.0
+        # Calculate total value for each binder
+        for binder in ctx["binders"]:
+            cards = await get_all_binder_cards(session, binder.id)
+            total_val = 0.0
+            for card in cards:
+                # Get the card details to calculate its price
+                card_details = await session.get(Card, card.scryfall_id)
+                if card_details and card_details.prices:
+                    # Calculate the value of this stack of cards
+                    stack_value = (card.quantity or 0) * unit_price(
+                        resolve_prices(card_details.prices, card_details.market_prices, source),
+                        card.finish,
+                        currency
+                    )
+                    total_val += stack_value * fx_rate
+
+            binder.total_value = round(total_val, 2)
 
         # Apply sorting
         if sort_by == "updated_at":

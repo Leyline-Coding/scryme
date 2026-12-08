@@ -37,7 +37,7 @@
 
 {# View toggle: Overview vs Set completion #}
 <div class="inline-flex rounded-lg ring-1 ring-edge overflow-hidden text-sm mb-6">
-  <a href="/collection/stats&view=overview"
+  <a href="/collection/stats"
      class="px-3 py-1.5 {% if view != 'sets' %}bg-surface-2 text-fg{% else %}text-muted hover:text-fg{% endif %}">Overview</a>
   <a href="/collection/stats?view=sets"
      class="px-3 py-1.5 border-l border-edge {% if view == 'sets' %}bg-surface-2 text-fg{% else %}text-muted hover:text-fg{% endif %}">Sets</a>
@@ -45,12 +45,10 @@
 
 {% if view == 'sets' %}
 {# Set completion #}
-<div class="flex justify-end mb-2">
-  <a href="/calendar" class="text-xs text-muted hover:text-fg">📅 Set release calendar →</a>
-</div>
 {% if sets %}
-<p class="text-sm text-muted mb-4">
+<p class="text-sm text-muted mb-4 flex">
   How many distinct printings you own of each set you have cards from — most complete first.
+  <a href="/calendar" class="ml-auto text-xs hover:text-fg"><i class="fa-solid fa-calendar-days"></i> Set release calendar →</a>
 </p>
 <ul class="space-y-3">
   {% for s in sets %}
@@ -85,9 +83,6 @@
 {% else %}
 
 {# Summary tiles #}
-<div class="flex justify-end mb-2">
-  <a href="/valuation" class="text-xs text-muted hover:text-fg"><i class="fa-solid fa-print"></i> Valuation report →</a>
-</div>
 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
     <div class="text-xs text-muted">Total cards</div>
@@ -102,7 +97,7 @@
     <div class="text-2xl font-bold">{{ '{:,}'.format(stats.distinct_cards) }}</div>
   </div>
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
-    <div class="text-xs text-muted">Est. value ({{ cur.label }})</div>
+    <div class="text-xs text-muted flex">Est. value ({{ cur.label }}) <a href="/valuation" class="ml-auto hover:text-fg"><i class="fa-solid fa-print"></i> Valuation report →</a></div>
     <div class="text-2xl font-bold">{{ stats.total_value | currency_filter(currency) }}</div>
   </div>
 </div>
@@ -112,7 +107,7 @@
   <div class="flex items-baseline justify-between gap-3 flex-wrap mb-3">
     <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
       Value over time</h2>
-    <a href="/prices" class="text-xs text-muted hover:text-fg">Price history →</a>
+    <a href="/prices" class="text-xs text-muted hover:text-fg"><i class="fa-solid fa-clock-rotate-left"></i> Price history →</a>
   </div>
   {# Time-range selector + chart, shared with the per-card price history (#233). #}
   {% import "_value_chart.html" as vc %}

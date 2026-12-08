@@ -9,10 +9,10 @@
   <!-- Mobile Backdrop -->
   <div 
     x-show="{{identifier}}" x-cloack x-transition.opacity
-    @click="{{identifier}} = false"
+    @click="{{identifier}} = false" style="display: none;"
     class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
   </div>
-  <div x-show="{{identifier}}" x-cloack @click.outside="{{identifier}} = false"
+  <div x-show="{{identifier}}" x-cloack @click.outside="{{identifier}} = false" style="display: none;"
     class="
       z-50 bg-surface border border-edge shadow-xl text-sm
 

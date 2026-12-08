@@ -6,7 +6,7 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
   {{ list_sorting.controls("/collection/checklists", sort_by, sort_dir) }}
   {% if not read_only %}
-  <form method="post" action="/checklists" class="flex justify-start md:justify-end gap-2 mb-4">
+  <form method="post" action="/checklists" class="flex justify-start md:justify-end gap-2 mb-3">
     <input type="text" name="name" placeholder="Name (e.g. Power 9)" required
            class="rounded-full bg-bg border border-edge px-3 py-2 text-sm" />
     <button type="submit" class="rounded-full bg-accent text-accent-fg px-4 py-2 text-sm font-medium hover:opacity-90 whitespace-nowrap">

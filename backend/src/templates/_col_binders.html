@@ -8,7 +8,7 @@
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
   {{ list_sorting.controls("/collection/binders", sort_by, sort_dir, sort_by_quantity=True) }}
   {% if not read_only %}
-  <div class="flex justify-start md:justify-end gap-2 mb-4">
+  <div class="flex justify-start md:justify-end gap-2 mb-3">
     <form method="post" action="/binders/new" class="flex gap-2">
       <input type="text" name="name" required placeholder="New binder name"
             class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 text-sm hover:border-accent " />
@@ -29,6 +29,8 @@
         <span>{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards</span>
         •
         <span title="Updated {{ b.updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ time.humanize_dt(b.updated_at, now) }}</span>
+        •
+        <span>{{ b.total_value | currency_filter(currency) }}</span>
       </div>
     </a>
     {% if not read_only %}

@@ -32,7 +32,7 @@
 <div>
 </div>
 {% elif result and result.total > 0 %}
-<div class="flex items-center justify-between gap-3 mb-4 mt-2">
+<div class="flex items-center justify-between gap-3 mb-3">
   <p class="text-sm text-muted">
     {{ result.total }} card{{ '' if result.total == 1 else 's' }}
     {% if scope == 'collection' %}in your collection{% endif %}

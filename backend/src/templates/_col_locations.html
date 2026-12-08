@@ -1,6 +1,6 @@
 {# Storage-location hub (#160) as a collection tab: boxes (physical) + binders + decks. #}
 <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none">
-  <p class="text-sm text-muted mb-6">
+  <p class="text-sm text-muted mb-4">
     <span>
       Where your cards physically live. A card sits in one place - a <b>box</b>, a <b>binder</b>, or a
       <b>deck</b> - set from the card's page. For flexible, overlapping labels use
@@ -38,7 +38,7 @@
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     {{ list_sorting.controls("/collection/locations", sort_by, sort_dir, sort_by_quantity=True) }}
     {% if not read_only %}
-    <div class="flex justify-start md:justify-end gap-2 mb-4">
+    <div class="flex justify-start md:justify-end gap-2 mb-3">
       <form method="post" action="/collection/boxes/new" class="flex gap-2">
         <input type="text" name="name" required placeholder="New box name"
               class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 text-sm hover:border-accent " />

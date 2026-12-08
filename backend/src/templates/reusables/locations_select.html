@@ -26,10 +26,10 @@
   <!-- Mobile Backdrop -->
   <div 
     x-show="{{id or name}}" x-cloack x-transition.opacity
-    @click="{{id or name}} = false"
+    @click="{{id or name}} = false" style="display: none;"
     class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
   </div>
-  <div x-show="{{id or name}}" x-cloack @click.outside="{{id or name}} = false"
+  <div x-show="{{id or name}}" x-cloack @click.outside="{{id or name}} = false" style="display: none;"
     class="
       {% if open_right %}right-0{% else %}left-0{% endif %}
 

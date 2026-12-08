@@ -7,7 +7,7 @@
     <h1 class="text-lg font-semibold">Valuation report</h1>
     <div class="ml-auto flex items-center gap-3 text-sm shrink-0">
       <button type="button" onclick="window.print()"
-              class="rounded-lg bg-accent text-accent-fg px-3 py-1.5 font-medium"><i class="fa-solid fa-print"></i> Print</button>
+              class="rounded-full bg-accent text-accent-fg px-3 py-1.5 font-medium"><i class="fa-solid fa-print"></i> Print</button>
       <a href="/collection/stats" class="text-muted hover:text-fg">← Collection</a>
     </div>
   </header>
@@ -17,7 +17,7 @@
   {% else %}
   <div class="rounded-xl border border-edge bg-surface p-5 print:border-0 print:p-0">
     <div class="flex items-baseline justify-between mb-4">
-      <h2 class="font-title text-xl font-bold tracking-wide">Collection valuation</h2>
+      <h2 class="uppercase text-2xl font-bold tracking-wide">Collection valuation</h2>
       <span class="text-sm text-muted">as of {{ today }}</span>
     </div>
 

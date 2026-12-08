@@ -1,6 +1,6 @@
 {# One search bar with a Scryfall ⇄ AI toggle — full-width on its own row. #}
 {# Scryfall syntax mode (live search as you type) #}
-<div x-show="!ai" class="relative flex w-full items-center mb-2">
+<div x-show="!ai" class="relative flex w-full items-center mb-3">
   <div class="relative flex-1">
     <input type="search" name="q" id="search-input" value="{{ q }}" autofocus
             placeholder='Search — e.g. "Lightning Bolt" or "c:r t:instant mv<=2"'
@@ -25,7 +25,7 @@
 </div>
 {% if ai_ready %}
 {# AI / natural-language mode (#171): translate to Scryfall syntax, then run it. #}
-<div x-show="ai" class=" flex w-full items-center mb-2">
+<div x-show="ai" class=" flex w-full items-center mb-3">
   <div x-data="{ _nl: '', nlIsFocused: false, suggestions: [], selectedIndex: -1}" class="relative w-full"
       @focusin="nlIsFocused = true" 
       @keydown.escape="nlIsFocused = false"

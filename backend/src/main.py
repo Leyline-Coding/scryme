@@ -232,15 +232,17 @@ def _install_db_error_handlers(app: FastAPI) -> None:
         # asyncpg rejects a malformed UUID/number while encoding, before Postgres sees it.
         encoding_error = "invalid input for query argument" in str(exc.orig)
         if state in _BAD_INPUT_STATES or encoding_error:
+            log.error("db.bad_input_states", state=state, error=exc.orig)
             return JSONResponse({"detail": "That request could not be understood."},
                                 status_code=400)
-        if state == _QUERY_CANCELED:
+        elif state == _QUERY_CANCELED:
             log.warning("db.statement_timeout", path=request.url.path)
             return JSONResponse(
                 {"detail": "That took too long and was stopped. Try a narrower search."},
                 status_code=503,
             )
-        log.error("db.error", path=request.url.path, error=str(exc.orig))
+        else:
+            log.error("db.error", path=request.url.path, error=str(exc.orig))
         return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 

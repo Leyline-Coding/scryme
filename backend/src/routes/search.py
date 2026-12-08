@@ -7,6 +7,7 @@ to the Scryfall CDN otherwise, so results never show broken images before the ca
 
 from __future__ import annotations
 
+import datetime
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Request
@@ -20,8 +21,10 @@ from src.box_service import (
     all_boxes,
 )
 from src.config import get_settings
+from src.currency import get_currency
 from src.db import get_session
 from src.facets import compute_facets
+from src.fx import rate as fx_rate
 from src.llm import get_config
 from src.locations import find_or_create_grouped_locations
 from src.models import Card, Deck, NLQCache
@@ -60,6 +63,7 @@ class _DisplayPrefs:
     view: str
     page_size: int
     infinite: bool
+    combined_by: str
     search_filter: str
     movers: bool
     lang: str
@@ -76,6 +80,7 @@ def _display_prefs(request) -> _DisplayPrefs:
             view=p.view,
             page_size=p.page_size,
             infinite=p.infinite,
+            combined_by=p.combined_by,
             search_filter=p.search_filter,
             movers=p.movers,
             lang=p.lang,
@@ -86,6 +91,8 @@ def _display_prefs(request) -> _DisplayPrefs:
         view="list" if c.get("scryme_view") == "list" else "grid",
         page_size=_resolve_page_size(request),
         infinite=c.get("scryme_infinite") == "1",
+        combined_by=c.get("scryme_combined_by") if c.get("scryme_combined_by") in [
+            'combined_oracle', 'combined_printing'] else 'distinct',
         search_filter=c.get("scryme_search_filter") or "",
         movers=c.get("scryme_movers") == "1",
         lang='en',
@@ -95,23 +102,21 @@ def _display_prefs(request) -> _DisplayPrefs:
 
 @dataclass
 class CardView:
-    card: Card
+    cards: list[Card]
+    card: Card # Shortcut for cards[representative_card_ix]
+    representative_card_ix: int
+    locations: list[int | None]
     quantity: int
     scryfall_uri: str
-    tags: list[str]
     flip_back: str | None = None  # back-face image for double-faced cards (grid hover-flip)
-    shimmer: str | None = None    # 'foil'/'etched' for a foil-only or etched treatment (#9)
-    card_languages: str = "en"     # the specific language of this printing in collection
-
-
-def _treatment(card) -> str | None:
-    """'etched'/'foil' when this printing is a foil-only or etched treatment (grid shimmer, #9)."""
-    finishes = [f.lower() for f in (card.raw.get("finishes") or [])]
-    if "etched" in finishes:
-        return "etched"
-    if "foil" in finishes and "nonfoil" not in finishes:
-        return "foil"
-    return None
+    tags: list[str] | None = None
+    added_ats: list[datetime.datetime] | None = None
+    finishes: list[str] | None = None     # the specific finish of these printings in collection
+    card_languages: list[str] | None = None # the specific language of these printings in collection
+    prices: list[float] | None = None
+    purchase_prices: list[float] | None = None
+    pl_values: float | None = None  # profit/loss value for these printings in collection
+    pl_pcts: float | None = None    # profit/loss percentage these printings in collection
 
 
 def _apply_universal(q: str, universal: str) -> str:
@@ -126,26 +131,83 @@ def _apply_universal(q: str, universal: str) -> str:
     return f"({universal}) ({q})"
 
 
-def _to_views(result) -> list[CardView]:
+async def _to_views(result, session) -> list[CardView]:
     views = []
 
-    for card in result.cards:
-        sid = str(card.scryfall_id)
+    for _result in result.results:
 
-        # Get the languages for this specific card in the collection
-        # result.owned_languages is a dict of sid -> "en,fr"
-        card_langs = result.owned_languages.get(sid, "en")
+        # When multple cards are available (combined_oracle), always preffer a card with
+        # corresponding CollectionCard. If not, or a tie, pick the lowest collector number.
+        # If still a tie, preffer the newest printing. A low colelctor number tends to be
+        # a not special card, which is desirable, the user shouldn't be inundated with
+        # special cards for a balanced MTG experience.
+        cards=[card for card,_ in _result]
+        if(len(cards)>1):
+            ccs=[ccs for _, ccs in _result]
+            has_ccs_ixs = [i for i, sublist in enumerate(ccs) if sublist]
+            if(len(has_ccs_ixs) > 0):
+                representative_card_ix = min(has_ccs_ixs, key=lambda i: int(
+                    cards[i].collector_number) if cards[i].collector_number.isdigit() else 99999)
+            else:
+                representative_card_ix = min(range(len(cards)), key=lambda i: (
+                    int(cards[i].collector_number) if cards[i].collector_number.isdigit()
+                    else 99999, -cards[i].released_at.toordinal()))
+        else:
+            representative_card_ix = 0
+
+        # Calculate each price and P/L value for these stacks.
+        # Keep order intact until views.append(CardView(...
+        prices = []
+        pl_values = []
+        pl_pcts = []
+        for card,ccs in _result:
+            if(card.prices):
+                if('usd_foil' in card.prices.keys() and card.prices['usd_foil'] and (
+                    len(ccs) == 0 or ccs == [None] or 'foil' in [x.finish for x in ccs])):
+                    prices.append(float(card.prices['usd_foil']))
+                if('usd_etched' in card.prices.keys() and card.prices['usd_etched'] and (
+                    len(ccs) == 0 or ccs == [None] or 'etched' in [x.finish for x in ccs])):
+                    prices.append(float(card.prices['usd_etched']))
+                if('usd' in card.prices.keys() and card.prices['usd'] and (
+                    len(ccs) == 0 or ccs == [None] or 'normal' in [x.finish for x in ccs])):
+                    prices.append(float(card.prices['usd']))
+
+            for cc in ccs:
+                if cc.finish == "foil":
+                    price_key = "usd_foil"
+                elif cc.finish == "etched":
+                    price_key = "usd_etched"
+                else:
+                    price_key = "usd"
+                # Only calculate P/L if we have both a purchase price and market price
+                if( cc.purchase_price is not None and price_key in card.prices and
+                  card.prices[price_key] is not None):
+                    try:
+                        pl_values.append(float(card.prices[price_key])-cc.purchase_price)
+                        pl_pcts.append(round(100 * pl_values[-1] / cc.purchase_price, 1)
+                                       if cc.purchase_price != 0 else 0.0)
+                    except (ValueError, TypeError):
+                        # If there's an issue with the conversion, skip P/L calculation
+                        pass
+
 
         views.append(
-
             CardView(
-                card=card,
-                quantity=result.quantities.get(sid, 0),
-                scryfall_uri=card.raw.get("scryfall_uri", "#"),
-                tags=result.tags.get(sid, []),
-                shimmer=_treatment(card),
-                # Store the raw comma-separated languages
-                card_languages=card_langs,
+                cards=cards,
+                card=cards[representative_card_ix],
+                representative_card_ix=representative_card_ix,
+                scryfall_uri=cards[representative_card_ix].raw.get("scryfall_uri", "#"),
+                tags=sorted(set([cc.tags for _,ccs in _result for cc in ccs if cc and cc.tags])),
+                locations=sorted(set([cc.location if cc.location is not None else -1 for _,ccs in _result for cc in ccs if cc])),
+                quantity=sum([cc.quantity for _,ccs in _result for cc in ccs if cc]),
+                finishes=sorted(set([cc.finish for _,ccs in _result for cc in ccs if cc])),
+                card_languages=sorted(set([cc.language for _,ccs in _result for cc in ccs if cc])),
+                prices = sorted(set(prices)),
+                purchase_prices=sorted(set([cc.purchase_price
+                    for _,ccs in _result for cc in ccs if cc and cc.purchase_price])),
+                added_ats=sorted(set([cc.added_at for _,ccs in _result for cc in ccs if cc])),
+                pl_values=sorted(set(pl_values)),
+                pl_pcts=sorted(set(pl_pcts)),
             )
         )
     return views
@@ -248,22 +310,32 @@ async def search_nl_suggestions(
 
 
 async def _run_into_ctx(
-    ctx: dict, session, query: str, scope_enum, page: int, sort: str, descending: bool,
-    *, with_facets: bool, page_size: int = DEFAULT_PAGE_SIZE, facet_row_cap: int,
+    ctx: dict,
+    session: AsyncSession,
+    query: str,
+    scope_enum,
+    page: int,
+    sort: str,
+    descending: bool,
+    *,
+    with_facets: bool,
+    page_size: int = DEFAULT_PAGE_SIZE,
+    combined_by: str = "",
+    facet_row_cap: int
 ) -> None:
     """Run the search and populate ctx with result/views, plus facets or name suggestions."""
     result = await run_search(
         session, query, scope=scope_enum, page=page, sort=sort, descending=descending,
-        page_size=page_size,
+        page_size=page_size, combined_by=combined_by
     )
     ctx["result"] = result
-    ctx["views"] = _to_views(result)
-    if result.total and with_facets:
+    ctx["views"] = await _to_views(result, session)
+    if result.row_count and with_facets:
         ctx["facets"] = await memoize(
             ("facets", query, scope_enum.value),
             lambda: compute_facets(session, query, scope_enum, facet_row_cap),
         )
-    elif not result.total:
+    elif not result.row_count:
         ctx["suggestions"] = await name_suggestions(session, ctx["q"], scope_enum)
 
 
@@ -309,7 +381,6 @@ async def search(
     sort = sort if sort in SORT_KEYS else DEFAULT_SORT
     descending = dir == "desc"
     dp = _display_prefs(request)
-    view, page_size, infinite = dp.view, dp.page_size, dp.infinite
     # Universal search filter (#143): extra Scryfall syntax the user always wants applied
     # (e.g. -is:ub, legal:commander), ANDed into every query.
     universal = dp.search_filter.strip()
@@ -318,16 +389,44 @@ async def search(
     ctx: dict = {"q": q, "scope": scope_enum.value, "sort": sort,
                   # Normalised: the template emits this into an Alpine expression.
                   "dir": "desc" if descending else "asc",
-                  "read_only": get_settings().read_only, "view": view, "nl": nl,
+                  "read_only": get_settings().read_only, "view": dp.view, "nl": nl,
                   "nl_from_cache_and_preloaded": nl_from_cache_and_preloaded,
-                  "universal": universal, "page_sizes": PAGE_SIZES, "page_size": page_size,
-                  "infinite": infinite,
+                  "universal": universal, "page_sizes": PAGE_SIZES, "page_size": dp.page_size,
+                  "infinite": dp.infinite, "combined_by": dp.combined_by,
                   "prefs": dp, "ai_error": ai_error}
+
+    ctx["sort_options"] = [
+        {'key': 'name', 'label': 'Name', 'group': 'Card Attributes'},
+        {'key': 'mv', 'label': 'Converted Mana Cost', 'col_label': "Mana cost",
+         'group': 'Card Attributes'},
+        {'key': 'power', 'label': 'Power', 'group': 'Card Attributes'},
+        {'key': 'toughness', 'label': 'Toughness', 'group': 'Card Attributes'},
+        {'key': 'set', 'label': 'Set', 'col_label': "Sets(s)" if dp.combined_by=="combined_oracle"
+          else "Sets", 'group': 'Card Attributes'},
+        {'key': 'number', 'label': "Collector's number", 'col_label': "#",
+         'group': 'Card Attributes'},
+        {'key': 'rarity', 'label': 'Rarity', 'group': 'Card Attributes'},
+        {'key': 'released', 'label': 'Released', 'group': 'Card Attributes'},
+        {'key': 'location', 'label': 'Location', 'group': 'Collection Attributes',
+          "show_grid": True},
+        {'key': 'quantity', 'label': 'Owned Quantity', 'col_label': "Qty",
+          'group': 'Collection Attributes', "show_grid": True},
+        {'key': 'finish', 'label': 'Finish', 'group': 'Collection Attributes'},
+        {'key': 'language', 'label': 'Language', 'group': 'Collection Attributes',
+          "show_grid": True},
+        {'key': 'added', 'label': 'Added', 'group': 'Collection Attributes'},
+        {'key': 'purchase_price', 'label': 'Purchase Price', 'group': 'Prices'},
+        {'key': 'price', 'label': 'Price (USD)', 'col_label': "Market Price", 'group': 'Prices'},
+        {'key': 'pl_value', 'label': 'Unrealized P/L', 'col_label': "P/L", 'group': 'Prices'},
+        {'key': 'pl_pct', 'label': 'P/L %', 'group': 'Prices'}
+    ]
+
 
     try:
         await _run_into_ctx(
             ctx, session, effective_q, scope_enum, page, sort, descending,
-            with_facets=True, page_size=page_size, facet_row_cap=ctx["prefs"].facet_row_cap,
+            with_facets=True, page_size=dp.page_size, combined_by=dp.combined_by,
+            facet_row_cap=ctx["prefs"].facet_row_cap
         )
     except SearchError as exc:
         # If the universal filter is what broke the query, fall back to the bare query so a bad
@@ -336,8 +435,8 @@ async def search(
             try:
                 await _run_into_ctx(
                     ctx, session, q, scope_enum, page, sort, descending,
-                    with_facets=False, page_size=page_size,
-                    facet_row_cap=ctx["prefs"].facet_row_cap,
+                    with_facets=False, page_size=dp.page_size, combined_by=dp.combined_by,
+                    facet_row_cap=ctx["prefs"].facet_row_cap
                 )
                 ctx["universal_error"] = True
             except SearchError:
@@ -345,17 +444,17 @@ async def search(
         else:
             ctx["error"] = str(exc)
 
+    code = get_currency(request)
+    ctx["rate"] = fx_rate(code)
+
     # Infinite-scroll "load more": append just the next batch of cards + a fresh sentinel.
     if append and request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "_search_more.html", ctx)
 
     # HTMX swaps just the results; a normal navigation gets the whole page (with the saved-search
     # menu + read-only flag, which the partial doesn't render).
-    is_htmx = request.headers.get("HX-Request") == "true"
-    if is_htmx:
+    if request.headers.get("HX-Request") == "true":
         return templates.TemplateResponse(request, "search_results.html", ctx)
-
-
 
     ctx["saved_searches"] = await list_saved(session)
     ctx["read_only"] = get_settings().read_only
@@ -366,6 +465,7 @@ async def search(
     ctx["decks"] = list(ctx["decks"].scalars().all())
     ctx["grouped_locations"] = await find_or_create_grouped_locations(session)
     ctx["trade_pools"] = await open_pools(session)
+
     # Optional biggest-movers panel (opt-in via Settings).
     if dp.movers:
         ctx["movers"] = await memoize("movers", lambda: biggest_movers(session, limit=5))

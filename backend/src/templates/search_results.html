@@ -1,3 +1,4 @@
+{% import "forms/select_field.html" as select_field %}
 {% if ai_error %}
 <div class="order-last w-full mb-4 p-3 bg-amber-500/15 text-amber-500 rounded-lg text-sm">
   <span class="font-medium">AI Error:</span> {{ ai_error }}
@@ -31,35 +32,60 @@
 {% elif nl and not nl_from_cache_and_preloaded %}
 <div>
 </div>
-{% elif result and result.total > 0 %}
+{% elif result and result.row_count > 0 %}
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-3">
   <p class="text-sm text-muted">
-    {{ result.total }} card{{ '' if result.total == 1 else 's' }}
-    {% if scope == 'collection' %}in your collection{% endif %}
+    {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
+    {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
     {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
   </p>
   {% if views %}
   <div class="flex flex-wrap justify-end items-center md:col-span-2 gap-2 shrink-0 text-xs">
     <label class="sr-only" for="page-size">Cards per page</label>
-    <select id="page-size" onchange="setPageSize(this.value)"
+    <select id="page-size" onchange="setCookiePref('scryme_page_size', this.value)"
             class="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent">
       {% for n in page_sizes %}
       <option value="{{ n }}" {% if n == page_size %}selected{% endif %}>{{ n }}/page</option>
       {% endfor %}
     </select>
+    
+    {# Column/visibility dropdown #}
+    {% set label %}
+      <span class="hidden md:inline-block">{{"Attributes" if view=="grid" else "Columns"}}</span>
+    {% endset %}
+    {% call select_field.render(
+      identifier="column_selector",
+      field_name="column_selector",
+      label=label,
+      icon="fa-solid fa-eye-slash" if view=="grid" else "fa-solid fa-table-list",
+      label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+      title="Column Selector"
+    )%}
+      {% for col in sort_options %}
+      {% if view=="list" or "show_grid" in col and col.show_grid==True%}
+      <div class="flex items-center px-3 py-1.5 hover:bg-surface-2">
+        <input type="checkbox" id="col-{{ col.key }}" 
+                class="mr-2 w-4 h-4 text-accent rounded focus:ring-accent"
+                 x-model="columns.{{ col.key }}">
+        <label for="col-{{ col.key }}" class="flex-1">{{col.col_label or col.label}}</label>
+      </div>
+      {% endif %}
+      {% endfor %}
+    {% endcall %}
+    
     <label class="inline-flex items-center cursor-pointer">
-      <input type="checkbox" name="infinite-scroll" onchange="setInfinite(this.checked)" autocomplete="off" {% if infinite %}checked{% endif %} class="sr-only peer">
+      <input type="checkbox" name="infinite-scroll" onchange="setCookiePref('scryme_infinite', this.checked ? '1' : '0')" autocomplete="off" {% if infinite %}checked{% endif %} class="sr-only peer">
       <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
       <span class="select-none ml-1 text-sm font-medium text-heading"><i class="fa-solid fa-infinity"></i> scroll</span>
     </label>
     <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Search scope">
       <label class="cursor-pointer">
         <input type="radio" name="card-view" value="grid" class="peer sr-only" autocomplete="off" {% if view == 'grid' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setView('grid')"><i class="fa-solid fa-grip"></i></span>
+        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
       </label>
       <label class="cursor-pointer border-l border-edge">
         <input type="radio" name="card-view" value="list" class="peer sr-only" autocomplete="off" {% if view == 'list' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setView('list')"><i class="fa-solid fa-list"></i></span>
+        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
       </label>
     </div>
   </div>
@@ -145,17 +171,26 @@
       <thead class="text-xs text-muted text-left bg-surface-2">
         <tr>
           {% if not read_only %}<th class="w-8"></th>{% endif %}
-          <th class="py-2 px-2">Name</th>
-          <th class="px-2">Set</th>
-          <th class="px-2 text-right">#</th>
-          <th class="px-2">Rarity</th>
-          <th class="px-2 text-right">Qty</th>
-          <th class="px-2 text-right">{{ currency.symbol }}</th>
+          {% for heading in sort_options %}
+          <th class="px-2 py-2 cursor-pointer group relative{{' whitespace-nowrap' if sort == heading.key else ''}}" x-show="columns.{{heading.key}}" 
+              @click="$nextTick(() => {
+                document.querySelector('#live-search input[name=sort]').value = {{heading.key | tojson | forceescape}};
+                document.querySelector('#live-search input[name=dir]').value = '{{'desc' if dir==('asc' if sort == heading.key else 'desc') else 'asc'}}';
+                document.querySelector('#live-search').requestSubmit();
+              })" aria-describedby="table-heading-{{heading.key}}-tooltip">
+            {{heading.col_label or heading.label}}
+            {% if sort == heading.key %}
+              {% if dir == 'desc' %}<i class="fa-solid fa-sort-down ml-1"></i>
+              {%else%}<i class="fa-solid fa-sort-up ml-1"></i>{% endif %}
+            {% endif %}
+            <span id="table-heading-{{heading.key}}-tooltip" class="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition text-center group-hover:opacity-100 w-32 z-50" role="tooltip">Sort {{'descending' if dir == ('desc' if sort == heading.key else 'desc') else 'ascending' }} by {{heading.label}}</span>
+          </th>
+          {%endfor%}
         </tr>
       </thead>
       <tbody>
         {% for v in views %}
-        <tr class="border-t border-edge hover:bg-surface-2">
+        <tr class="border-t border-edge hover:bg-surface-2" id="result-row-{{loop.index0}}">
           {% if not read_only %}
           <td class="px-2 text-center">
             <input type="checkbox" name="scryfall_ids" value="{{ v.card.scryfall_id }}"
@@ -163,18 +198,108 @@
                    class="w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
           </td>
           {% endif %}
-          <td class="py-1.5 px-2">
+          <td class="px-2 py-1.5" x-show="columns.name">
             <a href="/card/{{ v.card.scryfall_id }}" class="hover:text-accent">{{ v.card.name }}</a>
             {% for t in v.tags %}<span class="ml-1 rounded bg-surface-2 text-muted text-[10px] px-1 py-0.5">{{ t }}</span>{% endfor %}
           </td>
-          <td class="px-2 whitespace-nowrap">{{ set_symbol(v.card.set_code, v.card.rarity) }}
-            <span class="text-muted uppercase text-xs">{{ v.card.set_code }}</span></td>
-          <td class="px-2 text-right text-muted tabular-nums">{{ v.card.collector_number }}</td>
-          <td class="px-2 capitalize text-muted">{{ v.card.rarity }}</td>
-          <td class="px-2 text-right tabular-nums">{% if v.quantity %}{{ v.quantity }}{% endif %}</td>
-          <td class="px-2 text-right tabular-nums text-muted">
-            {%- set p = v.card.prices.get(currency.key) if v.card.prices else None -%}
-            {% if p %}{{ (p | float) | currency_filter(currency) }}{% endif %}
+          <td class="px-2 py-1.5 whitespace-nowrap" x-show="columns.mv">
+            {{ v.card.mana_cost | mana }}
+          </td>
+          <td class="px-2 py-1.5" x-show="columns.power">
+            {{ v.card.power if v.card.power else '' }}
+          </td>
+          <td class="px-2 py-1.5" x-show="columns.toughness">
+            {{ v.card.toughness if v.card.toughness else '' }}
+          </td>
+          <td class="px-2 py-1.5 whitespace-nowrap" x-show="columns.set" x-data="{extra_items: false}">
+            {% for card in v.cards[:4] %}
+              {{ set_symbol(card.set_code, card.rarity, card.collector_number) }}
+            {% endfor %}
+            {% if v.cards|length > 4 %}
+            <button type="button" class="w-full text-left text-xs text-accent hover:underline px-1.5 py-0.5" x-show="!extra_items" x-cloak @click="extra_items = !extra_items">
+              + {{ (v.cards|length) - 4 }} more
+            </button>
+            <span x-show="extra_items" x-cloak>
+            {% for card in v.cards[4:] %}
+              {{ set_symbol(card.set_code, card.rarity, card.collector_number) }}
+            {% endfor %}
+            {% endif %}
+            </span>
+            {% if v.cards | length == 1 %}
+            <span class="text-muted uppercase text-xs">{{ v.card.set_code }}</span>
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right text-muted tabular-nums" x-show="columns.number">
+            {{ v.card.collector_number }}
+          </td>
+          <td class="px-2 py-1.5 capitalize text-muted" x-show="columns.rarity">
+            {{ v.card.rarity }}
+          </td>
+          <td class="px-2 py-1.5 text-muted" x-show="columns.released">
+            {{ v.card.released_at | humanize }}
+          </td>
+          <td class="px-2 py-1.5" x-show="columns.location">
+            {% for location in v.locations %}
+            {{ location }}
+            {% endfor %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.quantity">
+            {% if v.quantity %}{{ v.quantity }}{% endif %}
+          </td>
+          <td class="px-2 py-1.5 capitalize text-muted" x-show="columns.finish">
+            {% for finish in v.finishes %}
+            {{finish | finish_badge(return_default_value=True, show_label="never")}}
+            {% endfor %}
+          </td>
+          <td class="px-2 py-1.5 capitalize text-muted" x-show="columns.language">
+            {% for language in v.card_languages %}
+            {{ language | language_badge(text_size="text-xs", show_system_language=True) }}
+            {% endfor %}
+          </td>
+          <td class="px-2 py-1.5 tabular-nums text-muted" x-show="columns.added">
+            {% if v.added_ats %}
+            {% if v.added_ats | length > 1 %}
+              {{ v.added_ats | first | humanize }} to {{ v.added_ats | last | humanize }}
+            {% else %}
+              {{ v.added_ats | first | humanize }}
+            {% endif %}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums text-muted" x-show="columns.purchase_price">
+            {% if (v.purchase_prices | length) > 1 %}
+              from
+              {{ ((v.purchase_prices | first ) * rate) | currency_filter(currency) }} to {{ ((v.purchase_prices | last ) * rate) | currency_filter(currency)  }}
+            {% elif (v.purchase_prices | length) == 1 %}
+              {{ ((v.purchase_prices | first ) * rate) | currency_filter(currency) }}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.price">
+            {% if (v.prices | length) > 1 %}
+              from
+              {{ ((v.prices | first ) * rate) | currency_filter(currency) }} to {{ ((v.prices | last ) * rate) | currency_filter(currency)  }}
+            {% elif (v.prices | length) == 1 %}
+              {{ ((v.prices | first ) * rate) | currency_filter(currency) }}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.pl_value">
+            {% if (v.pl_values | length) > 1 %}
+              from
+              {{v.pl_values | first | pl_val(((v.pl_values | first | abs | float) * rate) | currency_filter(currency))}}
+              to
+              {{v.pl_values | last | pl_val(((v.pl_values | last | abs | float) * rate) | currency_filter(currency))}}
+            {% elif (v.pl_values | length) == 1 %}
+              {{v.pl_values | first | pl_val(((v.pl_values | first | abs | float) * rate) | currency_filter(currency))}}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.pl_pct">
+            {% if (v.pl_pcts | length) > 1 %}
+              from
+              {{v.pl_pcts | first | pl_val((v.pl_pcts | first | abs | string)~'%')}}
+              to
+              {{v.pl_pcts | last | pl_val((v.pl_pcts | last | abs | string)~'%')}}
+            {% elif (v.pl_pcts | length) == 1 %}
+              {{v.pl_pcts | first | pl_val((v.pl_pcts | first | abs | string)~'%')}}
+            {% endif %}
           </td>
         </tr>
         {% endfor %}

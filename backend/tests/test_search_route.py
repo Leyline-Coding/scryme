@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 from src.models import Card, CollectionCard
-from src.routes.search import _treatment
 from src.scryfall.mapping import card_to_columns
 
 

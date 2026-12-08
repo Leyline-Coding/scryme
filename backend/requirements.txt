@@ -21,3 +21,4 @@ nh3==0.3.8
 markdown==3.11.4
 pyahocorasick==2.3.1
 babel==2.19.0
+humanize==4.17.0

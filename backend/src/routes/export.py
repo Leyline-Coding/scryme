@@ -27,7 +27,7 @@ from src.db import get_session
 from src.locations import get_location_name
 from src.models import Card, CollectionCard, Location
 from src.search import SearchError, SearchScope
-from src.search.engine import DEFAULT_SORT, SORT_KEYS, _owned_quantities, build_search
+from src.search.engine import DEFAULT_SORT, SORT_KEYS, build_search
 
 router = APIRouter(tags=["export"])
 

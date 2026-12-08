@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 import src.routes.export as export_mod
 from src.binder_service import create_binder
-from src.models import Card, CollectionCard, Location
+from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 
 
@@ -71,13 +71,10 @@ async def _seed(session):
 
     b = await create_binder(session, name='Reds')
     assert b is not None
-    loc = Location(type='binder', foreign_id=b.id)
-    session.add(loc)
-    await session.commit()
-    await session.flush()
+    await session.refresh(b, ["location"])
     session.add(CollectionCard(scryfall_id=oc.scryfall_id, quantity=3, finish="foil",
                                condition="near_mint", language="en",
-                               source_location_name="Reds", location=loc.id,
+                               source_location_name="Reds", location=b.location.id,
                                purchase_price=2.5))
     await session.commit()
     return oc

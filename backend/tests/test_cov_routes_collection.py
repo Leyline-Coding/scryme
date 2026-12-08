@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 from sqlalchemy import select
-from src.binder_service import create_binder
 from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 
@@ -204,16 +203,6 @@ async def test_bulk_tag(client, session):
 
 
 @pytest.mark.asyncio
-async def test_bulk_binder(client, session):
-    c = await _card(session)
-    b = await create_binder(session, "B")
-    resp = await client.post("/collection/bulk",
-                             data={"bulk_action": "binder", "scryfall_ids": [str(c.scryfall_id)],
-                                   "binder_id": str(b.id)}, follow_redirects=False)
-    assert resp.status_code == 303
-
-
-@pytest.mark.asyncio
 async def test_bulk_add(client, session):
     c = await _card(session)
     resp = await client.post("/collection/bulk",
@@ -229,22 +218,6 @@ async def test_bulk_no_ids(client):
     resp = await client.post("/collection/bulk", data={"bulk_action": "add"},
                              follow_redirects=False)
     assert resp.status_code == 303
-
-
-# --- locations redirect + boxes -----------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_box_new_rename_delete(client, session):
-    from src.models.box import Box
-    new = await client.post("/collection/boxes/new", data={"name": "New Box"},
-                            follow_redirects=False)
-    assert new.status_code == 303
-    box_id = await session.scalar(select(Box.id).where(Box.name == "New Box"))
-
-    dele = await client.post(f"/collection/boxes/{box_id}/delete", follow_redirects=False)
-    assert dele.status_code == 303
-
 
 
 # --- read-only guards ---------------------------------------------------------------------------
@@ -263,8 +236,6 @@ async def test_read_only_blocks(client, session, monkeypatch):
         ("/collection/stack/1/grade", {"company": "PSA"}),
         ("/collection/stack/1/grade/clear", {}),
         ("/collection/bulk", {"bulk_action": "add"}),
-        ("/collection/boxes/new", {"name": "x"}),
-        ("/collection/boxes/1/delete", {}),
     ]:
         resp = await client.post(url, data=data)
         assert resp.status_code == 403, url

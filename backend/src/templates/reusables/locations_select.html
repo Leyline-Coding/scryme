@@ -1,9 +1,25 @@
-{% macro render(grouped_locations, selected_location=None, name='location', id=None, label='Move To', selectedAsLabel=False, class='', x_class='', onchange='', open_right=True) %}
-<div x-data="{ {{id or name}}: false }" class="md:relative action-scope-collection" 
+{% macro render(
+  grouped_locations,
+  selected_location=None,
+  name='location',
+  x_model='',
+  id=None,
+  label='Move To',
+  icon=None,
+  selectedAsLabel=False,
+  class='',
+  x_class='',
+  onchange='',
+  open_right=True,
+  allow_write_ins=True,
+  use_scryfall_search_as_value=False
+) %}
+
+<div x-data="{ {{id or name}}: false }" class="sm:relative action-scope-collection"
   x-effect="document.body.classList.toggle('overflow-hidden', {{id or name}} && window.innerWidth < 768)">
   <button @click="{{id or name}} = !{{id or name}}" type="button"
     class="{{class}} flex flex-nowrap items-center gap-1"{% if x_class %}:class="{{x_class}}"{% endif %}>
-    {% if selectedAsLabel and selected_location!=False %}
+    {% if selectedAsLabel and selected_location!=None %}
       {% if selected_location==None %}
         <i class="fa-solid fa-bars-staggered shrink-0"></i> <span class="truncate min-w-0">Unfiled</span>
       {% else %}
@@ -19,10 +35,15 @@
         {% endfor %}
       {% endif %}
     {% else %}
+      {% if icon %}<i class="{{icon}}"></i>{% endif %}
       <span class="truncate min-w-0">{{label}}</span>
     {% endif %} <span class="shrink-0">▾</span>
   </button>
-  <input type="hidden" name="{{name}}" id="{{id or name}}"/>
+  <input type="hidden" id="{{id or name}}" {% if x_model %}x-model="{{x_model}}" x-init="
+    new MutationObserver(() => { 
+      {{x_model}} = $el.value 
+    }).observe($el, { attributes: true, attributeFilter: ['value'] })
+  "{%else%}name="{{name}}"{%endif%}/>
   <!-- Mobile Backdrop -->
   <div 
     x-show="{{id or name}}" x-cloack x-transition.opacity
@@ -41,13 +62,40 @@
       /* MD and greater */
       md:absolute md:left-0 md:top-full md:translate-x-0 md:translate-y-0 md:mt-2 md:w-64 md:max-w-none md:max-h-none md:overflow-visible md:rounded-lg md:py-1 md:px-0
     ">
-    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = ''; {{onchange}}"
+    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = '{%if use_scryfall_search_as_value%}unfiled{%endif%}'; {{onchange}}"
       class="block w-full text-left px-3 py-1.5 hover:bg-surface-2"><i class="fa-solid fa-bars-staggered"></i> Unfiled</button>
     {% for type, locations in grouped_locations.items() %}
     <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
     {% for location in locations %}
-    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {{location.id}}; {{onchange}}" class="block w-full text-left px-3 py-1.5 {% if selected_location == location.id %}bg-surface-2 {% endif %}hover:bg-surface-3 ">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} {{ location.label }}</button>
+    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {%if use_scryfall_search_as_value%}{{ (type ~':'~ location.label) | tojson | forceescape}}{%else%}{{location.id}}{%endif%}; {{onchange}}" class="block w-full text-left px-3 py-1.5 {% if selected_location == location.id %}bg-surface-2 {% endif %}hover:bg-surface-3 ">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} {{ location.label }}</button>
     {% endfor %}
+    {% if not read_only and allow_write_ins and type in ('box', 'binder') %}
+    <div x-data="{new_{{type}}: false, locations:[]}">
+      <template x-for="location in locations" :key="location.id">
+        <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {%if use_scryfall_search_as_value%}"{{ type }}:"+location.name{%else%}location.location_id{%endif%}; {{onchange}}" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} <span x-text="`${location.name}`"></span></button>
+      </template>
+      <button type="button" x-show="!new_{{type}}" @click="new_{{type}} = true" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize"><i class="fa-solid fa-plus"></i> New {{type}}...</button>
+      <div class="px-3 py-1.5" x-show="new_{{type}}" x-cloak >
+        <input type="text" id="new_{{type}}"
+          class="flex-1 w-full rounded-full bg-bg border border-edge px-3 py-2 text-sm hover:border-accent"
+          hx-put="/{% if type == 'binder' %}binders{%else%}boxes{%endif%}"
+          hx-params="name"
+          hx-on::config-request="event.detail.parameters = { name: this.value }"
+          @htmx:after-request="
+            if ($event.detail.successful) {
+              $el.value = '';
+              locations.push(JSON.parse($event.detail.xhr.responseText));
+            }
+          "
+          @keydown.stop
+          hx-swap="none"
+          hx-trigger="keyup[key=='Enter']"
+          autocomplete="off"
+          autofocus
+        />
+      </div>
+    </div>
+    {% endif %}
     {% endfor %}
   </div>
 </div>

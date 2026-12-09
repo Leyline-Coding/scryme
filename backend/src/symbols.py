@@ -46,10 +46,33 @@ def mana_symbols(text: str | None) -> Markup:
         parts.append(str(escape(text[last : m.start()])))
         cls = _mana_class(m.group(1))
         label = escape(m.group(0))
+        slug = escape('mana-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-'))
+        if(m.group(0)=='{T}'):
+            tooltip="Tap this permanent"
+        elif(m.group(0)=='{W}'):
+            tooltip="One white mana"
+        elif(m.group(0)=='{U}'):
+            tooltip="One blue mana"
+        elif(m.group(0)=='{R}'):
+            tooltip="One red mana"
+        elif(m.group(0)=='{B}'):
+            tooltip="One black mana"
+        elif(m.group(0)=='{G}'):
+            tooltip="One green mana"
+        elif(m.group(0)=='{C}'):
+            tooltip="One colorless mana"
+        else:
+            tooltip=label
         if _SAFE_CLASS.fullmatch(cls):
             parts.append(
-                f'<abbr class="ms ms-{cls} ms-cost" role="img" aria-label="{label}" '
-                f'title="{label}">{label}</abbr>'
+                f'<span class="group relative inline-block">'
+                f'<abbr class="ms ms-{cls} ms-cost" role="img" aria-describedby="{slug}">'
+                f' {label}</abbr>'
+                f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2'
+                f' -translate-x-1/2 whitespace-nowrap rounded-lg'
+                f' bg-black px-2.5 py-1 text-xs text-white opacity-0 '
+                f' transition group-hover:opacity-100" role="tooltip">{tooltip}</span>'
+                f'</span>'
             )
         else:
             # Not something that can name a Mana-font glyph (and not safe inside an attribute):
@@ -77,9 +100,15 @@ def set_symbol(
         label += ' • #'+escape(collector_number)
     if(rarity):
         label += ' • '+escape(rarity.upper())
+    slug = 'set-symbol-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-')
     return Markup(
-        f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img" '
-        f'aria-label="{label} set symbol" title="{label}"></i>'
+        f'<span class="group relative inline-block">'
+        f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img"'
+        f' aria-describedby="{slug}"></i>'
+        f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
+        f' whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 '
+        f' transition group-hover:opacity-100" role="tooltip">{label}</span>'
+        f'</span>'
     )
 
 

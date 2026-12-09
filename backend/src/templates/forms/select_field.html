@@ -1,26 +1,64 @@
-{% macro render(identifier, field_name, label, label_style='', title='') %}
-<div x-data="{ {{identifier}}: false }" class="md:relative" 
-  x-effect="document.body.classList.toggle('overflow-hidden', {{identifier}} && window.innerWidth < 768)">
-  <button @click="{{identifier}} = !{{identifier}}" type="button"
-    class="{{label_style}}" title="{{title}}">
-    {{label}} ▾
+{#To be functional, your buttons must have the following attributes
+  @click="open = false; selected = your_button_value;"
+
+  To use selection_sets_label=True make sure your buttons have the following attributes
+  ... @click="label_content = 'your_button_label'; icon = 'your_icon_class';" ...
+  This will overwrite the starting label and icon. icon is optional
+  
+  #}
+{% macro render(
+  identifier,
+  field_name,
+  label='',
+  value=None,
+  selection_sets_label=False,
+  icon='',
+  label_style='',
+  title='',
+  x_model='',
+  on_change_callback=''
+) %}
+<div x-data="{open: false, selected:{{value | tojson | forceescape}}, label_content:{{label | tojson | forceescape}}, icon:{{icon | tojson | forceescape}}}"
+  class="md:relative group" x-effect="document.body.classList.toggle('overflow-hidden',
+  {{identifier}} && window.innerWidth < 768)"
+  x-init="$watch('selected', (newValue, oldValue) => {
+    {{on_change_callback}};
+  })">
+  <button @click="open = !open" type="button" aria-describedby="{{identifier}}-tooltip"
+    class="{{label_style}} flex flex-nowrap items-center gap-1">
+    <i class="shrink-0" :class="icon"></i>
+    {% if selection_sets_label %}
+    <span class="truncate min-w-0" x-text="label_content"></span>
+    {% else %}
+    {{label}}
+    {% endif %}
+    <span class="shrink-0 ml-auto">▾</span>
   </button>
-  <input type="hidden" name="{{field_name}}" id="{{identifier}}"/>
+  <span id="{{identifier}}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
+    whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
+    group-hover:opacity-100" role="tooltip">{{title}}</span>
+  <input type="hidden" id="{{identifier}}" x-ref="{{identifier}}" {% if x_model %}x-model="{{x_model}}" x-init="
+    new MutationObserver(() => { 
+      {{x_model}} = $el.value;
+    }).observe($el, { attributes: true, attributeFilter: ['value'] })
+  "{%else%}name="{{field_name}}"{%endif%} :value="selected"/>
   <!-- Mobile Backdrop -->
   <div 
-    x-show="{{identifier}}" x-cloack x-transition.opacity
-    @click="{{identifier}} = false" style="display: none;"
+    x-show="open" x-cloack x-transition.opacity
+    @click="open = false" style="display: none;"
     class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
   </div>
-  <div x-show="{{identifier}}" x-cloack @click.outside="{{identifier}} = false" style="display: none;"
+  <div x-show="open" x-cloack @click.outside="open = false" style="display: none;"
     class="
       z-50 bg-surface border border-edge shadow-xl text-sm
 
       /* Mobile: Centered Modal */
-      fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md max-h-[80vh] overflow-y-auto rounded-xl p-2 overscroll-contain
+      fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md max-h-[80vh]
+      overflow-y-auto rounded-xl p-2 overscroll-contain
       
       /* MD and greater */
-      md:absolute md:left-0 md:top-full md:translate-x-0 md:translate-y-0 md:mt-2 md:w-64 md:max-w-none md:max-h-none md:overflow-visible md:rounded-lg md:py-1 md:px-0
+      md:absolute md:left-0 md:top-full md:translate-x-0 md:translate-y-0 md:mt-2 md:w-64 md:max-w-none
+      md:max-h-none md:overflow-visible md:rounded-lg md:py-1 md:px-0
     ">
     {{ caller() }}
   </div>

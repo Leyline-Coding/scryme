@@ -20,7 +20,7 @@
     <form method="post" action="/decks/{{ deck.id }}/deconstruct" class="mb-4">
       <div class="mb-4">
         <label class="text-sm text-muted block mb-2">Move to location:</label>
-        {{ locations_select.render(grouped_locations, name="location_id", selectedAsLabel=True, onchange="", class="rounded bg-surface-2 border border-edge px-4 py-2 text-sm font-medium", open_right=False) }}
+        {{ locations_select.render(grouped_locations, name="location_id", selection_sets_label=True, label_style="rounded bg-surface-2 border border-edge px-4 py-2 text-sm font-medium") }}
       </div>
       
       <button type="submit" class="rounded-lg bg-accent text-accent-fg px-4 py-2 text-sm font-medium">

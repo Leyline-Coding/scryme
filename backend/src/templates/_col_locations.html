@@ -35,8 +35,8 @@
         name="bulk_location_id",
         label="Move To",
         icon="fa-solid fa-arrow-right-to-bracket",
-        onchange="document.querySelector('form[name=\"unfiled_location_select\"]').dispatchEvent(new Event('hiddenChange'))",
-        class="rounded-full bg-accent border border-edge hover:border-accent px-1.5 py-1 text-sm max-w-[10rem] overflow_hidden whitespace-nowrap"
+        on_change_callback="document.querySelector('form[name=\"unfiled_location_select\"]').dispatchEvent(new Event('hiddenChange'))",
+        label_style="rounded-full bg-accent border border-edge hover:border-accent px-1.5 py-1 text-sm max-w-[10rem] overflow_hidden whitespace-nowrap"
       ) }}
     </form>
   </div>

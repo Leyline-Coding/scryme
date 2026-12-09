@@ -84,7 +84,7 @@
     <fieldset class="rounded-xl bg-surface ring-1 ring-edge p-4 space-y-3">
       <legend class="px-1 text-sm font-semibold text-muted">Attributes</legend>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm w-28">Rarity</span>
+        <span class="text-sm w-14">Rarity</span>
         <template x-for="r in ['common','uncommon','rare','mythic']" :key="r">
           <label class="cursor-pointer">
             <input type="checkbox" class="peer sr-only" x-model="rarity[r]" />
@@ -184,13 +184,12 @@
       <div class="flex flex-wrap gap-3 items-center text-sm">
         {{ locations_select.render(
           grouped_locations,
-          x_model="selectedLocation",
           name="location_id",
           id="advanced_location_selector",
+          x_model="selectedLocation",
           label="Select a location...",
-          selectedAsLabel=True,
-          onchange="",
-          class="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 max-w-[10rem] overflow_hidden whitespace-nowrap",
+          selection_sets_label=True,
+          label_style="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 max-w-[10rem] overflow_hidden whitespace-nowrap",
           allow_write_ins=False,
           use_scryfall_search_as_value=True
         ) }}

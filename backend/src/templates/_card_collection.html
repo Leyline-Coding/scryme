@@ -22,7 +22,7 @@
       {% endif %}
     </h2>
     {% for s in owned %}
-    <li class="py-1.5 text-xs text-accent-fg" x-data="{ g: false, tags: {%if s.tags %}true{%else%}false{%endif%} }">
+    <li class="py-1.5 text-xs" x-data="{ g: false, tags: {%if s.tags %}true{%else%}false{%endif%} }">
       <div class="flex flex-wrap items-center gap-2">
         {% if not read_only %}
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0 text-sm">
@@ -48,10 +48,10 @@
             field_name="printing",
             label=label,
             label_style="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
-            title="Set"
+            on_change_callback="document.querySelector('form[name=\"printing_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
             {% for printing in printings %}
-            <button type="button" @click="printing_select_{{s.id}} = false; document.getElementById('printing_{{s.id}}').value = '{{printing[0].scryfall_id}}'; document.querySelector('form[name=&quot;printing_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
+            <button type="button" @click="open = false; selected = '{{printing[0].scryfall_id}}';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
               <span>{{ printing[0].set_name }}</span> {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span> <span>#{{ printing[0].collector_number }}</span>
             </button>
             {% endfor %}
@@ -71,10 +71,11 @@
             field_name="finish",
             label=label,
             label_style="capitalize rounded-full border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap "~("foil-chip" if s.finish=='foil' else "etched-chip" if s.finish=='etched' else "bg-surface-2"),
-            title="Finish"
+            title="Finish",
+            on_change_callback="document.querySelector('form[name=\"finish_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
             {% for finish in ('normal', 'foil', 'etched') %}
-              <button type="button" @click="finish_select_{{s.id}} = false; document.getElementById('finish_{{s.id}}').value = '{{finish}}'; document.querySelector('form[name=&quot;finish_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.finish==finish %}bg-surface-2 {%endif%}hover:bg-surface-2">{{finish|finish_badge(True, False, 'always')}}</button>
+              <button type="button" @click="open = false; selected = '{{finish}}';" class="block w-full text-left px-3 py-1.5 {% if s.finish==finish %}bg-surface-2 {%endif%}hover:bg-surface-2">{{finish|finish_badge(True, False, 'always')}}</button>
             {%endfor%}
           {% endcall %}
         </form>
@@ -92,10 +93,11 @@
             field_name="condition",
             label=label,
             label_style="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
-            title="Card Condition"
+            title="Card Condition",
+            on_change_callback="document.querySelector('form[name=\"condition_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
             {% for c_code, condition_name in condition_codes %}
-            <button type="button" @click="condition_select_{{s.id}} = false; document.getElementById('condition_{{s.id}}').value = '{{condition_name}}'; document.querySelector('form[name=&quot;condition_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.condition==condition_name %}bg-surface-2 {%endif%} hover:bg-surface-2 capitalize">{{c_code | condition_badge}} — {{condition_name | replace('_', ' ')}}</button>
+            <button type="button" @click="open = false; selected = '{{condition_name}}';" class="block w-full text-left px-3 py-1.5 {% if s.condition==condition_name %}bg-surface-2 {%endif%} hover:bg-surface-2 capitalize">{{c_code | condition_badge}} — {{condition_name | replace('_', ' ')}}</button>
             {% endfor %}
           {% endcall %}
         </form>
@@ -113,10 +115,11 @@
             field_name="language",
             label=label,
             label_style="uppercase rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
-            title="Card Language"
+            title="Card Language",
+            on_change_callback="document.querySelector('form[name=\"language_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
           {% for l_code, language_name in languages %}
-            <button type="button" @click="language_select_{{s.id}} = false; document.getElementById('language_{{s.id}}').value = '{{l_code}}'; document.querySelector('form[name=&quot;language_select_{{s.id}}&quot;]').dispatchEvent(new Event('hiddenChange'))" class="block w-full text-left px-3 py-1.5 {% if s.language==l_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">{{l_code}} — {{language_name}}</button>
+            <button type="button" @click="open = false; selected = '{{l_code}}';" class="block w-full text-left px-3 py-1.5 {% if s.language==l_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">{{l_code}} — {{language_name}}</button>
             {% endfor %}
           {% endcall %}
         </form>
@@ -137,12 +140,12 @@
           <input type="hidden" name="version" value="{{ s.version }}" />
           {{ locations_select.render(
             grouped_locations,
-            selected_location=s.location,
             name="location_id",
             id="stack_" ~ s.id ~ "_location_selector",
-            selectedAsLabel=True,
-            onchange="document.querySelector('form[name=\"location_select_%s\"]').dispatchEvent(new Event('hiddenChange'))" % s.id,
-            class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[6rem]"
+            selected_location=s.location,
+            selection_sets_label=True,
+            on_change_callback="document.querySelector('form[name=\"location_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));",
+            label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[6rem]"
           ) }}
         </form>
         {% endif %}
@@ -249,7 +252,7 @@
   <ul>
     <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide flex flex-wrap items-center gap-2">You don't own this printing yet.</h2>
     {% if not read_only %}
-    <li class="py-1.5 text-sm text-accent-fg">
+    <li class="py-1.5 text-sm">
       <div class="flex flex-wrap items-center gap-2" x-data="{quick_counter: 1}">
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0 text-sm">
           <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.max(1, quick_counter - 1)" :disabled="quick_counter <= 1">−</button>

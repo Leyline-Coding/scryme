@@ -45,7 +45,7 @@
       </div>
     </div>
     <a href="/upload"
-       class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">+ Upload</a>
+       class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium"><i class="fa-solid fa-file-arrow-up"></i> Upload</a>
 
     <div class="order-last w-full">
       <form name="live-search" id="live-search" hx-get="/search"  hx-target="#results" hx-push-url="true" hx-trigger="submit, keyup changed delay:350ms from:input[name=q], change">
@@ -183,24 +183,25 @@
         <input name="tag" placeholder="tag" class="rounded-full bg-surface px-2 py-1 w-28 border border-edge hover:border-accent" :class="scope=='all' ? 'hidden' : ''" />
         <button type="button" onclick="bulkSubmit('tag')" :class="scope=='all' ? 'hidden' : ''"
           class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Add tag</button>
-        {% if grouped_locations %}
-        {{ locations_select.render(
-          grouped_locations,
-          name="bulk_location_id",
-          label="Move To",
-          icon="fa-solid fa-arrow-right-to-bracket", 
-          class="rounded-full bg-surface-2 px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
-          x_class="scope=='all' ? 'hidden' : ''",
-          onchange="bulkSubmit('location')"
-        ) }}
-        {% endif %}
+        <span :class="scope=='all' ? 'hidden' : ''">
+          {% if grouped_locations %}
+          {{ locations_select.render(
+            grouped_locations,
+            name="bulk_location_id",
+            label="Move To",
+            icon="fa-solid fa-arrow-right-to-bracket", 
+            label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
+            on_change_callback="bulkSubmit('location')"
+          ) }}
+          {% endif %}
+        </span>
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0">
           <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.max(1, quick_counter - 1)" :disabled="quick_counter <= 1">−</button>
           <span class="px-1 tabular-nums" x-text="quick_counter">1</span>
           <button type="button" title="Add one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.min(99, quick_counter + 1)" :disabled="quick_counter >= 99">+</button>
         </span>
         <button type="button" id="bulk-wishlist-btn" onclick="bulkSubmit('wishlist')" :class="scope=='all' ? '' : 'hidden'"
-          class="rounded-full bg-surface-2 text-accent-fg px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
+          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
         <button type="button" id="bulk-add-btn" onclick="bulkSubmit('add')" :class="scope=='all' ? '' : 'hidden'"
           class="rounded-full bg-accent text-accent-fg px-2.5 py-1">+<span x-text="quick_counter">1</span> to collection</button>
         {% if trade_pools %}

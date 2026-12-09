@@ -45,7 +45,7 @@
           hx-on::after-request="if (event.detail.xhr.status === 200) { htmx.swap('#chat-log', event.detail.xhr.responseText, { swapStyle: 'innerHTML' }); }"
           class="text-muted px-5 pb-4"
           >
-        <span x-show="chat_thinking" x-cloack class="loading-animator">thinking</span>
+        <span x-show="chat_thinking" x-cloak class="loading-animator">thinking</span>
       </div>
 
 

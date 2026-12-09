@@ -46,11 +46,11 @@
   "{%else%}name="{{field_name}}"{%endif%} :value="selected"/>
   <!-- Mobile Backdrop -->
   <div 
-    x-show="open" x-cloack x-transition.opacity
+    x-show="open" x-cloak x-transition.opacity
     @click="open = false" style="display: none;"
     class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
   </div>
-  <div x-show="open" x-cloack @click.outside="open = false" style="display: none;"
+  <div x-show="open" x-cloak @click.outside="open = false" style="display: none;"
     class="
       z-50 bg-surface border border-edge shadow-xl text-sm
 

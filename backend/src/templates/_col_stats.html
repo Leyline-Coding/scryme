@@ -1,3 +1,4 @@
+{% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
 {% macro bars(group) %}
   {% set m = (group | map(attribute='count') | max) or 1 %}
   <div class="space-y-1.5">
@@ -124,22 +125,26 @@
     <span class="text-xs text-muted">{{ '{:,}'.format(growth.total_added) }} cards
       · {{ growth.total_value | currency_filter(currency) }} added</span>
   </div>
+
   {% set m = growth.max_added or 1 %}
-  <div class="flex items-end gap-1 h-32">
-    {% for p in growth.points %}
-    <div class="flex-1 bg-accent rounded-t hover:opacity-80 min-h-[2px]"
-         style="height: {{ (p.added / m * 100) | round(1) }}%"
-         title="{{ p.label }} · +{{ '{:,}'.format(p.added) }} cards · {{ p.value | currency_filter(currency) }}"></div>
-    {% endfor %}
-  </div>
-  <div class="mt-1 flex justify-between text-xs text-muted">
-    <span>{{ growth.points[0].label }}</span>
+  {% set points = [] %}
+  {% for p in growth.points %}
+    {% set _ = points.append({
+      'x': p.label,
+      'y': ((p.added / m * 100) | round(1)),
+      'tooltip':  p.label ~' · '~'{:,}'.format(p.added)~' cards · '~p.value | currency_filter(currency)
+    }) %}
+  {% endfor %}
+  {% call vertical_bar_chart.render(
+    points = points,
+  )%}
+    <span>{{ points[0].x }}</span>
     <span>
-      {%- if growth.windowed %}last {{ growth.points|length }} of {{ growth.total_months }} months
-      {%- else %}{{ growth.points|length }} month{{ '' if growth.points|length == 1 else 's' }}{% endif -%}
+      {%- if growth.windowed and growth.total_months %}last {{ points|length }} of {{ growth.total_months }} months
+      {%- else %}{{ growth.points|length }} month{{ '' if points|length == 1 else 's' }}{% endif -%}
     </span>
-    <span>{{ growth.points[-1].label }}</span>
-  </div>
+    <span>{{ points[-1].x }}</span>
+  {% endcall %}
 </section>
 {% endif %}
 

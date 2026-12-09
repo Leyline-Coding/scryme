@@ -47,20 +47,24 @@ def mana_symbols(text: str | None) -> Markup:
         cls = _mana_class(m.group(1))
         label = escape(m.group(0))
         slug = escape('mana-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-'))
-        if(m.group(0)=='{T}'):
+        if(m.group(1)=='T'):
             tooltip="Tap this permanent"
-        elif(m.group(0)=='{W}'):
+        elif(m.group(1)=='W'):
             tooltip="One white mana"
-        elif(m.group(0)=='{U}'):
+        elif(m.group(1)=='U'):
             tooltip="One blue mana"
-        elif(m.group(0)=='{R}'):
+        elif(m.group(1)=='R'):
             tooltip="One red mana"
-        elif(m.group(0)=='{B}'):
+        elif(m.group(1)=='B'):
             tooltip="One black mana"
-        elif(m.group(0)=='{G}'):
+        elif(m.group(1)=='G'):
             tooltip="One green mana"
-        elif(m.group(0)=='{C}'):
+        elif(m.group(1)=='C'):
             tooltip="One colorless mana"
+        elif(m.group(1).isdigit()):
+            tooltip=m.group(1)+" generic mana"
+        elif(m.group(1)=='X'):
+            tooltip="X generic mana"
         else:
             tooltip=label
         if _SAFE_CLASS.fullmatch(cls):

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
 {% block title %}Prices · scryme{% endblock %}
 
 {% macro pl_list(cards) %}
@@ -120,18 +121,21 @@
     <div class="text-xs text-muted">as of {{ latest.captured_at.strftime('%Y-%m-%d') }}</div>
 
     {# Value over time: one bar per snapshot. #}
-    <div class="mt-4 flex items-end gap-1 h-32">
-      {% for s in series %}
-      <div class="flex-1 bg-accent rounded-t hover:opacity-80"
-           style="height: {{ (s.total_usd / maxv * 100) | round(1) }}%"
-           title="{{ s.captured_at.strftime('%Y-%m-%d') }} · {{ (s.total_usd * fx_rate) | currency_filter(currency) }}"></div>
-      {% endfor %}
-    </div>
-    <div class="mt-1 flex justify-between text-xs text-muted">
+    {% set points = [] %}
+    {% for s in series %}
+      {% set _ = points.append({
+        'x': s.captured_at.strftime('%Y-%m-%d'),
+        'y': (s.total_usd / maxv * 100) | round(1),
+        'tooltip': s.captured_at.strftime('%Y-%m-%d') ~' · '~ (s.total_usd * fx_rate) | currency_filter(currency)
+      }) %}
+    {% endfor %}
+    {% call vertical_bar_chart.render(
+      points = points,
+    )%}
       <span>{{ series[0].captured_at.strftime('%Y-%m-%d') }}</span>
       <span>{{ series|length }} snapshot{{ '' if series|length == 1 else 's' }}</span>
       <span>{{ latest.captured_at.strftime('%Y-%m-%d') }}</span>
-    </div>
+    {% endcall %}
   </div>
 
   {# Biggest movers #}

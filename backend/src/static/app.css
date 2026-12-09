@@ -399,14 +399,24 @@
    mana.css `.ms-cost` and any equal-specificity Tailwind utility regardless of load order.
    Hybrid/split pips render their glyphs via absolutely-positioned ::before/::after, which sit
    outside flex flow and keep their own offsets — so they're unaffected. */
-i.ms.ms-cost {
+abbr.ms.ms-cost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1 !important;
   vertical-align: middle;
+  box-shadow: -1px 1px 0 rgba(0,0,0,0.85);
+  margin: -4px 1px 1px 1px;
+}
+abbr.ms.ms-cost {
+  text-indent: -999em;
+  overflow: hidden;
 }
 
+abbr.ms.ms-cost::before {
+  text-indent: 0;
+  overflow: initial;
+}
 
 
 /* Set symbols for commons don't display nicely on dark backgrounds. Let's fix that. */ 

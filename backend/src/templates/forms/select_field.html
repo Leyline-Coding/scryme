@@ -20,7 +20,7 @@
 ) %}
 <div x-data="{open: false, selected:{{value | tojson | forceescape}}, label_content:{{label | tojson | forceescape}}, icon:{{icon | tojson | forceescape}}}"
   class="md:relative group" x-effect="document.body.classList.toggle('overflow-hidden',
-  {{identifier}} && window.innerWidth < 768)"
+  open && window.innerWidth < 768)"
   x-init="$watch('selected', (newValue, oldValue) => {
     {{on_change_callback}};
   })">
@@ -34,9 +34,11 @@
     {% endif %}
     <span class="shrink-0 ml-auto">▾</span>
   </button>
-  <span id="{{identifier}}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
-    whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
+  {%if title%}
+  <span id="{{identifier}}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
+    rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
     group-hover:opacity-100" role="tooltip">{{title}}</span>
+  {%endif%}
   <input type="hidden" id="{{identifier}}" x-ref="{{identifier}}" {% if x_model %}x-model="{{x_model}}" x-init="
     new MutationObserver(() => { 
       {{x_model}} = $el.value;
@@ -44,11 +46,11 @@
   "{%else%}name="{{field_name}}"{%endif%} :value="selected"/>
   <!-- Mobile Backdrop -->
   <div 
-    x-show="open" x-cloack x-transition.opacity
+    x-show="open" x-cloak x-transition.opacity
     @click="open = false" style="display: none;"
     class="fixed inset-0 bg-black/50 z-40 touch-none md:hidden">
   </div>
-  <div x-show="open" x-cloack @click.outside="open = false" style="display: none;"
+  <div x-show="open" x-cloak @click.outside="open = false" style="display: none;"
     class="
       z-50 bg-surface border border-edge shadow-xl text-sm
 

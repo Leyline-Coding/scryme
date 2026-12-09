@@ -14,45 +14,47 @@
   use_scryfall_search_as_value=False
 ) %}
 
-{% set _label = label %}
+
+{% set ns = namespace(label=label, icon='') %}
+
 {% if selection_sets_label and selected_location!=False %}
   {% if selected_location=='' %}
-    {% set _label = 'Unfiled' %}
+    {% set ns.label = 'Unfiled' %}
   {% else %}
     {% for type, locations in grouped_locations.items() %}
       {% for location in locations %}
         {% if location.id == selected_location %}
-          {% set _label = location.label %}
+          {% set ns.label = location.label %}
         {% endif %}
       {% endfor %}
     {% endfor %}
   {% endif %}
 {% endif %}
 
-{% set _icon = '' %}
 {% if selection_sets_label and selected_location!=False %}
   {% if selected_location=='' %}
-    {% set _icon = 'fa-solid fa-bars-staggered' %}
+    {% set ns.icon = 'fa-solid fa-bars-staggered' %}
   {% else %}
     {% for type, locations in grouped_locations.items() %}
       {% for location in locations %}
         {% if location.id == selected_location %}
-          {% if location.type=='box' %}{% set _icon = 'fa-solid fa-box' %}
-          {% elif location.type=='binder' %}{% set _icon = 'fa-solid fa-book-open' %}
-          {% else %}{% set _icon = 'fa-solid fa-layer-group' %}{% endif %}
+          {% if location.type=='box' %}{% set ns.icon = 'fa-solid fa-box' %}
+          {% elif location.type=='binder' %}{% set ns.icon = 'fa-solid fa-book-open' %}
+          {% else %}{% set ns.icon = 'fa-solid fa-layer-group' %}{% endif %}
         {% endif %}
       {% endfor %}
     {% endfor %}
   {% endif %}
 {% elif icon %}
-{% set _icon = icon %}
+{% set ns.icon = icon %}
 {% endif %}
+
 
 {% call select_field.render(
   identifier=id or name,
   field_name=name,
-  label=_label,
-  icon=_icon,
+  label=ns.label,
+  icon=ns.icon,
   value=None,
   selection_sets_label=selection_sets_label,
   label_style=label_style,

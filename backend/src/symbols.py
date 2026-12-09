@@ -47,20 +47,24 @@ def mana_symbols(text: str | None) -> Markup:
         cls = _mana_class(m.group(1))
         label = escape(m.group(0))
         slug = escape('mana-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-'))
-        if(m.group(0)=='{T}'):
+        if(m.group(1)=='T'):
             tooltip="Tap this permanent"
-        elif(m.group(0)=='{W}'):
+        elif(m.group(1)=='W'):
             tooltip="One white mana"
-        elif(m.group(0)=='{U}'):
+        elif(m.group(1)=='U'):
             tooltip="One blue mana"
-        elif(m.group(0)=='{R}'):
+        elif(m.group(1)=='R'):
             tooltip="One red mana"
-        elif(m.group(0)=='{B}'):
+        elif(m.group(1)=='B'):
             tooltip="One black mana"
-        elif(m.group(0)=='{G}'):
+        elif(m.group(1)=='G'):
             tooltip="One green mana"
-        elif(m.group(0)=='{C}'):
+        elif(m.group(1)=='C'):
             tooltip="One colorless mana"
+        elif(m.group(1).isdigit()):
+            tooltip=m.group(1)+" generic mana"
+        elif(m.group(1)=='X'):
+            tooltip="X generic mana"
         else:
             tooltip=label
         if _SAFE_CLASS.fullmatch(cls):
@@ -106,7 +110,7 @@ def set_symbol(
         f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img"'
         f' aria-describedby="{slug}"></i>'
         f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
-        f' whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 '
+        f' rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 '
         f' transition group-hover:opacity-100" role="tooltip">{label}</span>'
         f'</span>'
     )

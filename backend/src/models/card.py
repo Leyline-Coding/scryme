@@ -20,7 +20,7 @@ from src.db import Base
 from src.scryfall.mapping import image_url as cdn_image_url
 
 COLORED_MANA_TYPES = {"W", "U", "B", "R", "G"}
-MANA_TYPES = ['R', 'B', 'W', 'G', 'U', 'C']
+MANA_TYPES = ["W", "U", "B", "R", "G", "C"]
 class Card(Base):
     __tablename__ = "cards"
 
@@ -152,10 +152,13 @@ class Card(Base):
             return None
 
 
-    def parse_mana_sources(self) -> list[dict[str,int]]:
-        """ From Oracle text, attempt to identify any mana production
-        returns a list of potential mana production outcomes, and each
+    def parse_mana_sources(self, include_mana_generated_by_spells=False) -> list[dict[str,int]]:
+        """ From Oracle text, attempt to identify any mana production.
+        Returns a list of potential mana production outcomes, and each
         outcome lists the mana produced for each color.
+        
+        This is more sophisticated source over self.raw.produced_mana,
+        since produced_mana does not track quantity or outcome options.
         """
         if(not self.oracle_text):
             return []
@@ -200,7 +203,7 @@ class Card(Base):
             return 1  # Fallback (e.g., if 'X' appears)
 
         seen = set()
-        results = []
+        results: list[dict[str, int]] = []
 
         for symbols_clause, any_color_qty in CLAUSE_RE.findall(self.oracle_text):
             if any_color_qty:
@@ -218,6 +221,24 @@ class Card(Base):
                         if key not in seen:
                             seen.add(key)
                             results.append(counts)
+
+        if(include_mana_generated_by_spells and self.type_line and 
+           ('Instant' in self.type_line or 'Sorcery' in self.type_line)): 
+          
+            # 1. Capture each contiguous block of mana symbols after "Add"
+            blocks = re.findall(r"Add\s+((?:\{[WUBRGC]\})+)", self.oracle_text)
+
+            # 2. Count symbols inside each block independently
+            results += [dict(Counter(re.findall(r"\{([WUBRGC])\}", block))) for block in blocks]
+
+        # Also check self.raw.produced_mana as a fallback
+        if("produced_mana" in self.raw.keys()):
+            max_counts: dict[str, int] = {}
+            for item in results + [{item: 1} for item in self.raw["produced_mana"]]:
+              for key, value in item.items():
+                if value > max_counts.get(key, 0):
+                  max_counts[key] = value
+            results = [{k: v} for k, v in max_counts.items()]
 
         return results
 

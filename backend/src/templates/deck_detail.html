@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_pie_chart.html" import pie_chart %}
 {% block title %}{{ cov.deck.name }} · scryme{% endblock %}
 
 {% set _COLOR_PIPS = {"White": "w", "Blue": "u", "Black": "b", "Red": "r", "Green": "g",
@@ -8,7 +9,7 @@
   <div class="space-y-1">
     {% for b in group %}
     <div class="flex items-center gap-2 text-xs">
-      <span class="w-16 shrink-0 truncate capitalize flex items-center gap-1" title="{{ b.label }}">
+      <span class="w-8 shrink-0 truncate capitalize flex items-center gap-1" title="{{ b.label }}">
         {% if color and _COLOR_PIPS.get(b.label) %}<i class="ms ms-cost ms-{{ _COLOR_PIPS[b.label] }}"></i>{% endif %}
         {{ b.label }}
       </span>
@@ -344,21 +345,80 @@
 
   {# Per-deck stats #}
   {% if stats.has_data %}
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
     <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
       <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Mana curve</h2>
-      {% if stats.mana_curve %}{{ bars(stats.mana_curve) }}
-      {% else %}<p class="text-xs text-muted">No nonland spells.</p>{% endif %}
+      {% if stats.mana_curve %}
+        {{ bars(stats.mana_curve) }}
+      {% else %}
+        <p class="text-muted py-4 text-center">No nonland spells.</p>
+      {% endif %}
+    </section>
+    <section class="rounded-xl bg-surface ring-1 ring-edge p-4" x-data="{combined_view: true}">
+      <h2 class="flex  text-sm font-semibold text-muted mb-3 tracking-wide">
+        <span class="uppercase">Mana Sources </span>
+        <label class="inline-flex items-center cursor-pointer ml-auto text-muted text-xs">
+          <input type="checkbox" name="combined_view" x-model="combined_view" class="sr-only peer">
+          <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface-2 peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+          <span class="select-none ml-1 font-medium text-heading" title="Combined Mana Sources">Combined</span>
+        </label>
+      </h2>
+      <template x-if="!combined_view">
+        <div>
+        {% if stats.mana_sources_distribution %}
+          {{ pie_chart(data=stats.mana_sources_distribution, id="mana-source-distribution-pie-chart") }}
+        {% else %}
+          <div class="text-muted py-4 text-center">No mana source data available.</div>
+        {% endif %}
+        </div>
+      </template>
+      <template x-if="combined_view">
+        <div>
+        {% if stats.mana_sources_distribution_comb %}
+          {{ pie_chart(data=stats.mana_sources_distribution_comb, id="mana-source-distribution-comb-pie-chart") }}
+        {% else %}
+          <div class="text-muted py-4 text-center">No combined mana source data available.</div>
+        {% endif %}
+        </div>
+      </template>
+    </section>
+    <section class="rounded-xl bg-surface ring-1 ring-edge p-4" x-data="{include_colorless: true}">
+      <h2 class="flex  text-sm font-semibold text-muted mb-3 tracking-wide">
+        <span class="uppercase">Mana Costs </span>
+        <label class="inline-flex items-center cursor-pointer ml-auto text-muted text-xs">
+          <input type="checkbox" name="include_colorless" x-model="include_colorless" class="sr-only peer">
+          <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface-2 peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+          <span class="select-none ml-1 font-medium text-heading" title="Combined Mana Costs">Colorless</span>
+        </label>
+      </h2>
+      <template x-if="!include_colorless">
+        <div>
+        {% if stats.mana_cost_distribution_less_colorless %}
+          {{ pie_chart(data=stats.mana_cost_distribution_less_colorless, id="mana-cost-distribution-pie-chart") }}
+        {% else %}
+          <div class="text-muted py-4 text-center">No mana cost data available.</div>
+        {% endif %}
+        </div>
+      </template>
+      <template x-if="include_colorless">
+        <div>
+        {% if stats.mana_cost_distribution %}
+          {{ pie_chart(data=stats.mana_cost_distribution, id="mana-cost-distribution-comb-pie-chart") }}
+        {% else %}
+          <div class="text-muted py-4 text-center">No combined mana cost data available.</div>
+        {% endif %}
+        </div>
+      </template>
     </section>
     <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Colors</h2>
-      {{ bars(stats.by_color, color=True) }}
+      <h2 class="text-sm font-semibold text-muted mb-2 uppercase tracking-wide">Card Types</h2>
+      {% if stats.type_counts %}
+        {{ pie_chart(data=stats.type_counts, id="card-type-pie-chart") }}
+      {% else %}
+        <div class="text-muted py-4 text-center">No card type data available.</div>
+      {% endif %}
     </section>
-    <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h2 class="text-xs font-semibold text-muted mb-2 uppercase tracking-wide">Card Types</h2>
-      {% from "_pie_chart.html" import pie_chart %}
-      {{ pie_chart(data=stats.type_counts, id="card-type-pie-chart") }}
-    </section>
+
   </div>
   {% endif %}
 

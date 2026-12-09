@@ -843,6 +843,10 @@ class DeckStats:
     by_color: list[Bar] = field(default_factory=list)     # mainboard cards by color identity
     by_type: list[Bar] = field(default_factory=list)        # mainboard cards by type
     type_counts: dict[str, int] = field(default_factory=dict) # mainboard cards by type (raw)
+    mana_cost_distribution: dict[str, int] = field(default_factory=dict)
+    mana_cost_distribution_less_colorless: dict[str, int] = field(default_factory=dict)
+    mana_sources_distribution: dict[str, int] = field(default_factory=dict)
+    mana_sources_distribution_comb: dict[str, int] = field(default_factory=dict)
     total_value: float = 0.0                              # qty * USD across the whole deck
 
     @property
@@ -856,43 +860,85 @@ async def deck_stats(
 ) -> DeckStats:
     """Mana curve (nonland mainboard spells), color breakdown, and total USD value."""
     sids = [c.scryfall_id for c in deck.cards if c.scryfall_id]
-    info: dict = {}
+    cards: dict = {}
     if sids:
-        rows = (
+        _cards = (
             await session.execute(
-                select(
-                    Card.scryfall_id, Card.cmc, Card.color_identity, Card.type_line,
-                    Card.prices, Card.market_prices,
-                ).where(Card.scryfall_id.in_(sids))
+                select(Card).where(Card.scryfall_id.in_(sids))
             )
-        ).all()
-        info = {sid: (cmc, ci, tl, resolve_prices(prices, mp, source))
-                for sid, cmc, ci, tl, prices, mp in rows}
+        ).scalars().all()
+        cards = {
+            str(card.scryfall_id): (card, resolve_prices(card.prices, card.market_prices, source))
+                for card in _cards}
 
     curve: dict[str, int] = {}
     colors: dict[str, int] = {}
     types: dict[str, int] = {}
+    mana_cost_distribution: dict[str, int] = {}
+    mana_sources_distribution: dict[str, int] = {}
+    mana_sources_distribution_comb: dict[str, int] = {}
     total = 0.0
     for c in deck.cards:
-        cmc, ci, type_line, prices = info.get(c.scryfall_id, (None, None, None, None))
+        card, prices = cards.get(str(c.scryfall_id), (None, None))
         total += c.quantity * unit_price(prices, c.finish, currency)
 
-        # Types are counted for all mainboard cards
-        if c.board == "main" and c.scryfall_id:
-            types[_primary_type(type_line)] = types.get(_primary_type(type_line), 0) + c.quantity
+        # Stats are only counted for  mainboard cards with scryfall stats
+        if c.board != "main" or not c.scryfall_id or not card:
+            continue
 
-        # Curve and colors only cover mainboard nonland spells
-        if c.board == "main" and c.scryfall_id and not (type_line and "Land" in type_line):
-            colors[_color_bucket(ci)] = colors.get(_color_bucket(ci), 0) + c.quantity
-            bucket = f"{_MAX_MV_BUCKET}+" if (cmc or 0) >= _MAX_MV_BUCKET else str(int(cmc or 0))
+        types[_primary_type(card.type_line)] = types.get(
+            _primary_type(card.type_line), 0) + c.quantity
+
+        # Curve and costs only cover nonland spells
+        if not (card.type_line and "Land" in card.type_line):
+            colors[_color_bucket(card.color_identity)] = colors.get(
+                _color_bucket(card.color_identity), 0) + c.quantity
+            if (card.cmc or 0) >= _MAX_MV_BUCKET:
+                bucket = f"{_MAX_MV_BUCKET}+"
+            else:
+                bucket = str(int(card.cmc or 0))
             curve[bucket] = curve.get(bucket, 0) + c.quantity
 
+            # Calculate mana source distribution from mana cost
+            if not card.mana_cost:
+                continue
+
+            # Parse mana cost to extract color symbols
+            for mana_type, amount in card.parse_mana_cost().items():
+                if(mana_type in mana_cost_distribution.keys()):
+                    mana_cost_distribution[mana_type] += amount*c.quantity
+                else:
+                    mana_cost_distribution[mana_type] = amount*c.quantity
+
+
+        # mana_sources_distribution: maximizes the production of a specific colour
+        # For each mana production outcome find the quantity that produces the largest
+        # amount of that color
+        for mana_type, amount in card.get_mana_sources().items():
+            if(mana_type in mana_sources_distribution.keys()):
+                mana_sources_distribution[mana_type] += amount*c.quantity
+            elif(amount > 0):
+                mana_sources_distribution[mana_type] = amount*c.quantity
+
+        # Mana_sources_distribution_comb: maximize the production of the total quantity of mana
+        # For each mana production outcome find the total quantity that produces the most mana.
+        # It takes the iendty "M" if more than one colour is produced.
+        for mana_type, amount in card.get_combined_mana_sources().items():
+            if(mana_type in mana_sources_distribution_comb.keys()):
+                mana_sources_distribution_comb[mana_type] += amount*c.quantity
+            else:
+                mana_sources_distribution_comb[mana_type] = amount*c.quantity
 
     return DeckStats(
         mana_curve=_bars(curve, order=_CURVE_ORDER),
         by_color=_bars(colors),
         by_type=_bars(types),
         type_counts=types,
+        mana_cost_distribution=mana_cost_distribution,
+        mana_cost_distribution_less_colorless={
+            k: v for k, v in mana_cost_distribution.items() if k != "C"},
+        mana_sources_distribution=mana_sources_distribution,
+        mana_sources_distribution_comb=mana_sources_distribution_comb,
         total_value=round(total, 2),
     )
 

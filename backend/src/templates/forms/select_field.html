@@ -20,7 +20,7 @@
 ) %}
 <div x-data="{open: false, selected:{{value | tojson | forceescape}}, label_content:{{label | tojson | forceescape}}, icon:{{icon | tojson | forceescape}}}"
   class="md:relative group" x-effect="document.body.classList.toggle('overflow-hidden',
-  {{identifier}} && window.innerWidth < 768)"
+  open && window.innerWidth < 768)"
   x-init="$watch('selected', (newValue, oldValue) => {
     {{on_change_callback}};
   })">
@@ -36,7 +36,7 @@
   </button>
   {%if title%}
   <span id="{{identifier}}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
-    whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
+    rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
     group-hover:opacity-100" role="tooltip">{{title}}</span>
   {%endif%}
   <input type="hidden" id="{{identifier}}" x-ref="{{identifier}}" {% if x_model %}x-model="{{x_model}}" x-init="

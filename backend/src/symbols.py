@@ -110,7 +110,7 @@ def set_symbol(
         f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img"'
         f' aria-describedby="{slug}"></i>'
         f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
-        f' whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 '
+        f' rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 '
         f' transition group-hover:opacity-100" role="tooltip">{label}</span>'
         f'</span>'
     )

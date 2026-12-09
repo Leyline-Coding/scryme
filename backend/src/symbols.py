@@ -48,8 +48,8 @@ def mana_symbols(text: str | None) -> Markup:
         label = escape(m.group(0))
         if _SAFE_CLASS.fullmatch(cls):
             parts.append(
-                f'<i class="ms ms-{cls} ms-cost" role="img" aria-label="{label}" '
-                f'title="{label}"></i>'
+                f'<abbr class="ms ms-{cls} ms-cost" role="img" aria-label="{label}" '
+                f'title="{label}">{label}</abbr>'
             )
         else:
             # Not something that can name a Mana-font glyph (and not safe inside an attribute):

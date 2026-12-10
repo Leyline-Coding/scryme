@@ -17,7 +17,7 @@
       <span class="ml-1 text-xs normal-case font-normal"> {{ owned_total }} of {{owned_total+owned_other_printing_total+owned_equivalent_oracle_id_total}} total</span>
       {% endif %}
       {% if owned and not read_only %}
-      <button type="button" class="ml-auto rounded-full bg-accent text-accent-fg px-3 py-1 font-medium"
+      <button type="button" class="ml-auto rounded-full bg-accent text-accent-fg text-xs px-3 py-1 font-medium"
               hx-get="/card/{{ card_id }}/remove-modal" hx-target="#remove-modal" hx-swap="innerHTML" title="Bulk Edit"><i class="fa-solid fa-file-pen"></i><span class="hidden md:inline"> Bulk Edit</span></button>
       {% endif %}
     </h2>

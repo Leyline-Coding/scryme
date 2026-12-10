@@ -167,3 +167,15 @@ def condition_badge(
         bg="bg-sky-500"
     return Markup(f'<span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full {bg}"'
                   f' aria-hidden="true"></span>')
+
+
+def language_badge(value: str | None = "", show_system_language: bool = False) -> Markup:
+    """ Badge to show card language inline.
+    always_show forces the badge even if value matches the system language."""
+    if value=='' or (value=="en" and not show_system_language):
+        return Markup("")
+
+    return Markup('<span class="rounded bg-surface-3 px-1 py-0.25 font-bold'+
+                  f'uppercase text-muted">{value}</span>')
+
+

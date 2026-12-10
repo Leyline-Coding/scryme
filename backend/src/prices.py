@@ -507,7 +507,14 @@ async def collection_digest(session: AsyncSession, days: int = 7, **kwargs) -> D
         select(PriceSnapshot).order_by(desc(PriceSnapshot.captured_at)).limit(1)
     )).scalars().first()
     if latest is None:
-        return Digest()
+        #A quick, off the cuff value estimate to get the user started on a new install
+        json_price = cast(Card.prices["usd"].astext, Numeric) #TODO: foil
+        value = await session.scalar(select(
+            func.coalesce(func.sum(CollectionCard.quantity * json_price), 0)
+        ).join(Card, CollectionCard.scryfall_id == Card.scryfall_id))
+        if(not value):
+            return Digest()
+        return Digest(start_value=float(value), end_value=float(value))
     cutoff = latest.captured_at - timedelta(days=days)
     baseline = (await session.execute(
         select(PriceSnapshot)

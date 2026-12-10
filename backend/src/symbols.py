@@ -106,7 +106,7 @@ def set_symbol(
         label += ' • '+escape(rarity.upper())
     slug = 'set-symbol-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-')
     return Markup(
-        f'<span class="group relative inline-block">'
+        f'<span class="group relative inline-flex">'
         f'<i class="ss ss-{code}{rar_cls}{' '+_class if _class else ''}" role="img"'
         f' aria-describedby="{slug}"></i>'
         f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
@@ -169,13 +169,17 @@ def condition_badge(
                   f' aria-hidden="true"></span>')
 
 
-def language_badge(value: str | None = "", show_system_language: bool = False) -> Markup:
+def language_badge(
+    value: str | None = "",
+    show_system_language: bool = False,
+    text_size: str | None = "",
+) -> Markup:
     """ Badge to show card language inline.
     always_show forces the badge even if value matches the system language."""
     if value=='' or (value=="en" and not show_system_language):
         return Markup("")
 
-    return Markup('<span class="rounded bg-surface-3 px-1 py-0.25 font-bold'+
-                  f'uppercase text-muted">{value}</span>')
+    return Markup('<span class="rounded bg-surface-3 px-1 py-0.25 font-bold '+
+                  f'uppercase text-muted {text_size}">{value}</span>')
 
 

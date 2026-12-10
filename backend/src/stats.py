@@ -45,6 +45,8 @@ class ValuedCard:
     collector_number: int | None
     scryfall_id: str
     usd: float
+    finish: str | None
+    language: str | None
 
 
 @dataclass
@@ -183,6 +185,7 @@ async def collection_stats(
                 Card.color_identity, Card.type_line, Card.cmc, Card.prices,
                 Card.market_prices, Card.name, Card.set_code, Card.set_name,
                 Card.oracle_id, Card.scryfall_id, Card.collector_number,
+                CollectionCard.language
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
@@ -199,7 +202,7 @@ async def collection_stats(
     valued: dict[str, ValuedCard] = {}
 
     for (qty, finish, rarity, color_identity, type_line, cmc, prices, market_prices,
-         name, set_code, set_name, oracle_id, sid, collector_number) in rows:
+         name, set_code, set_name, oracle_id, sid, collector_number, language) in rows:
         qty = qty or 0
         s.total_cards += qty
         printings.add(sid)
@@ -224,6 +227,8 @@ async def collection_stats(
                 set_code=set_code.upper(),
                 rarity=rarity,
                 collector_number=collector_number,
+                finish=finish,
+                language=language,
                 scryfall_id=str(sid), usd=unit
             )
 

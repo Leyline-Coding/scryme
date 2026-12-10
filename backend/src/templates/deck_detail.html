@@ -155,7 +155,7 @@
         {% endif %}
         {% endif %}
         {% if cov.total_in_deck > 0 %}
-        <form method="post" action="/decks/{{ cov.deck.id }}/deconstruct" id="deconstrcut-deck">
+        <form method="post" action="/decks/{{ cov.deck.id }}/deconstruct" id="deconstruct-deck">
           <input type="hidden" name="mainboard" value="true">
           <input type="hidden" name="sideboard" value="true">
           <input type="hidden" name="mainboard" value="true">
@@ -164,8 +164,9 @@
             name="location_id",
             id="deconstruction_location_selector",
             label="Deconstruct deck to ...",
-            onchange='document.getElementById("deconstrcut-deck").submit()',
-            class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"
+            icon="fa-solid fa-arrow-right-from-bracket",
+            on_change_callback='document.getElementById("deconstruct-deck").submit()',
+            label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"
           ) }}
         </form>
         {% endif %}

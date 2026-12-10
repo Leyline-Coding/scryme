@@ -30,18 +30,18 @@
           <span class="truncate min-w-0 truncate" title="Not found in the card database">{{ r.name }}</span>
           {% endif %}
           {% if r.scryfall_card.set_code %}
-          <span class="truncate shrink-[2] text-[10px] uppercase tracking-wide text-muted"
-                title="{{ r.scryfall_card.set_name }} · #{{ r.scryfall_card.collector_number }} · {{ r.language|upper }}">
+          <span class="shrink-[2] uppercase tracking-wide text-muted">
                 {% if r.sibling_scryfall_cards %}
                 {% for sibling_scryfall_card in r.sibling_scryfall_cards %}
-                {{ set_symbol(sibling_scryfall_card.set_code, sibling_scryfall_card.rarity) }}
+                {{ set_symbol(sibling_scryfall_card.set_code, sibling_scryfall_card.rarity, sibling_scryfall_card.collector_number) }}
                 {% endfor %}
                 {% else %}
-                {{ set_symbol(r.scryfall_card.set_code, r.scryfall_card.rarity) }} {{ r.language | language_badge }}
+                {{ set_symbol(r.scryfall_card.set_code, r.scryfall_card.rarity, r.scryfall_card.collector_number) }}
                 {% endif %}
           </span>
           {% endif %}
-          <span class="text-[10px]">{{ r.finish | finish_badge }}</span>
+          {{ r.finish | finish_badge(padding='px-1.5 py-0') }}
+          {{ r.language | language_badge }}
           {% if r.proxy %}
           <span class="truncate shrink-[5] rounded bg-surface-2 px-1 text-[10px] font-medium text-accent"
                 title="Printed proxy">PROXY</span>

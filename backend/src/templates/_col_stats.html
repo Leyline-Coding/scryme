@@ -171,17 +171,16 @@
   </section>
   <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
     <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Most valuable</h2>
-    <ol class="space-y-1.5 text-sm">
+    <ol class="space-y-1">
       {% for v in stats.most_valuable %}
-      <li class="flex flex-nowrap items-center gap-1 text-xs">
+      <li class="flex flex-nowrap items-center gap-1 text-sm">
         <a href="/card/{{ v.scryfall_id }}"
           class="min-w-0 truncate hover:text-accent">
           {{ v.name }}
         </a>
-        <span class="shrink-0 flex flex-nowrap items-center gap-1 ">
-          {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
-          {{ v.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
-        </span>
+        {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
+        {{ v.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
+        {{ v.language | language_badge(text_size="text-xs") }}
         <span class="ml-auto text-muted tabular-nums">{{ v.usd | currency_filter(currency) }}</span>
       </li>
       {% endfor %}

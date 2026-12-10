@@ -371,6 +371,8 @@ class Mover:
     set_code: str
     rarity: str | None
     collector_number: int | None
+    finish: str | None
+    language: str | None
     scryfall_id: str
     old: float
     new: float
@@ -414,26 +416,30 @@ async def _movers_between(
     if not shared:
         return [], []
     names = {
-        sid: (name, set_code, rarity, collector_number)
-        for sid, name, set_code, rarity, collector_number in (
+        sid: (name, set_code, rarity, collector_number, finish, language)
+        for sid, name, set_code, rarity, collector_number, finish, language in (
             await session.execute(
                 select(
                     Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
-                    Card.collector_number
+                    Card.collector_number, CollectionCard.finish, CollectionCard.language
                 )
+                .join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
                 .where(Card.scryfall_id.in_(shared))
             )
         ).all()
     }
     movers = []
     for sid in shared:
-        name, set_code, rarity, collector_number = names.get(sid, ("?", "", "", ""))
+        name, set_code, rarity, collector_number,finish, language = names.get(
+            sid, ("?", "", "", "", "", ""))
         movers.append(Mover(
             name=name,
             set_code=(set_code or "").upper(),
             rarity=(rarity or None),
             collector_number = (collector_number or None),
             scryfall_id=str(sid),
+            finish=finish,
+            language=language,
             old=prev[sid],
             new=latest[sid],
         ))
@@ -518,6 +524,7 @@ class PLCard:
     collector_number: int | None
     scryfall_id: str
     finish: str
+    language: str
     quantity: int
     cost: float    # purchase price per card
     market: float  # current market price per card
@@ -570,15 +577,16 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         await session.execute(
             select(
                 CollectionCard.quantity, CollectionCard.finish, CollectionCard.purchase_price,
-                Card.prices, Card.name, Card.set_code, Card.rarity, Card.scryfall_id,
-                Card.collector_number
+                CollectionCard.language,Card.prices, Card.name, Card.set_code, Card.rarity,
+                Card.scryfall_id, Card.collector_number
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
 
     pl = ProfitLoss()
     cards: list[PLCard] = []
-    for qty, finish, purchase, prices, name, set_code, rarity, sid, collector_number in rows:
+    for (qty, finish, purchase, language, prices, name,
+        set_code, rarity, sid, collector_number) in rows:
         qty = qty or 0
         if not qty:
             continue
@@ -598,6 +606,7 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
             collector_number=collector_number,
             scryfall_id=str(sid),
             finish=finish,
+            language=language,
             quantity=qty,
             cost=cost,
             market=market

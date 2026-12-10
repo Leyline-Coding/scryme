@@ -40,7 +40,7 @@
                 {% endif %}
           </span>
           {% endif %}
-          {{ r.finish | finish_badge(padding='px-1.5 py-0') }}
+          {{ r.finish | finish_badge(padding='px-1.5 py-0', text_size="text-xs") }}
           {{ r.language | language_badge }}
           {% if r.proxy %}
           <span class="truncate shrink-[5] rounded bg-surface-2 px-1 text-[10px] font-medium text-accent"

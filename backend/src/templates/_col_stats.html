@@ -179,7 +179,7 @@
           {{ v.name }}
         </a>
         {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
-        {{ v.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
+        {{ v.finish | finish_badge(padding='px-1.5 py-0', text_size="text-xs") }}
         {{ v.language | language_badge(text_size="text-xs") }}
         <span class="ml-auto text-muted tabular-nums">{{ v.usd | currency_filter(currency) }}</span>
       </li>

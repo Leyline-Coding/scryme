@@ -36,7 +36,7 @@
   </button>
   {%if title%}
   <span id="{{identifier}}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
-    rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition 
+    rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition text-center
     group-hover:opacity-100" role="tooltip">{{title}}</span>
   {%endif%}
   <input type="hidden" id="{{identifier}}" x-ref="{{identifier}}" {% if x_model %}x-model="{{x_model}}" x-init="

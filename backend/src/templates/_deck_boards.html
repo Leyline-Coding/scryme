@@ -1,3 +1,4 @@
+{% import "forms/select_field.html" as select_field %}
 {% macro rows(cards) %}
   <ul class="divide-y divide-edge">
     <li></li>
@@ -40,8 +41,8 @@
                 {% endif %}
           </span>
           {% endif %}
-          {{ r.finish | finish_badge(padding='px-1.5 py-0', text_size="text-xs") }}
-          {{ r.language | language_badge }}
+          {{ r.finish | finish_badge(text_size="text-[0.625rem]") }}
+          {{ r.language | language_badge(text_size="text-[0.625rem]") }}
           {% if r.proxy %}
           <span class="truncate shrink-[5] rounded bg-surface-2 px-1 text-[10px] font-medium text-accent"
                 title="Printed proxy">PROXY</span>
@@ -65,11 +66,11 @@
             <span class="rounded bg-{% if r.quantity > r.stack_coverage.in_deck %}amber{%else%}emerald{%endif%}-500/80 text-white text-[9px] px-1 py-0.5" title="Constructed{% if r.stack_coverage.in_deck!=0 %}/required{%endif%}" x-show="attribute_view=='coverage'">{% if r.stack_coverage.in_deck==0 %}0{% elif r.quantity > r.stack_coverage.in_deck %}{{ r.stack_coverage.in_deck }}/{{ r.quantity }}{%else%}{{ r.stack_coverage.in_deck }}/{{ r.quantity }}{%endif%}</span>
             <span class="rounded bg-{% if r.quantity > (r.stack_coverage.in_deck+r.stack_coverage.owned) %}amber{%else%}blue{%endif%}-500/80 text-white text-[9px] px-1 py-0.5" title="Exact copies available in collection{% if r.quantity > r.stack_coverage.in_deck %}/required{%endif%}" x-show="cardView === 'distinct' && attribute_view === 'coverage'">{{ r.stack_coverage.owned }}{% if r.quantity > r.stack_coverage.in_deck %}/{{ r.quantity }}{%endif%}</span>
             <span class="rounded bg-accent text-white text-[9px] px-1 py-0.5" title="Other swappable copies available in collection" x-show="attribute_view=='coverage'">{{ r.stack_coverage.swappable }}</span>
-            {% if fx_rate and r.scryfall_card and r.scryfall_card.simple_price() %}
-                <span class="" title="Purchase price" x-show="attribute_view=='price'">{{ (r.scryfall_card.simple_price()*fx_rate) | currency_filter(currency) }}</span>
+            {% if fx_rate and r.scryfall_card and r.scryfall_card.simple_price(r.finish) %}
+            <span class="" title="Purchase price" x-show="attribute_view=='price'">{{ (r.scryfall_card.simple_price(r.finish)*fx_rate) | currency_filter(currency) }}</span>
             {% endif %}
             {% if r.scryfall_card and r.scryfall_card.mana_cost %}
-                <span class="" title="Mana cost" x-show="attribute_view=='casting_cost'">{{ r.scryfall_card.mana_cost | mana }}</span>
+            <span class="" title="Mana cost" x-show="attribute_view=='casting_cost'">{{ r.scryfall_card.mana_cost | mana }}</span>
             {% endif %}
         </span>
         {% endif %}
@@ -248,14 +249,20 @@
       </div>
 
 
-      <div x-data="{ deck_legality_inspector_open: false}" class="sm:relative action-scope-collection flex md:items-end md:justify-end mb-2">
+      <div class="sm:relative action-scope-collection flex md:items-end md:justify-end mb-2">
         <select name="attribute_view" title="Display attributes" class="rounded-full bg-surface border border-edge px-3 py-1 text-muted text-xs font-medium hover:border-accent" x-model="attribute_view" @change="setDeckAttributeView($event.target.value)">
           <option value="coverage">Coverage</option>
           <option value="price">Price</option>
           <option value="casting_cost">Casting Cost</option>
         </select>
-        <button @click="deck_legality_inspector_open = !deck_legality_inspector_open" type="button" class="rounded-full ml-2 text-muted bg-surface border border-edge px-3 py-1 text-xs font-medium hover:border-accent whitespace-nowrap"><span class="hidden sm:inline">Inspect Deck </span>Legality ▾</button>
-        <div x-show="deck_legality_inspector_open" @click.outside="deck_legality_inspector_open = false" x-transition="" style="display: none" class="absolute right-0 mt-2 w-64 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
+         {% set label %}
+            <span class="hidden sm:inline">Inspect Deck </span>Legality
+        {% endset %}
+        {% call select_field.render(
+          identifier="deck_legality_inspector",
+          label=label,
+          label_style="rounded-full ml-2 text-muted bg-surface border border-edge px-3 py-1 text-xs font-medium hover:border-accent whitespace-nowrap",
+        )%}
           <div class="px-3 py-1.5 text-xs font-medium text-muted">Formats</div>
           {% for f in formats %}
           <a href="/decks/{{ cov.deck.id }}?format={{ f }}#mainboard" class="flex items-center justify-between rounded px-3 py-1.5 m-1.5 text-xs {% if cov.all_legalities[f] %}bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20{% else %}bg-surface-2 hover:bg-surface-3{% endif %} transition {% if cov.fmt == f %}bg-accent text-accent-fg{% endif %}">
@@ -264,9 +271,9 @@
           </a>
           {% endfor %}
           {% if cov.fmt %}
-          <div class="block w-full text-left px-3 py-1.5 text-accent hover:bg-surface-2 border-t border-edge mt-1 pt-1" onclick="window.location.href='/decks/{{ cov.deck.id }}';">Clear</div>
+          <a class="block w-full text-left px-3 py-1.5 text-accent hover:bg-surface-2 border-t border-edge mt-1 pt-1" href='/decks/{{ cov.deck.id }}'>Clear</a>
           {% endif %}
-        </div>
+        {% endcall %}
       </div>
     </div>
 
@@ -298,7 +305,10 @@
       {% elif details.get('illegal_cards') or details.get('unmatched') or details.get('format_violations') %}
         <div class="mt-1 mb-3 p-2 rounded bg-rose-500/10 text-rose-500 text-xs">
           {% if details.get('illegal_cards') %}
-            <span class="block">{{ details.illegal_cards | length }} card(s) not legal in {{ cov.fmt }}</span>
+            <div class="flex justify-between">
+              <span class="block">{{ details.illegal_cards | length }} card oracle(s) not legal in {{ cov.fmt }} </span>
+              <a href="/decks/{{ cov.deck.id }}#mainboard" class="px-2"><i class="fa-solid fa-xmark"></i></a>
+            </div>
           {% endif %}
           {% if details.get('unmatched') %}
             <span class="block">{{ details.unmatched | length }} unrecognized card(s)</span>
@@ -343,9 +353,8 @@
         setView(v) { this.view = v; localStorage.setItem("scryme_deck_view", v); },
         setCardView(v) { this.cardView = v; localStorage.setItem("scryme_deck_card_view", v); },
         setLayout(l) { this.layout = l; localStorage.setItem("scryme_deck_layout", l); },
-        setDeckSortBy(a) { this.attribute_view = a; localStorage.setItem("scryme_deck_sort_by", a); },
+        setDeckSortBy(a) { this.deckSortBy = a; localStorage.setItem("scryme_deck_sort_by", a); },
         setDeckAttributeView(a) { this.attribute_view = a; localStorage.setItem("scryme_deck_attribute_view", a); },
-
     };
   }
 </script>

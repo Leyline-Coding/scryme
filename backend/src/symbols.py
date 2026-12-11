@@ -111,7 +111,7 @@ def set_symbol(
         f' aria-describedby="{slug}"></i>'
         f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2'
         f' rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 min-w-24'
-        f' transition group-hover:opacity-100 text-center" role="tooltip">{label}</span>'
+        f' transition group-hover/setsymbol:opacity-100 text-center" role="tooltip">{label}</span>'
         f'</span>'
     )
 

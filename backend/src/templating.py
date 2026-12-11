@@ -6,6 +6,7 @@ from babel.numbers import format_currency
 from fastapi.templating import Jinja2Templates
 
 from src import __version__
+from src.card import linkify_type_line
 from src.config import get_settings
 from src.markdown import render_markdown
 from src.sanitize import css_color, http_url
@@ -55,6 +56,9 @@ if REUSABLES_DIR.exists() and REUSABLES_DIR.is_dir():
 
 # International support for currency printing
 templates.env.filters["currency_filter"] = currency_filter
+
+# Type line processing for making words clickable
+templates.env.filters["linkify_type_line"] = linkify_type_line
 
 # Render Scryfall {…} symbol tokens and set symbols via the vendored Mana/Keyrune fonts.
 templates.env.filters["mana"] = mana_symbols

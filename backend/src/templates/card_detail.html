@@ -58,7 +58,7 @@
           <h1 class="font-title text-2xl font-bold tracking-wide">{{ card.name }}</h1>
           {% if card.mana_cost %}<span class="text-lg">{{ card.mana_cost | mana }}</span>{% endif %}
         </div>
-        <p class="font-card text-muted mt-1">{{ card.type_line }}</p>
+        <p class="font-card text-muted mt-1">{{ card.type_line | linkify_type_line }}</p>
       </div>
 
       {# Oracle text — render per-face for double-faced cards, otherwise the card's text. #}
@@ -70,7 +70,7 @@
             <p class="font-title font-semibold tracking-wide">{{ f.name }}</p>
             {% if f.mana_cost %}<span class="text-sm">{{ f.mana_cost | mana }}</span>{% endif %}
           </div>
-          {% if f.type_line %}<p class="font-card text-sm text-muted">{{ f.type_line }}</p>{% endif %}
+          {% if f.type_line %}<p class="font-card text-sm text-muted">{{ f.type_line | linkify_type_line }}</p>{% endif %}
           {% if f.oracle_text %}<p class="font-card mt-1 whitespace-pre-line text-[15px] leading-snug">{{ f.oracle_text | mana }}</p>{% endif %}
           {% if f.power %}<p class="mt-1 text-sm text-muted">{{ f.power }}/{{ f.toughness }}</p>{% endif %}
         </div>

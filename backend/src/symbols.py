@@ -75,8 +75,8 @@ def mana_symbols(text: str | None) -> Markup:
                 f'<span id="{slug}" class="pointer-events-none absolute -top-9 left-1/2'
                 f' -translate-x-1/2 whitespace-nowrap rounded-lg'
                 f' bg-black px-2.5 py-1 text-xs text-white opacity-0 '
-                f' transition group-hover/manasymbol:opacity-100 text-center" role="tooltip">{tooltip}</span>'
-                f'</span>'
+                f' transition group-hover/manasymbol:opacity-100 text-center" role="tooltip">'
+                f'{tooltip}</span></span>'
             )
         else:
             # Not something that can name a Mana-font glyph (and not safe inside an attribute):

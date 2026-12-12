@@ -2,51 +2,31 @@
 {% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
 {% block title %}Prices · scryme{% endblock %}
 
-{% macro pl_list(cards) %}
-  {% if cards %}
-  <ul class="space-y-1.5 text-sm">
-    {% for c in cards %}
-    <li class="flex flex-nowrap items-center gap-1 text-xs">
-      <a href="/card/{{ c.scryfall_id }}"
-         class="min-w-0 truncate hover:text-accent">
-        {{ c.name }} 
-      </a>
-      <span class="shrink-0 flex flex-nowrap items-center gap-1 ">
-        {{ set_symbol(c.set_code, c.rarity, c.collector_number) }}
-        {{ c.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
-      </span>
-      <span class="ml-auto shrink-0 text-gray-400 dark:text-gray-600 tabular-nums text-[0.625rem]">
-          {{ (c.cost * fx_rate) | currency_filter(currency) }} → {{ (c.market * fx_rate) | currency_filter(currency) }}
-      </span>
-      <span class="shrink-0 tabular-nums font-medium {% if c.total_delta > 0 %}text-emerald-500{% else %}text-rose-500{% endif %}">
-        {{ '+' if c.total_delta > 0 else '−' }}{{ ((c.total_delta * fx_rate) | abs ) | currency_filter(currency) }} ({{ c.pct }}%)
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="text-sm text-muted">None.</p>
-  {% endif %}
-{% endmacro %}
-
 {% macro mover_list(movers) %}
   {% if movers %}
-  <ul class="space-y-1.5 text-sm">
+  <ul class="space-y-1">
     {% for m in movers %}
-    <li class="flex flex-nowrap items-center gap-x-2 text-xs">
-      <a href="/card/{{ m.scryfall_id }}"
-         class="min-w-0 truncate hover:text-accent">
-        {{ m.name }}
-      </a>
-      <span class="shrink-0 flex flex-nowrap items-center gap-1 ">
-        {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
-        {{ m.finish | finish_badge(False, False, False, 'px-1.5 py-0') }}
+    <li class="flex items-center justify-between gap-2 text-sm">
+      <span class="font-medium flex flex-nowrap items-center gap-1">
+        <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
+        <span class="shrink-0">
+          {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
+          {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
+          {{ m.language | language_badge(text_size="text-[0.625rem]") }}
+        </span>
       </span>
-      <span class="ml-auto shrink-0 text-gray-400 dark:text-gray-600 tabular-nums text-[0.625rem]">
-        {{ (m.old * fx_rate) | currency_filter(currency) }} → {{ (m.new * fx_rate) | currency_filter(currency) }}
-      </span>
-      <span class="shrink-0 tabular-nums font-medium {% if m.delta > 0 %}text-emerald-500{% else %}text-rose-500{% endif %}">
-        {{ '+' if m.delta > 0 else '−' }}{{ ((m.delta * fx_rate) | abs) | currency_filter(currency) }} ({{ m.pct }}%)
+      <span class="group relative text-right">
+        <span class="text-gray-300 dark:text-gray-700 right-0 text-xs">
+          ({{ '+' if m.delta > 0 else '−' }}{{m.pct | abs}}%)
+        </span>
+        <span class="text-{{ 'emerald' if m.delta > 0 else 'rose' }}-600 font-semibold whitespace-nowrap min-w-18 inline-block" aria-describedby="gainers-delta-{{loop.index0}}">
+          {{ '+' if m.delta > 0 else '−' }} {{ (m.delta*fx_rate) | abs | currency_filter(currency) }}
+        </span>
+        <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2
+          rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap
+          transition group-hover:opacity-100 text-center" role="tooltip">
+          {{((m.old | default(m.cost)) *fx_rate) | currency_filter(currency)}} <i class="fa-solid fa-arrow-right-long"></i> {{((m.new | default(m.market))*fx_rate) | currency_filter(currency)}}<br/>({{ '+' if m.delta > 0 else '−' }}{{m.pct | abs}}%)
+        </span>
       </span>
     </li>
     {% endfor %}
@@ -95,12 +75,16 @@
     </p>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
-        <h3 class="text-sm font-semibold text-emerald-500 mb-2 uppercase tracking-wide">▲ Gainers</h3>
-        {{ pl_list(pl.winners) }}
+        <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
+          ▲ Top Gainers
+        </h3>
+        {{ mover_list(pl.winners) }}
       </div>
       <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
-        <h3 class="text-sm font-semibold text-rose-500 mb-2 uppercase tracking-wide">▼ losers</h3>
-        {{ pl_list(pl.losers) }}
+        <h3 class="text-sm font-semibold text-rose-600 mb-3 flex items-center gap-1 uppercase">
+          ▼ Top Losers
+        </h3>
+        {{ mover_list(pl.losers) }}
       </div>
     </div>
   </section>
@@ -116,9 +100,8 @@
   {% set latest = series[-1] %}
   {% set maxv = (series | map(attribute='total_usd') | max) or 1 %}
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-6">
-    <div class="text-xs text-muted">Collection value</div>
-    <div class="text-2xl font-bold">{{ (latest.total_usd * fx_rate) | currency_filter(currency) }}</div>
-    <div class="text-xs text-muted">as of {{ latest.captured_at.strftime('%Y-%m-%d') }}</div>
+    <div class="text-xs text-muted">Collection value as of {{ latest.captured_at.strftime('%b %d').replace(' 0', ' ') }}</div>
+    <div class="text-2xl font-bold mb-2">{{ (latest.total_usd * fx_rate) | currency_filter(currency) }}</div>
 
     {# Value over time: one bar per snapshot. #}
     {% set points = [] %}
@@ -141,15 +124,19 @@
   {# Biggest movers #}
   {% if movers.available %}
   <p class="text-sm text-muted mb-3">
-    Movers since {{ movers.previous_at.strftime('%Y-%m-%d') }}
+    Movers since {{ movers.previous_at.strftime('%b %d').replace(' 0', ' ') }}
   </p>
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
     <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h2 class="text-sm font-semibold text-emerald-500 mb-2 uppercase tracking-wide">▲ Gainers</h2>
+      <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
+        ▲ Top Gainers
+      </h3>
       {{ mover_list(movers.gainers) }}
     </section>
     <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h2 class="text-sm font-semibold text-rose-500 mb-2 uppercase tracking-wide">▼ Losers</h2>
+      <h3 class="text-sm font-semibold text-rose-600 mb-3 flex items-center gap-1 uppercase">
+        ▼ Top Losers
+      </h3>
       {{ mover_list(movers.losers) }}
     </section>
   </div>

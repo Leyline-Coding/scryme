@@ -102,7 +102,7 @@ async def test_edit_and_remove_routes(client, session):
     # Remove modal lists both printings.
     modal = await client.get(f"/card/{sid}/remove-modal")
     assert modal.status_code == 200
-    assert "Remove from collection" in modal.text
+    assert "Bulk Card Collection Edit" in modal.text
 
     # Remove 4 copies of the (now-foil) stack → it's gone.
     rm = await client.post("/collection/remove",

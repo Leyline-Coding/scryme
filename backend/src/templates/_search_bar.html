@@ -1,6 +1,6 @@
 {# One search bar with a Scryfall ⇄ AI toggle — full-width on its own row. #}
 {# Scryfall syntax mode (live search as you type) #}
-<div x-show="!ai" class="relative flex w-full items-center mb-2">
+<div x-show="!ai" class="relative flex w-full items-center mb-3">
   <div class="relative flex-1">
     <input type="search" name="q" id="search-input" value="{{ q }}" autofocus
             placeholder='Search — e.g. "Lightning Bolt" or "c:r t:instant mv<=2"'
@@ -14,18 +14,18 @@
   </div>
   <button 
     type="button" onclick="window.location.href='/advanced?q=' + encodeURIComponent(this.form.q.value)"
-    class="{% if not ai_ready %}rounded-r-full{% endif %} border border-accent px-5 py-2.5 font-medium text-white hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">
+    class="{% if not ai_ready %}rounded-r-full{% endif %} border border-accent px-5 py-2.5 font-medium text-fg hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">
     <i class="fa-solid fa-filter"></i>
   </button>
   {% if ai_ready %}
   <button type="button" title="Ask in plain English"
           @click="ai = true; $nextTick(() => $refs.ainput && $refs.ainput.focus())"
-          class="rounded-r-full bg-accent border border-accent px-5 py-2.5 font-medium text-white hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">✨<span class="hidden md:inline"> Ask AI</span></button>
+          class="rounded-r-full bg-accent text-accent-fg border border-accent px-5 py-2.5 font-medium hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">✨<span class="hidden md:inline"> Ask AI</span></button>
   {% endif %}
 </div>
 {% if ai_ready %}
 {# AI / natural-language mode (#171): translate to Scryfall syntax, then run it. #}
-<div x-show="ai" class=" flex w-full items-center mb-2">
+<div x-show="ai" class=" flex w-full items-center mb-3">
   <div x-data="{ _nl: '', nlIsFocused: false, suggestions: [], selectedIndex: -1}" class="relative w-full"
       @focusin="nlIsFocused = true" 
       @keydown.escape="nlIsFocused = false"
@@ -58,7 +58,7 @@
     </div>
   </div>
   <button type="button" @click="ai = false" title="Back to Scryfall syntax"
-          class="rounded-r-full bg-accent border border-accent px-5 py-2.5 font-medium text-white hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">Syntax search</button>
+          class="rounded-r-full bg-accent text-accent-fg border border-accent px-5 py-2.5 font-medium hover:bg-opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 whitespace-nowrap">Syntax search</button>
 </div>
 {% endif %}
 

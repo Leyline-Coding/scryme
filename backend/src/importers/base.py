@@ -25,6 +25,7 @@ class ImportRow:
     purchase_price: float | None = None
     source_location_name: str | None = None
     location: str | None = None
+    added_at: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)

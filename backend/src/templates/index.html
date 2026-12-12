@@ -9,11 +9,33 @@
 
 
   {% if pending_migrations %}
+  {% if migration_type == "empty_db" %}
+  <div class="w-full max-w-lg text-center">
+    <h2 class="text-2xl font-semibold mb-2">New scryme installation</h2>
+    <p class="text-muted mb-6" x-text="message">This appears to be a fresh installation. Initiate the database to begin the setup process.</p>
+
+    <button 
+      hx-post="/admin/migrations/apply"
+      hx-swap="none"
+      hx-indicator="#migration-spinner"
+      hx-on:htmx:response-error="alert('Migrations did not complete successfully: '+event.detail.xhr.responseText)"
+      class="rounded-full bg-accent text-accent-fg px-5 py-2 font-medium hover:opacity-90"
+    >
+      <span id="migration-spinner" class="htmx-indicator">
+        <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
+      </span>
+      <i class="fa-solid fa-database"></i> Initiate Database
+    </button>
+
+  </div>
+  {% else %}
   <div class="rounded-xl max-w-4xl mx-auto bg-surface ring-1 ring-edge p-4">
-    <div id="migration-status" class="text-2xl font-bold">
-      {% if pending_migrations %}⚠️Migrations pending⚠️{%endif%}
+    <h1 id="migration-status" class="text-2xl font-bold">
+      ⚠️Migrations pending⚠️
+    </h1>
+    <div class="text-sm text-muted mt-2">
+      scryme v{{ app_version }} has introduced some database changes. It looks like you are running an older version of the database. To continue using this version of the software, some migrations need to be run. Please backup your database before proceeding. Your data should be carried forward.
     </div>
-    <div class="text-sm text-muted mt-2">scryme v{{ app_version }} has introduced some database changes. It looks like you are running an older version of the database. To continue using this version of the software, some migrations need to be run. Please backup your database before proceeding. Your data should be carried forward.</div>
     <div id="migration-details" class="text-sm text-muted mt-1"></div>
     <div class="mt-3">
       {% if pending_migrations %}
@@ -27,12 +49,12 @@
         <span id="migration-spinner" class="htmx-indicator">
           <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
         </span>
-        Apply Now
+        Apply Migrations Now
       </button>
       {%endif%}
     </div>
   </div>
-
+  {%endif%}
 
   {% elif needs_cards %}
   {# Fresh install: the card database is empty, so kick off a one-time ingest with live progress. #}
@@ -52,7 +74,7 @@
     <div x-show="error" class="mt-4">
       <p class="text-red-400 mb-3">Setup failed. <span class="text-muted" x-text="error"></span></p>
       <button @click="start()"
-              class="rounded-lg bg-accent text-accent-fg px-5 py-2 font-medium hover:opacity-90">
+              class="rounded-full bg-accent text-accent-fg px-5 py-2 font-medium hover:opacity-90">
         Try again
       </button>
     </div>
@@ -118,7 +140,7 @@
   <form action="/search" method="get" class="mt-16 mb-16 max-w-2xl w-full" x-data="{ ai: {{ 'true' if nl else 'false' }} }">
     {% include "_search_bar.html" %}
     <button type="submit" style="display: none;"></button>
-    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-2 text-sm whitespace-nowrap">
+    <div class="grid grid-cols-2 gap-3 mb-2 text-sm whitespace-nowrap">
       <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0 text-start w-max" title="Search scope">
         <label class="cursor-pointer">
           <input type="radio" name="scope" value="collection" class="peer sr-only" {% if scope != 'all' %}checked{% endif %} />
@@ -131,11 +153,8 @@
                 onclick="if(this.previousElementSibling.checked) { window.location.href = '/search?scope=all'; }">All cards</span>
         </label>
       </div>
-      <div class="text-muted flex items-center justify-end md:justify-center overflow-hidden">
+      <div class="text-muted flex items-center justify-end overflow-hidden">
         Supports <a class="pl-1 underline" href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Scryfall syntax</a>.
-      </div>
-      <div class="md:text-end overflow-hidden">
-        <a href="/collection" class="inline-flex items-center rounded-full bg-surface border border-edge px-4 py-1 font-medium hover:border-accent"> My Collection</a>
       </div>
     </div>
   </form>
@@ -178,42 +197,113 @@
   </div>
   {% endif %}
 
-  {% if digest and digest.available and (digest.delta != 0 or digest.gainers or digest.losers) %}
-  <div class="mt-4 w-full max-w-2xl rounded-xl border border-edge bg-surface p-4">
-    <div class="flex items-baseline justify-between gap-3 mb-2">
-      <h2 class="text-sm font-semibold text-muted uppercase tracking-wide"><i class="fa-solid fa-chart-line"></i> Prices <a href="prices" class="ml-1 text-xs normal-case font-normal hover:text-fg">details →</a></h2>
-      <p class="text-sm">
-        {% if digest.delta >= 0 %}<span class="text-emerald-500 font-semibold">▲ + {{ (digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
-        {% else %}<span class="text-rose-500 font-semibold">▼ - {{ (-digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>{% endif %}
-        <span class="text-muted">({{ '{:+.1f}'.format(digest.pct) }}%)</span>
-      </p>
-    </div>
-    <p class="text-xs text-muted mb-2">Since {{ digest.baseline_at.strftime('%b %d').replace(' 0', ' ') }}
-      · now {{ (digest.end_value*cur.usd_to_cur_rate) | currency_filter(currency) }}</p>
-    {% if digest.gainers or digest.losers %}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
-      <div>
-        <h3 class="text-xs font-semibold text-emerald-500 mb-1">▲ Gainers</h3>
-        {% for m in digest.gainers[:5] %}
-        <a href="/card/{{ m.scryfall_id }}" class="flex items-center justify-between gap-2 hover:text-accent">
-          <span class="truncate">{{ m.name }} <span class="text-[10px] text-muted uppercase">{{ m.set_code }}</span></span>
-          <span class="text-emerald-500 shrink-0 tabular-nums">+ {{ (m.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
-        </a>
-        {% endfor %}
+  <div class="mt-6 w-full max-w-2xl rounded-xl border border-edge bg-surface p-4 shadow-sm">
+    <div class="flex items-start justify-between gap-3 mb-1">
+      <div class="cursor-pointer w-full" 
+        x-data="{url: '/prices'}"
+        @click="window.location.href = url">
+        <h2 class="text-2xl font-semibold text-fg flex items-center gap-2 uppercase">
+          Prices
+        </h2>
+        <p class="text-xs text-muted mb-1">
+          {% if digest and digest.baseline_at %}
+          Changes since {{ digest.baseline_at.strftime('%b %d').replace(' 0', ' ') }}
+          {% else %}
+          No price snapshots yet
+          {% endif %}
+        </p>
+        <p class="text-xs text-accent hover:text-fg">
+          <i class="fa-solid fa-chart-line"></i> View full price history →
+        </p>
       </div>
-      <div>
-        <h3 class="text-xs font-semibold text-rose-500 mb-1">▼ Losers</h3>
-        {% for m in digest.losers[:5] %}
-        <a href="/card/{{ m.scryfall_id }}" class="flex items-center justify-between gap-2 hover:text-accent">
-          <span class="truncate">{{ m.name }} <span class="text-[10px] text-muted uppercase">{{ m.set_code }}</span></span>
-          <span class="text-rose-500 shrink-0 tabular-nums">- {{ (-m.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
-        </a>
-        {% endfor %}
+      <div class="text-right cursor-pointer w-full" 
+        x-data="{url: '/collection/stats'}"
+        @click="window.location.href = url">
+        <p class="font-bold flex text-xs justify-end gap-2">
+          {% if digest.delta >= 0 %}<span class="text-emerald-600">▲ + {{ (digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
+          {% else %}<span class="text-rose-600">▼ − {{ (-digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>{% endif %}
+          <span class="font-normal text-muted">({{ '{:+.1f}'.format(digest.pct) }}%)</span>
+        </p>
+        <p class="text-2xl font-bold">
+          {{ (digest.end_value*cur.usd_to_cur_rate) | currency_filter(currency) }}
+        </p>
+        <p class="text-xs text-accent hover:text-fg mt-1">
+          <i class="fa-solid fa-book-open"></i> My Collection →
+        </p>
       </div>
     </div>
-    {% endif %}
+    
+    {% if digest and digest.available and digest.gainers and digest.losers %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+      <div class="bg-gradient-to-br from-emerald-900/10 to-emerald-500/10 rounded-lg p-4 border border-emerald-100/50">
+        <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
+          ▲ Top Gainers
+        </h3>
+        <ul class="space-y-2">
+          {% for m in digest.gainers[:6] %}
+          <li class="flex items-center justify-between gap-2 text-sm">
+            <span class="font-medium flex flex-nowrap items-center gap-1">
+              <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
+              <span class="shrink-0">
+                {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
+                {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
+                {{ m.language | language_badge(text_size="text-[0.625rem]") }}
+              </span>
+            </span>
+            <span class="group relative">
+              <span class="text-gray-300 dark:text-gray-700 absolute -top-2.5 right-0 text-[0.5rem] whitespace-nowrap">
+                + {{m.pct}}% • {{(m.new*cur.usd_to_cur_rate) | currency_filter(currency)}}
+              </span>
+              <span class="text-emerald-600 font-semibold whitespace-nowrap" aria-describedby="gainers-delta-{{loop.index0}}">
+                + {{ (m.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}
+              </span>
+              <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2
+                rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap
+                transition group-hover:opacity-100 text-center" role="tooltip">
+                {{(m.old*cur.usd_to_cur_rate) | currency_filter(currency)}} <i class="fa-solid fa-arrow-right-long"></i> {{(m.new*cur.usd_to_cur_rate) | currency_filter(currency)}}<br/>(+{{m.pct}}%)
+              </span>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      
+      <div class="bg-gradient-to-br from-rose-900/10 to-rose-500/10 rounded-lg p-4 border border-rose-100/50">
+        <h3 class="text-sm font-semibold text-rose-600 mb-3 flex items-center gap-1 uppercase">
+          ▼ Top Losers
+        </h3>
+        <ul class="space-y-2">
+          {% for m in digest.losers[:6] %}
+          <li class="flex items-center justify-between gap-2 text-sm">
+            <span class="font-medium flex flex-nowrap items-center gap-1">
+              <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
+              <span class="shrink-0">
+                {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
+                {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
+                {{ m.language | language_badge(text_size="text-[0.625rem]") }}
+              </span>
+            </span>
+             <span class="group relative">
+              <span class="text-gray-300 dark:text-gray-700 absolute -top-2.5 right-0 text-[0.5rem] whitespace-nowrap">
+                − {{m.pct | abs}}% • {{(m.new*cur.usd_to_cur_rate) | currency_filter(currency)}}
+              </span>
+              <span class="text-rose-600 font-semibold whitespace-nowrap" aria-describedby="losers-delta-{{loop.index0}}">
+                − {{ ((m.delta*cur.usd_to_cur_rate) | abs) | currency_filter(currency) }}
+              </span>
+              <span id="losers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2
+                rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap
+                transition group-hover:opacity-100 text-center" role="tooltip">
+                {{(m.old*cur.usd_to_cur_rate) | currency_filter(currency)}} <i class="fa-solid fa-arrow-right-long"></i> {{(m.new*cur.usd_to_cur_rate) | currency_filter(currency)}}<br/>(−{{m.pct | abs}}%)
+              </span>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
   </div>
   {% endif %}
+
   {% else %}
   {# Empty collection: prompt the first upload (wired up in Phase 3). #}
   <div class="w-full max-w-lg text-center">
@@ -221,8 +311,8 @@
       No collection yet. Upload an export from ManaBox, Dragon Shield, or Delver Lens to begin.
     </p>
     <a href="/upload"
-       class="inline-block rounded-lg bg-accent text-accent-fg px-6 py-3 font-medium hover:opacity-90">
-      Upload a collection
+       class="inline-block rounded-full bg-accent text-accent-fg px-6 py-3 font-medium hover:opacity-90">
+      <i class="fa-solid fa-file-arrow-up"></i> Upload a collection
     </a>
   </div>
   {% endif %}

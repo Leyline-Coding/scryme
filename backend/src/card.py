@@ -101,3 +101,44 @@ def linkify_names(text: str, automaton, useMarkdown:bool=False) -> Markup:
 
     result.append(escape(text[pos:]))
     return Markup('').join(result)
+
+
+
+def linkify_type_line(type_line: str) -> Markup:
+    """Convert a type line into HTML with each word as a search link, preserving punctuation.
+
+    For example: "Legendary Creature — Gorgon Assassin" becomes
+    "<a href='/search?q=t%3Alegendary'>Legendary</a> <a href='/search?q=t%3Acreature'>Creature</a> —
+    <a href='/search?q=t%3Agorgon'>Gorgon</a> <a href='/search?q=t%3Aassassin'>Assassin</a>"
+    """
+    if not type_line:
+        return Markup(type_line)
+
+    # Split on whitespace, but preserve punctuation
+    import re
+
+    # This regex splits on whitespace while keeping punctuation attached to words
+    tokens = re.findall(r'\S+', type_line)
+
+    # Process each token - skip if it's just punctuation or dash
+    processed_tokens = []
+    for token in tokens:
+        # Skip if it's only dashes (but preserve em-dashes which we want to keep)
+        if re.match(r'^[—–-]+$', token):
+            processed_tokens.append(token)  # Keep the dash as-is
+        elif re.match(r'^[^\w]+$', token):
+            processed_tokens.append(token)  # Keep other punctuation as-is
+        else:
+            # For actual words, create a link to search for that word as a type
+            # Remove trailing punctuation but keep leading punctuation
+            clean_token = re.sub(r'[^\w]+$', '', token)  # Remove trailing punctuation
+            if clean_token:  # Only process if there's actual content after removing punctuation
+                # Create search URL for type search (t:) with the word
+                encoded_word = re.escape(clean_token.lower())
+                search_url = f"/search?q=t%3A{encoded_word}"
+                processed_tokens.append(
+                    f'<a href="{search_url}" class="hover:text-accent">{token}</a>')
+            else:
+                processed_tokens.append(token)
+
+    return Markup(' '.join(processed_tokens))

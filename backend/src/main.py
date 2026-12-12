@@ -12,6 +12,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from src import __version__, security
 from src.card import card_name_text_search_matcher
@@ -69,7 +70,7 @@ async def lifespan(app: FastAPI):
         start_scheduler(refresh_hours=max(1, settings.bulk_refresh_min_hours))
     # Check for outstanding migrations. The test schema is built from ORM metadata, not Alembic,
     # so there is no revision to compare and every page would show the "migrations pending" gate.
-    app.state.pending_migrations = (
+    app.state.pending_migrations, app.state.migration_type = (
         settings.environment != "test" and await _check_has_pending_migrations()
     )
     # A full text search engine for cards names is initialized if AI is setup
@@ -185,30 +186,58 @@ def _install_prefs_loader(app: FastAPI) -> None:
         return await call_next(request)
 
 
-async def _check_has_pending_migrations() -> bool:
+async def _check_has_pending_migrations() -> tuple[bool, str]:
+    """
+    Check if migrations are pending and distinguish between:
+    1. No alembic_version table at all (completely empty database)
+    2. Stale alembic version (migrations applied but not up to date)
+    
+    Returns:
+        tuple: (has_pending_migrations, migration_type)
+        - migration_type can be "empty_db", "stale_version", or "up_to_date"
+    """
     from alembic.runtime.migration import MigrationContext
     from alembic.script import ScriptDirectory
 
     from src.migrations import alembic_config
-
+    from src.db import SessionLocal
+    
     script = ScriptDirectory.from_config(alembic_config())
     head_revs = set(script.get_heads())
 
-    from src.db import SessionLocal
-    def _check_revs(sync_conn) -> set[str]:
-        context = MigrationContext.configure(sync_conn)
-        return set(context.get_current_heads())
-
-    async with SessionLocal() as session:
-        conn = await session.connection()
-        current_revs = await conn.run_sync(_check_revs)
-
-    if(current_revs != head_revs):
-        log.warn("scryme.migrations_pending")
-        return True
-    else:
-        log.info("scryme.no_pending_migrations")
-        return False
+    # First check if the alembic_version table exists at all
+    try:
+        async with SessionLocal() as session:
+            # Check if alembic_version table exists
+            result = await session.execute(
+                text("SELECT EXISTS (SELECT FROM pg_tables WHERE tablename = 'alembic_version')")
+            )
+            alembic_table_exists = result.scalar()
+            
+            if not alembic_table_exists:
+                # Database is completely empty - no alembic table at all
+                log.warn("scryme.empty_database")
+                return True, "empty_db"
+            
+            # If table exists, check current revision
+            def _check_revs(sync_conn) -> set[str]:
+                context = MigrationContext.configure(sync_conn)
+                return set(context.get_current_heads())
+                
+            conn = await session.connection()
+            current_revs = await conn.run_sync(_check_revs)
+            
+            if(current_revs != head_revs):
+                log.warn("scryme.migrations_pending")
+                return True, "stale_version"
+            else:
+                log.info("scryme.no_pending_migrations")
+                return False, "up_to_date"
+                
+    except Exception as exc:
+        # If we can't even connect to check the table, assume there's an issue
+        log.error("scryme.migration_check_failed", error=str(exc))
+        return True, "check_failed"
 
 
 # Postgres SQLSTATEs that mean "the request asked for something impossible", not "scryme broke".

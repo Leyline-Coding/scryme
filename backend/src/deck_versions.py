@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import Deck, DeckVersion
+from src.models import Card, Deck, DeckCard, DeckVersion
 
 BOARDS = [("main", "Mainboard"), ("side", "Sideboard")]
 
@@ -23,7 +23,11 @@ def snapshot_cards(deck: Deck) -> list[dict]:
     return [
         {"name": c.name, "quantity": c.quantity, "board": c.board,
          "oracle_id": str(c.oracle_id) if c.oracle_id else None,
-         "scryfall_id": str(c.scryfall_id) if c.scryfall_id else None}
+         "scryfall_id": str(c.scryfall_id) if c.scryfall_id else None,
+         "finish": c.finish,
+         "language": c.language,
+         "proxy": c.proxy,
+         "special": c.special}
         for c in deck.cards
     ]
 
@@ -54,6 +58,9 @@ async def list_versions(session: AsyncSession, deck_id: int) -> list[DeckVersion
 @dataclass
 class Change:
     name: str
+    card: Card | None
+    finish: str | None
+    language: str | None
     from_qty: int
     to_qty: int
 
@@ -94,22 +101,98 @@ def _totals_by_name(cards: list[dict], board: str) -> dict[str, tuple[str, int]]
     return out
 
 
-def diff_cards(a: list[dict], b: list[dict]) -> DeckDiff:
-    """Diff two card lists (A → B), split by board, keyed by card name."""
+def _cards_by_key(
+    cards: list[dict],
+    board: str,
+    match_sid: bool = True,
+    match_finish: bool = True,
+    match_language: bool = True,
+) -> dict[str, tuple[str, int, str, str, str]]:
+    """For one board: (lowercased name, scryfall_id) -> (display name, summed quantity)."""
+    out: dict[str, tuple[str, int, str, str, str]] = {}
+    for c in cards:
+        if (c.get("board") or "main") != board:
+            continue
+        name = c.get("name") or ""
+        key = DeckCard._get_unique_stack_key(
+            scryfall_id= c.get("scryfall_id") or name if match_sid else name,
+            finish= (c.get("finish") or "") if match_finish else "",
+            language= c.get("language") or "" if match_language else "",
+        )
+        display, qty, _, _, _ = out.get(key, (name, 0, '', '', ''))
+        out[key] = (
+            display,
+            qty + int(c.get("quantity") or 0),
+            str(c.get("scryfall_id") or ""),
+            str(c.get("finish") or ""),
+            str(c.get("language") or "")
+        )
+    return out
+
+
+async def diff_cards(session, a: list[dict], b: list[dict]) -> DeckDiff:
+    """Diff two card lists (A → B), split by board, keyed by card name +
+    scryfall_id to distinguish different printings."""
     diff = DeckDiff()
     for board, label in BOARDS:
-        at, bt = _totals_by_name(a, board), _totals_by_name(b, board)
+        # Use _get_unique_stack_key() to properly distinguish different printings of the same card
+        # For backwards compatibility, we only use finish or language as a differentiator when BOTH
+        # sides includes it. If a side does not specify finish or language, then that version
+        # matches any of the other side...
+        kwargs = {
+            "match_sid":
+              len(a) > 0 and "scryfall_id" in a[0].keys() and
+              len(b) > 0 and "scryfall_id" in b[0].keys(),
+            "match_finish":
+              len(a) > 0 and "finish" in a[0].keys() and
+              len(b) > 0 and "finish" in b[0].keys(),
+            "match_language":
+              len(a) > 0 and "language" in a[0].keys() and
+              len(b) > 0 and "language" in b[0].keys(),
+        }
+        at, bt = _cards_by_key(a, board, **kwargs), _cards_by_key(b, board, **kwargs)
         bd = BoardDiff(board=board, label=label)
-        for key in sorted(at.keys() | bt.keys()):
-            a_name, a_qty = at.get(key, (None, 0))
-            b_name, b_qty = bt.get(key, (None, 0))
+        # Get all unique (name, scryfall_id) combinations from both versions
+        all_keys = set(at.keys()) | set(bt.keys())
+
+        # Sort by name first, then scryfall_id
+        for key in sorted(all_keys, key=lambda k: (k[0], k[1])):
+            a_name, a_qty, a_sid, a_finish, a_language = at.get(key, (None, 0, '', '', ''))
+            b_name, b_qty, b_sid, b_finish, b_language = bt.get(key, (None, 0, '', '', ''))
             name = b_name or a_name or ""
             if a_qty and not b_qty:
-                bd.removed.append(Change(name, a_qty, 0))
+                bd.removed.append(
+                    Change(
+                        name,
+                        await session.get(Card, a_sid) if b_sid else None,
+                        a_finish,
+                        a_language,
+                        a_qty,
+                        0
+                    )
+                )
             elif b_qty and not a_qty:
-                bd.added.append(Change(name, 0, b_qty))
+                bd.added.append(
+                    Change(
+                        name,
+                        await session.get(Card, b_sid) if b_sid else None,
+                        b_finish,
+                        b_language,
+                        0,
+                        b_qty
+                    )
+                )
             elif a_qty != b_qty:
-                bd.changed.append(Change(name, a_qty, b_qty))
+                bd.changed.append(
+                    Change(
+                        name,
+                        await session.get(Card, b_sid) if b_sid else None,
+                        b_finish,
+                        b_language,
+                        a_qty,
+                        b_qty
+                    )
+                )
             else:
                 bd.unchanged += 1
         diff.boards.append(bd)

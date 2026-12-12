@@ -530,6 +530,10 @@ class PLCard:
     market: float  # current market price per card
 
     @property
+    def delta(self) -> float:
+        return self.unit_delta
+
+    @property
     def unit_delta(self) -> float:
         return round(self.market - self.cost, 2)
 

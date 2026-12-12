@@ -414,7 +414,6 @@ async def purchase_modal(
         currency = get_settings().default_currency or "usd"
 
     rate = fx_rate(currency)
-
     return templates.TemplateResponse(
         request,
         "_purchase_modal.html",

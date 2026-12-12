@@ -98,7 +98,8 @@ async def test_remove_modal_with_oracle(client, session):
     p1 = await _card(session, oracle=oracle, n=1)
     await _own(session, p1, 2)
     resp = await client.get(f"/card/{p1.scryfall_id}/remove-modal")
-    assert resp.status_code == 200 and "Remove from collection" in resp.text
+
+    assert resp.status_code == 200 and "Bulk Card Collection Edit" in resp.text
 
 
 @pytest.mark.asyncio

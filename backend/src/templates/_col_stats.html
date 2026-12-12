@@ -113,7 +113,7 @@
   {# Time-range selector + chart, shared with the per-card price history (#233). #}
   {% import "_value_chart.html" as vc %}
   {{ vc.chart(value_chart, chart_ranges, chart_range,
-              "/collection/stats&view=overview&", "Collection value over time", 
+              "/collection/stats?view=overview&", "Collection value over time", 
               symbol=cur.symbol, currency_code=cur.code) }}
 </section>
 {% endif %}

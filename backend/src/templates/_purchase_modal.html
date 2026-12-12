@@ -1,0 +1,41 @@
+{% call modal.render(
+  title="Edit Purchase Information"
+)%}
+  <form hx-post="/collection/stack/{{ stack_id }}/purchase" 
+        hx-target="#card-collection" 
+        hx-swap="outerHTML"
+        hx-on::after-request="this.closest('dialogue').remove()">
+    <input type="hidden" name="version" value="{{ version }}" />
+    <input type="hidden" name="currency" value="{{ currency }}" />
+    
+    <div class="flex justify-stretch items-center gap-4">
+      <div class="w-full currency-wrapper currency-wrapper-cad">
+        <label for="purchase_price" class="block text-sm font-medium text-muted mb-1">Purchase Price ({{ currency }}) (ea.)</label>
+        <input type="number"
+              id="purchase_price"
+              name="purchase_price"
+              step="0.01"
+              min="0"
+              value="{{ purchase_price | currency_filter(currency, digits_only=True) }}"
+              class="w-full rounded-full bg-bg border border-edge px-3 py-2 text-end text-sm focus:outline-none focus:ring-2 focus:ring-accent" 
+              placeholder="0.00" />
+      </div>
+      <div class="w-full">
+        <label for="acquisition_date" class="block text-sm font-medium text-muted mb-1">Acquisition Date</label>
+        <input type="date" 
+              id="acquisition_date" 
+              name="acquisition_date" 
+              value="{{ acquisition_date }}"
+              class="w-full rounded-full bg-bg border border-edge px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+      </div>
+    </div>
+    
+    <div class="flex justify-end gap-2 pt-4">
+      <button type="button" onclick="this.closest('dialogue').remove()"
+              class="rounded-full bg-surface-2 hover:bg-surface-3 px-3 py-1.5 text-sm"><i class="fa-solid fa-xmark"></i> Cancel</button>
+      <button type="submit" 
+              class="rounded-full bg-accent text-accent-fg px-3 py-1.5 text-sm font-medium"><i class="fa-solid fa-check"></i> Save</button>
+    </div>
+  </form>
+
+{% endcall %}

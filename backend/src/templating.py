@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from babel.core import Locale
 from babel.numbers import format_currency
 from fastapi.templating import Jinja2Templates
 
@@ -40,11 +41,18 @@ def _inject_prefs(request) -> dict:
             "theme_authoritative": authoritative, 'currency': prefs.currency.upper()}
 
 
-def currency_filter(value:float, currency="USD", locale="en_US"):
+def currency_filter(value:float, currency="USD", locale="en_US", digits_only=False):
     if value is None:
         return ""
-    # Babel only knows upper-case ISO codes; ours are stored lower-case ("usd", "cad").
-    return format_currency(value, str(currency).upper(), locale=locale)
+    if(digits_only):
+        loc = Locale.parse(locale)
+        pattern = loc.currency_formats["standard"].pattern
+        # Remove the currency placeholder and trim leftover whitespace
+        clean_pattern = pattern.replace("¤", "").strip()
+        return format_currency(value, currency, format=clean_pattern, locale=loc)
+    else:
+        # Babel only knows upper-case ISO codes; ours are stored lower-case ("usd", "cad").
+        return format_currency(value, str(currency).upper(), locale=locale)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[_inject_prefs])
 

@@ -437,9 +437,15 @@ abbr.ms.ms-cost::before {
     transform: translateY(-50%);
     pointer-events: none; /* Allows clicking through the symbol */
 }
-.currency-wrapper-usd::before {
-    content: "$";
+.currency-wrapper:has(label)::before {
+    top: 70%;
 }
+.currency-wrapper-usd::before {content: "$";}
+.currency-wrapper-cad::before {content: "CA$";}
+.currency-wrapper-gbp::before {content: "£";}
+.currency-wrapper-yen::before {content: "¥";}
+.currency-wrapper-aud::before {content: "AU$";}
+.currency-wrapper-eur::before {content: "€";}
 /* Adds padding on the left so text doesn't overlap the symbol */
 .currency-wrapper input {
     padding-left: 30px !important; 

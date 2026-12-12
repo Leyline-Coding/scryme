@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from src.card import _cache
+from src.fx import FX_RATES
 from src.models import Card, CardEmbedding, CollectionCard
 from src.routes import card as card_route
 from src.scryfall.mapping import card_to_columns
@@ -85,11 +86,11 @@ async def test_price_rows_name_every_source_and_flag_the_preferred_one(session, 
     assert card_route._chart_source_note(_req(), rows) is None
 
     # A converted currency converts every source; without a rate the amount stays, honestly, USD.
-    monkeypatch.setitem(card_route.fx.FX_RATES, "cad", 1.4)
+    monkeypatch.setitem(FX_RATES, "cad", 1.4)
     cad = card_route._price_rows(_req(scryme_currency="cad"), c)
     assert cad[0]["prices"][0] == {"label": "◆", "amount": pytest.approx(3.5),
                                    "currency": "cad"}
-    monkeypatch.delitem(card_route.fx.FX_RATES, "cad")
+    monkeypatch.delitem(FX_RATES, "cad")
     unconverted = card_route._price_rows(_req(scryme_currency="cad"), c)
     assert unconverted[0]["prices"][0] == {"label": "◆", "amount": 2.5, "currency": "usd"}
 

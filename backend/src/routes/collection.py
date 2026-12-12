@@ -8,6 +8,7 @@ redirect back to the same search.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -34,6 +35,7 @@ from src.collection_edit import (
 from src.config import get_settings
 from src.db import get_session
 from src.decks import DECK_LANGUAGES
+from src.fx import rate as fx_rate
 from src.grading import clear_grade, safe_photo_path, save_grade_photo, set_grade
 from src.locations import find_or_create_grouped_locations
 from src.models import Card, CollectionCard
@@ -246,7 +248,7 @@ async def remove_modal(
         )).scalars().all()
         stacks = [(cc, card) for cc in owned]
     return templates.TemplateResponse(
-        request, "_remove_modal.html",
+        request, "_card_bulk_modal.html",
         {"card_id": scryfall_id, "name": card.name, "stacks": stacks,
          "read_only": get_settings().read_only},
     )
@@ -386,6 +388,82 @@ async def pull_stack(
         raise HTTPException(status_code=404, detail="Failed to pull stack.")
 
     return await _collection_partial(request, session, card_sid)
+
+
+@router.get("/collection/stack/{stack_id}/purchase-modal", response_class=HTMLResponse)
+async def purchase_modal(
+    request: Request,
+    stack_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> HTMLResponse:
+    """Return the modal for editing purchase information."""
+    _guard_writable()
+    stack = await session.get(CollectionCard, stack_id)
+    if stack is None:
+        raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
+
+    # Get current date in YYYY-MM-DD format for the default value
+    today = date.today().strftime("%Y-%m-%d")
+
+    # Get the current currency from request state
+    prefs = getattr(getattr(request, "state", None), "prefs", None)
+    if prefs is not None and prefs.currency:
+        currency = prefs.currency
+    else:
+        from src.config import get_settings
+        currency = get_settings().default_currency or "usd"
+
+    rate = fx_rate(currency)
+
+    return templates.TemplateResponse(
+        request,
+        "_purchase_modal.html",
+        {
+            "stack_id": stack_id,
+            "purchase_price": stack.purchase_price * (rate if rate
+                                                      else 1.0) if stack.purchase_price else "",
+            "acquisition_date": stack.added_at.strftime("%Y-%m-%d") if stack.added_at else today,
+            "version": stack.version,
+            "currency": currency.upper()
+        }
+    )
+
+
+@router.post("/collection/stack/{stack_id}/purchase", response_class=HTMLResponse)
+async def update_purchase_info(
+    request: Request,
+    stack_id: int,
+    purchase_price: float = Form(None),
+    acquisition_date: str = Form(None),
+    currency: str = Form("usd"),
+    version: str = Form(""),
+    session: AsyncSession = Depends(get_session),
+) -> HTMLResponse:
+    """Update the purchase price and acquisition date for a stack."""
+    _guard_writable()
+    stack = await session.get(CollectionCard, stack_id)
+    if stack is None:
+        raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
+    if stack.version!= _expected(version):
+        raise HTTPException(status_code=409, detail="Conflicting request")
+
+    # Convert the purchase price from localized currency back to USD
+    converted_price = purchase_price
+    if purchase_price is not None:
+        rate = fx_rate(currency.lower())
+        converted_price = purchase_price / (rate if rate else 1.0)
+
+    # Update the stack with new purchase information
+    stack.purchase_price = converted_price
+
+    # Handle acquisition date - only update if provided
+    if acquisition_date and acquisition_date.strip():
+        from datetime import datetime
+        stack.added_at = datetime.strptime(acquisition_date, "%Y-%m-%d")
+
+    await session.commit()
+
+    return await _collection_partial(request, session, stack.scryfall_id)
 
 
 @router.get("/grades/{filename}")

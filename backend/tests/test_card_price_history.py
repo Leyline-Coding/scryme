@@ -5,7 +5,6 @@ import uuid
 
 import pytest
 from sqlalchemy import select
-from src import fx
 from src.models import (
     Card,
     CardPricePoint,
@@ -17,6 +16,7 @@ from src.models import (
 )
 from src.preferences import update_preferences
 from src.prices import card_value_series, snapshot_prices
+from src.routes import card as routes_card
 from src.scryfall.mapping import card_to_columns
 
 
@@ -122,6 +122,7 @@ async def test_card_page_approx_note_when_history_unavailable(client, session, m
     async def no_history(*_a, **_k):
         return False  # simulate an offline / failed download
 
+    import src.fx as fx
     monkeypatch.setattr(fx, "ensure_fx_history", no_history)
     resp = await client.get(f"/card/{c.scryfall_id}", cookies={"scryme_hist_currency": "gbp"})
     assert resp.status_code == 200
@@ -144,14 +145,14 @@ async def test_fx_history_endpoint(client, session, monkeypatch):
     async def ok_ensure(*_a, **_k):
         return True
 
-    monkeypatch.setattr(fx, "ensure_fx_history", ok_ensure)
+    monkeypatch.setattr(routes_card, "ensure_fx_history", ok_ensure)
     assert (await client.post("/card/fx-history", data={"code": "gbp"})).json() == {
         "ok": True, "approximate": False}
 
     async def fail_ensure(*_a, **_k):
         return False
 
-    monkeypatch.setattr(fx, "ensure_fx_history", fail_ensure)
+    monkeypatch.setattr(routes_card, "ensure_fx_history", fail_ensure)
     assert (await client.post("/card/fx-history", data={"code": "gbp"})).json() == {
         "ok": False, "approximate": True}
 
@@ -238,6 +239,7 @@ async def test_api_card_prices_flags_approximate_without_fx_history(client, sess
     async def no_history(*_a, **_k):
         return False
 
+    import src.fx as fx
     monkeypatch.setattr(fx, "ensure_fx_history", no_history)
     resp = await client.get(f"/api/v1/cards/{c.scryfall_id}/prices?currency=gbp")
     assert resp.json()["approximate"] is True

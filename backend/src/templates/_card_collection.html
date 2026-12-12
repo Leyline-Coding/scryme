@@ -177,6 +177,12 @@
         {% if not read_only %}
         <button type="button" @click="tags = !tags" title="Toggle tag editor" :class="tags ? 'text-accent' : 'text-muted'" class="shrink-0 hover:text-accent tap"><i class="fa-solid fa-tags"></i></button>
         <button type="button" @click="g = !g" title="Toggle grading editor" :class="g ? 'text-accent' : 'text-muted'" class="shrink-0 hover:text-accent tap"><i class="fa-solid fa-medal"></i></button>
+        <button type="button" title="Edit purchase information"
+                class="shrink-0 text-muted hover:text-accent tap"
+                hx-get="/collection/stack/{{ s.id }}/purchase-modal"
+                hx-target="#purchase-modal"
+                hx-swap="innerHTML"
+                hx-trigger="click"><i class="fa-solid fa-cart-shopping"></i></button>
         <button type="button" title="Pull one card into a new copied stack, i.e. to distinguish one copy from the others"
                 class="shrink-0 text-muted hover:text-accent tap {% if s.quantity <= 1 %} disabled disabled:opacity-50 disabled:pointer-events-none{% endif %}"
                 hx-post="/collection/stack/{{ s.id }}/pull"

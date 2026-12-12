@@ -239,14 +239,14 @@
         <div class="flex flex-wrap items-end gap-2 text-sm py-1.5">
           <form action="/watch/add" method="post" class="flex flex-wrap items-end gap-2">
             <input type="hidden" name="scryfall_id" value="{{ card.scryfall_id }}" />
-            <select name="direction" class="rounded-full bg-surface border border-edge px-2 py-1.5">
+            <select name="direction" class="rounded-full bg-bg border border-edge px-2 py-1.5">
               <option value="below">at or below</option>
               <option value="above">at or above</option>
             </select>
-            <div class="currency-wrapper currency-wrapper-usd">
+            <div class="currency-wrapper currency-wrapper-{{currency | lower}}">
               <input type="number" name="threshold" step="0.01" min="0.01" required
                 value="{{ '%.2f'|format(card_usd) if card_usd else '' }}" placeholder="5.00"
-                class="w-24 rounded-full bg-surface border border-edge px-2 py-1.5" />
+                class="w-32 rounded-full bg-bg border border-edge text-end px-4 py-1.5 pe-2" />
             </div>
             <button class="rounded-full bg-surface-2 border border-edge hover:border-accent px-3 py-1.5">Watch price</button>
           </form>
@@ -351,5 +351,7 @@
     </div>
   </section>
   {% endif %}
+  
+  <div id="purchase-modal"></div>
 </div>
 {% endblock %}

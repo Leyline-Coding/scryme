@@ -1,0 +1,39 @@
+{# Remove-from-collection modal: choose how many copies (and which printings) to remove. Loaded
+   into #remove-modal by HTMX; a successful remove re-renders #card-collection (clearing this). #}
+
+{% call modal.render(
+  title="Bulk Card Collection Edit"
+)%}
+
+  <form hx-post="/collection/remove" hx-target="#card-collection" hx-swap="outerHTML">
+    <p class="text-sm text-muted mb-3">
+      {{ name }} — set how many copies to remove{% if stacks|length > 1 %} from each printing/finish{% endif %}.
+    </p>
+  
+    <input type="hidden" name="card_id" value="{{ card_id }}" />
+    <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+      {% for cc, c in stacks %}
+      <div class="flex items-center gap-2 text-sm">
+        <input type="hidden" name="stack_id" value="{{ cc.id }}" />
+        <span class="flex-1 min-w-0 truncate">
+          <span class="uppercase text-muted text-xs">
+          {{ set_symbol(c.set_code, c.rarity, c.collector_number) }} {{ c.set_code }}</span>·{{ c.collector_number }}
+          {{ cc.finish | finish_badge }}
+          {% if cc.language != 'en' %}<span class="uppercase text-muted">{{ cc.language }}</span>{% endif %}
+          <span class="text-muted">· own {{ cc.quantity }}</span>
+        </span>
+        <input type="number" name="count" min="0" max="{{ cc.quantity }}" value="0"
+                title="Copies to remove"
+                class="w-16 rounded-full bg-surface-2 border border-edge px-2 py-1 text-right" />
+      </div>
+      {% endfor %}
+    </div>
+    <div class="flex justify-end gap-2 mt-4">
+      <button type="button" onclick="this.closest('dialogue').remove()" 
+              class="rounded-full bg-surface-2 hover:bg-surface-3 px-3 py-1.5 text-sm">Cancel</button>
+      <button type="submit"
+              class="rounded-full bg-accent hover:bg-rose-500 text-white px-3 py-1.5 text-sm font-medium">Remove</button>
+    </div>
+  </form>
+
+{% endcall %}

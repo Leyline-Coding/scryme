@@ -369,6 +369,10 @@ async def card_series_in_currency(
 class Mover:
     name: str
     set_code: str
+    rarity: str | None
+    collector_number: int | None
+    finish: str | None
+    language: str | None
     scryfall_id: str
     old: float
     new: float
@@ -412,20 +416,33 @@ async def _movers_between(
     if not shared:
         return [], []
     names = {
-        sid: (name, set_code)
-        for sid, name, set_code in (
+        sid: (name, set_code, rarity, collector_number, finish, language)
+        for sid, name, set_code, rarity, collector_number, finish, language in (
             await session.execute(
-                select(Card.scryfall_id, Card.name, Card.set_code).where(
-                    Card.scryfall_id.in_(shared)
+                select(
+                    Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
+                    Card.collector_number, CollectionCard.finish, CollectionCard.language
                 )
+                .join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
+                .where(Card.scryfall_id.in_(shared))
             )
         ).all()
     }
     movers = []
     for sid in shared:
-        name, set_code = names.get(sid, ("?", ""))
-        movers.append(Mover(name=name, set_code=(set_code or "").upper(),
-                            scryfall_id=str(sid), old=prev[sid], new=latest[sid]))
+        name, set_code, rarity, collector_number,finish, language = names.get(
+            sid, ("?", "", "", "", "", ""))
+        movers.append(Mover(
+            name=name,
+            set_code=(set_code or "").upper(),
+            rarity=(rarity or None),
+            collector_number = (collector_number or None),
+            scryfall_id=str(sid),
+            finish=finish,
+            language=language,
+            old=prev[sid],
+            new=latest[sid],
+        ))
     gainers = sorted([m for m in movers if m.delta > 0], key=lambda m: m.delta, reverse=True)
     losers = sorted([m for m in movers if m.delta < 0], key=lambda m: m.delta)
     return gainers[:limit], losers[:limit]
@@ -503,8 +520,11 @@ class PLCard:
 
     name: str
     set_code: str
+    rarity: str | None
+    collector_number: int | None
     scryfall_id: str
     finish: str
+    language: str
     quantity: int
     cost: float    # purchase price per card
     market: float  # current market price per card
@@ -557,14 +577,16 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         await session.execute(
             select(
                 CollectionCard.quantity, CollectionCard.finish, CollectionCard.purchase_price,
-                Card.prices, Card.name, Card.set_code, Card.scryfall_id,
+                CollectionCard.language,Card.prices, Card.name, Card.set_code, Card.rarity,
+                Card.scryfall_id, Card.collector_number
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
 
     pl = ProfitLoss()
     cards: list[PLCard] = []
-    for qty, finish, purchase, prices, name, set_code, sid in rows:
+    for (qty, finish, purchase, language, prices, name,
+        set_code, rarity, sid, collector_number) in rows:
         qty = qty or 0
         if not qty:
             continue
@@ -577,11 +599,19 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         pl.priced_cards += qty
         pl.cost_basis += qty * cost
         pl.market_value += qty * market
-        cards.append(PLCard(name=name, set_code=(set_code or "").upper(), scryfall_id=str(sid),
-                            finish=finish, quantity=qty, cost=cost, market=market))
+        cards.append(PLCard(
+            name=name,
+            set_code=(set_code or "").upper(),
+            rarity=rarity,
+            collector_number=collector_number,
+            scryfall_id=str(sid),
+            finish=finish,
+            language=language,
+            quantity=qty,
+            cost=cost,
+            market=market
+        ))
 
-    pl.cost_basis = round(pl.cost_basis, 2)
-    pl.market_value = round(pl.market_value, 2)
     pl.winners = sorted(
         [c for c in cards if c.total_delta > 0], key=lambda c: c.total_delta, reverse=True
     )[:limit]

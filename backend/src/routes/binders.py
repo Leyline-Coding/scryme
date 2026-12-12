@@ -11,7 +11,7 @@ import html
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.binder_service import (
@@ -41,6 +41,15 @@ NONE_SENTINEL = "__none__"
 def _guard_writable() -> None:
     if get_settings().read_only:
         raise HTTPException(status_code=403, detail="This instance is read-only.")
+
+
+def _back(request: Request, binder: Binder):
+    if request.headers.get("X-Refresh-Page"):
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    if(binder):
+        return {"id": binder.id, "name": binder.name, "location_id":  binder.location.id}
+    else:
+        return {}
 
 
 @dataclass
@@ -79,18 +88,26 @@ async def binder_view(
     )
 
 
-@router.post("/binders/new")
+@router.put("/binders")
 async def new_binder(
-    name: str = Form(""), session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
+    request: Request,
+    name: str = Form(""),
+    session: AsyncSession = Depends(get_session)
+):
     _guard_writable()
-    await create_binder(session, name)
-    return RedirectResponse(url=_BINDERS_URL, status_code=303)
+    binder = await create_binder(session, name)
+    if binder is None:
+        raise HTTPException(status_code=404, detail=_BINDER_NOT_FOUND)
+    await session.refresh(binder, ["location"])
+    return _back(request, binder)
 
 
 @router.post("/binders/{binder_id}/rename")
 async def rename_binder_route(
-    binder_id: int, name: str = Form(""), session: AsyncSession = Depends(get_session)
+    request: Request,
+    binder_id: int,
+    name: str = Form(""),
+    session: AsyncSession = Depends(get_session)
 ) -> HTMLResponse:
     _guard_writable()
     binder = await session.get(Binder, binder_id)
@@ -101,16 +118,24 @@ async def rename_binder_route(
     return HTMLResponse(html.escape(new_binder_name))
 
 
-@router.post("/binders/{binder_id}/delete")
+@router.delete("/binders/{binder_id}")
 async def delete_binder_route(
-    binder_id: int, session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
+    request: Request,
+    binder_id: int,
+    session: AsyncSession = Depends(get_session)
+):
     _guard_writable()
+    binder = await session.get(Binder, binder_id)
+    if binder is None:
+        raise HTTPException(status_code=404, detail=_BINDER_NOT_FOUND)
     # Withdraw any share links first: a link outliving its binder would 404, which reads as a
     # broken app rather than as "that isn't shared any more" (#80).
+    # Deprecated: this looks like a model concern, not a route concern,
+    # to enforce cohesive behaviour on delete
     await revoke_links_for(session, BINDER, binder_id)
-    await delete_binder(session, binder_id)
-    return RedirectResponse(url=_BINDERS_URL, status_code=303)
+    await session.refresh(binder, ["location"])
+    binder = await delete_binder(session, binder)
+    return _back(request, binder)
 
 
 @router.post("/binders/{binder_id}/stack/{stack_id}/locate")
@@ -121,7 +146,7 @@ async def locate_binder_stack(
     session: AsyncSession = Depends(get_session),
 ) -> RedirectResponse:
     _guard_writable()
-    sid = await move_stack_location(session, stack_id, location_id)
+    sid = await move_stack_location(session, stack_id=stack_id, location_id=location_id)
     if(not sid):
         raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
     return local_redirect(f"/binders/view/{binder_id}")

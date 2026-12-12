@@ -51,7 +51,7 @@
   </style>
 </head>
 <body class="cut">
-  {% set labels = {'proxy': 'Flagged proxies', 'missing': 'Missing cards', 'all': 'Whole deck'} %}
+  {% set labels = {'proxy': 'Flagged proxies', 'not in deck': 'Not constructed', 'not in collection': 'Not owned', 'all': 'Whole deck'} %}
   <div class="toolbar" data-print-hide>
     <strong>Proxies</strong><span class="muted">{{ deck.name }}</span>
     <span class="sep"></span>
@@ -90,7 +90,7 @@
   <div class="empty">
     Nothing to proxy for “{{ labels[source]|lower }}”.
     {% if source == 'proxy' %}<br />Flag cards as <strong>Proxy</strong> on the deck page, or pick another source above.
-    {% elif source == 'missing' %}<br />You own every card in this deck. 🎉{% endif %}
+    {% elif source == 'not in deck' or source == 'not in collection' %}<br />You own every card in this deck. 🎉{% endif %}
   </div>
   {% endif %}
 </body>

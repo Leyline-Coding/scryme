@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.collection_edit import move_qty_from_existing_stack, move_stack_location
 from src.currency import unit_price
 from src.deck_card import find_swappable_deck_card_in_collection_card
-from src.models import Card, CollectionCard, Deck, DeckCard, Location
+from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location
 from src.pricing import resolve_prices
 from src.stats import Bar, _bars, _color_bucket, _primary_type
 
@@ -492,12 +492,18 @@ class StackCoverage:
     owned: int     # Quantity owned but not in this deck (perfect match)
     swappable: int # Quantity eligible for substitution by name match
 
-    def __init__(self, scryfall_id: uuid.UUID, quantity: int):
+    def __init__(self,
+                 scryfall_id: uuid.UUID,
+                 quantity: int,
+                 in_deck: int = 0,
+                 owned: int = 0,
+                 swappable: int = 0,
+                ):
         self.scryfall_id = scryfall_id
         self.quantity = quantity
-        self.in_deck = 0
-        self.owned = 0
-        self.swappable = 0
+        self.in_deck = in_deck
+        self.owned = owned
+        self.swappable = swappable
 
     @property
     def total_available(self) -> int:
@@ -557,7 +563,7 @@ class DeckCoverage:
 # (nobody needs to proxy a Plains). Snow-Covered basics count as basics too.
 _BASICS = ("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes")
 BASIC_LAND_NAMES = frozenset([*_BASICS, *(f"Snow-Covered {b}" for b in _BASICS)])
-PROXY_SOURCES = ("proxy", "missing", "all")
+PROXY_SOURCES = ("proxy", "not in deck", "not in collection", "all")
 
 
 @dataclass
@@ -567,31 +573,47 @@ class ProxyCard:
     special: bool = False
 
 
-def proxy_cards(cov: DeckCoverage, source: str = "proxy",
-                include_lands: bool = False) -> list[ProxyCard]:
+def proxy_cards(
+    cov: DeckCoverage,
+    source: str = "proxy",
+    include_lands: bool = False,
+    force_proxies: bool = True
+) -> list[ProxyCard]:
     """Flat, quantity-expanded list of cards to print as proxies for a deck (#161).
 
-    source: 'proxy' = lines flagged Proxy; 'missing' = copies not yet owned; 'all' = the
-    whole deck. Basic lands are skipped unless ``include_lands``. Main + sideboard are both
-    considered so you can proxy a missing sideboard card too.
+    source:
+        'proxy'|default = only lines flagged Proxy;
+        'not in deck' = copies not in deck;
+        'not in collection' = copies not in collection;
+        'all' = the whole deck
+
+    Basic lands are skipped unless ``include_lands`` or explicitly declared.
+    Main + sideboard are both considered so you can proxy a missing sideboard card too.
     """
     if source not in PROXY_SOURCES:
         source = "proxy"
-    out: list[ProxyCard] = []
+    proxies: list[ProxyCard] = []
     for row in [*cov.main, *cov.side]:
-        if not include_lands and row.name in BASIC_LAND_NAMES:
-            continue
-        if source == "proxy":
-            copies = row.quantity if row.proxy else 0
-        elif source == "missing":
-            copies = max(0, row.quantity - row.stack_coverage.owned)
-        else:  # all
+        if force_proxies and row.proxy:
             copies = row.quantity
-        out.extend(
-            ProxyCard(row.name, str(row.scryfall_card.scryfall_id), row.special)
+        elif (not include_lands and row.name in BASIC_LAND_NAMES) or not row.stack_coverage:
+            continue
+        elif source == "not in deck":
+            copies = max(0, row.quantity - row.stack_coverage.in_deck)
+        elif source == "not in collection":
+            copies = max(0, row.quantity
+                         - row.stack_coverage.in_deck
+                         - row.stack_coverage.owned
+                         - row.stack_coverage.swappable)
+        elif source == "all":
+            copies = row.quantity
+        else:
+            continue
+        proxies.extend(
+            ProxyCard(row.name, str(getattr(row.scryfall_card,'scryfall_id', '')), row.special)
             for _ in range(copies)
         )
-    return out
+    return proxies
 
 
 def _card_legality(c, fmt: str | None, legal_by_oracle: dict, illegal_oracles: set) -> str | None:
@@ -1163,13 +1185,14 @@ async def checkout_deck(
     session: AsyncSession, deck: Deck, mainboard: bool = True, sideboard: bool = False
 ) -> bool:
     """ Move cards in the collection (other than decks) to this deck's location.
+    deck_card are filed by multiple matching collection_card if necessary
 
-    For each card in the deck:
-    1. If there is no matching unreserved cards in collection, do nothing
+    For each deck_card stack and for each matching collection_card:
+    1. If there is no matching unreserved collection_card, do nothing
     2. If there are more than 0 but insufficient cards (quantity), move existing cards to the deck
-    3. If there are matching card stack quanities in collection simply move them
-    4. If there are more cards than needed (quantity), handle properly via splitting and quantity
-       adjustment
+       and try next stack if available
+    3. If there are exactly matching card stack quanities in collection simply move them and stop
+    4. If there are more cards than needed (quantity), splitting by quantity and then move them
     """
     await session.refresh(deck, ["location"])
 
@@ -1195,7 +1218,6 @@ async def checkout_deck(
         existing_cards = sum([c.quantity for c in deck_matching_stacks[unique_stack_key]])
         quantity_to_checkout = deck_card.quantity-existing_cards
 
-
         # Look through available stacks as long as not all cards are checked out and there are still
         # cards to checkout
         while quantity_to_checkout > 0 and available_cards > 0:
@@ -1209,23 +1231,19 @@ async def checkout_deck(
             moved_cards_count = await move_qty_from_existing_stack(
                 session,
                 collection_card=unreserved_matching_stacks[unique_stack_key][stack_to_move_ix],
-                quantity=quantity_to_checkout, new_location_id=deck.location.id
+                quantity=quantity_to_checkout, new_location_id=deck.location.id,
+                deck_card_creation_check=False,
             )
             quantity_to_checkout -= moved_cards_count
             available_cards -= moved_cards_count
 
             # If the stack was insufficient to fill the need, and more stacks exist, we will pop
-            # this stack out of the canddidates sos that we can move to the next biggest stack.
+            # this stack out of the candidates so that we can move to the next biggest stack.
             if(quantity_to_checkout > 0 and available_cards > 0):
                 unreserved_matching_stacks[unique_stack_key].pop(stack_to_move_ix)
 
-
     await session.commit()
     return True
-
-
-
-
 
 
 async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | None = None) -> bool:
@@ -1245,7 +1263,70 @@ async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | No
 
             # Move each matching collection card to the specified location
             for collection_card in collection_cards:
-                await move_stack_location(session, collection_card.id, location_id=location)
+                await move_stack_location(
+                    session,
+                    stack_id=collection_card.id,
+                    location_id=location,
+                    deck_card_creation_check=False
+                )
 
     await session.commit()
+    return True
+
+
+async def checkout_deck_version(
+    session: AsyncSession,
+    deck: Deck,
+    version: DeckVersion
+) -> bool:
+
+    # Deconstruct the current deck (move all cards back to unfiled)
+    await deconstruct_deck(session, deck)
+
+    # Clear existing deck cards
+    for card in deck.cards:
+        await session.delete(card)
+    await session.flush()
+
+    # Add cards from the version
+    from src.decks import (
+        _merge_lines,
+        _printing_for,
+        _resolve_exact,
+        _resolve_names,
+        parse_decklist,
+    )
+
+    # Convert version cards to a decklist format for parsing
+    decklist_text = ""
+    for card in version.cards:
+        if card.get('board') == 'side':
+            decklist_text += "SB: "
+        decklist_text += f"{card['quantity']} {card['name']}\n"
+
+    parsed = _merge_lines(parse_decklist(decklist_text))
+    owned_sids = set(await session.scalars(select(CollectionCard.scryfall_id)))
+    resolved = await _resolve_names(session, [p.name for p in parsed], owned_sids)
+    exact = await _resolve_exact(session, {(p.set_code, p.collector_number) for p in parsed})
+
+    # Add new cards from the version
+    for i, p in enumerate(parsed):
+        oracle, sid = _printing_for(p, exact, resolved)
+        # Use finish and language from the version snapshot if available,
+        # otherwise use default from parsing
+        finish = version.cards[i].get('finish', 'normal') if i < len(version.cards) else p.finish
+        language = version.cards[i].get('language', 'en') if i < len(version.cards) else 'en'
+        proxy = version.cards[i].get('proxy', False) if i < len(version.cards) else False
+        special = version.cards[i].get('special', False) if i < len(version.cards) else False
+        deck.cards.append(
+            DeckCard(name=p.name, quantity=p.quantity, board=p.board,
+                      oracle_id=oracle, scryfall_id=sid, finish=finish, language=language,
+                      proxy=proxy, special=special)
+        )
+
+    # Manually update the updated_at timestamp
+    deck.updated_at = datetime.datetime.now(datetime.UTC)
+
+    await session.commit()
+
     return True

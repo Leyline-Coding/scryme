@@ -1,5 +1,5 @@
 <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none">
-  <p class="text-sm text-muted mb-6">
+  <p class="text-sm text-muted mb-4">
     <span>
       A simple wishlist of cards, their quantities and prices.
     </span>
@@ -15,7 +15,7 @@
   {% if rows %}
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     {{ list_sorting.controls("/collection/wishlist", sort_by, sort_dir, sort_by_price=True, sort_by_quantity=True) }}
-    <div class="flex justify-start md:justify-end gap-2 mb-4">
+    <div class="flex justify-start md:justify-end gap-2 mb-3">
       <p class="text-sm text-muted">
         {{ '{:,}'.format(view_obj.total_cards) }} card{{ '' if view_obj.total_cards == 1 else 's' }}
         across {{ rows | length }} printing{{ '' if rows | length == 1 else 's' }}

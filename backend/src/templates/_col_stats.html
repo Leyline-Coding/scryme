@@ -1,3 +1,4 @@
+{% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
 {% macro bars(group) %}
   {% set m = (group | map(attribute='count') | max) or 1 %}
   <div class="space-y-1.5">
@@ -37,7 +38,7 @@
 
 {# View toggle: Overview vs Set completion #}
 <div class="inline-flex rounded-lg ring-1 ring-edge overflow-hidden text-sm mb-6">
-  <a href="/collection/stats&view=overview"
+  <a href="/collection/stats"
      class="px-3 py-1.5 {% if view != 'sets' %}bg-surface-2 text-fg{% else %}text-muted hover:text-fg{% endif %}">Overview</a>
   <a href="/collection/stats?view=sets"
      class="px-3 py-1.5 border-l border-edge {% if view == 'sets' %}bg-surface-2 text-fg{% else %}text-muted hover:text-fg{% endif %}">Sets</a>
@@ -45,12 +46,10 @@
 
 {% if view == 'sets' %}
 {# Set completion #}
-<div class="flex justify-end mb-2">
-  <a href="/calendar" class="text-xs text-muted hover:text-fg">📅 Set release calendar →</a>
-</div>
 {% if sets %}
-<p class="text-sm text-muted mb-4">
+<p class="text-sm text-muted mb-4 flex">
   How many distinct printings you own of each set you have cards from — most complete first.
+  <a href="/calendar" class="ml-auto text-xs hover:text-fg"><i class="fa-solid fa-calendar-days"></i> Set release calendar →</a>
 </p>
 <ul class="space-y-3">
   {% for s in sets %}
@@ -85,9 +84,6 @@
 {% else %}
 
 {# Summary tiles #}
-<div class="flex justify-end mb-2">
-  <a href="/valuation" class="text-xs text-muted hover:text-fg"><i class="fa-solid fa-print"></i> Valuation report →</a>
-</div>
 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
     <div class="text-xs text-muted">Total cards</div>
@@ -102,7 +98,7 @@
     <div class="text-2xl font-bold">{{ '{:,}'.format(stats.distinct_cards) }}</div>
   </div>
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
-    <div class="text-xs text-muted">Est. value ({{ cur.label }})</div>
+    <div class="text-xs text-muted flex">Est. value ({{ cur.label }}) <a href="/valuation" class="ml-auto hover:text-fg"><i class="fa-solid fa-print"></i> Valuation report →</a></div>
     <div class="text-2xl font-bold">{{ stats.total_value | currency_filter(currency) }}</div>
   </div>
 </div>
@@ -112,7 +108,7 @@
   <div class="flex items-baseline justify-between gap-3 flex-wrap mb-3">
     <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
       Value over time</h2>
-    <a href="/prices" class="text-xs text-muted hover:text-fg">Price history →</a>
+    <a href="/prices" class="text-xs text-muted hover:text-fg"><i class="fa-solid fa-clock-rotate-left"></i> Price history →</a>
   </div>
   {# Time-range selector + chart, shared with the per-card price history (#233). #}
   {% import "_value_chart.html" as vc %}
@@ -129,22 +125,26 @@
     <span class="text-xs text-muted">{{ '{:,}'.format(growth.total_added) }} cards
       · {{ growth.total_value | currency_filter(currency) }} added</span>
   </div>
+
   {% set m = growth.max_added or 1 %}
-  <div class="flex items-end gap-1 h-32">
-    {% for p in growth.points %}
-    <div class="flex-1 bg-accent rounded-t hover:opacity-80 min-h-[2px]"
-         style="height: {{ (p.added / m * 100) | round(1) }}%"
-         title="{{ p.label }} · +{{ '{:,}'.format(p.added) }} cards · {{ p.value | currency_filter(currency) }}"></div>
-    {% endfor %}
-  </div>
-  <div class="mt-1 flex justify-between text-xs text-muted">
-    <span>{{ growth.points[0].label }}</span>
+  {% set points = [] %}
+  {% for p in growth.points %}
+    {% set _ = points.append({
+      'x': p.label,
+      'y': ((p.added / m * 100) | round(1)),
+      'tooltip':  p.label ~' · '~'{:,}'.format(p.added)~' cards · '~p.value | currency_filter(currency)
+    }) %}
+  {% endfor %}
+  {% call vertical_bar_chart.render(
+    points = points,
+  )%}
+    <span>{{ points[0].x }}</span>
     <span>
-      {%- if growth.windowed %}last {{ growth.points|length }} of {{ growth.total_months }} months
-      {%- else %}{{ growth.points|length }} month{{ '' if growth.points|length == 1 else 's' }}{% endif -%}
+      {%- if growth.windowed and growth.total_months %}last {{ points|length }} of {{ growth.total_months }} months
+      {%- else %}{{ growth.points|length }} month{{ '' if points|length == 1 else 's' }}{% endif -%}
     </span>
-    <span>{{ growth.points[-1].label }}</span>
-  </div>
+    <span>{{ points[-1].x }}</span>
+  {% endcall %}
 </section>
 {% endif %}
 
@@ -171,13 +171,17 @@
   </section>
   <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
     <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Most valuable</h2>
-    <ol class="space-y-1.5 text-sm">
+    <ol class="space-y-1">
       {% for v in stats.most_valuable %}
-      <li class="flex items-center gap-2">
-        <a href="/card/{{ v.scryfall_id }}" class="flex-1 min-w-0 truncate hover:text-accent">
-          {{ v.name }} <span class="text-muted uppercase text-xs">{{ v.set_code }}</span>
+      <li class="flex flex-nowrap items-center gap-1 text-sm">
+        <a href="/card/{{ v.scryfall_id }}"
+          class="min-w-0 truncate hover:text-accent">
+          {{ v.name }}
         </a>
-        <span class="text-right text-muted tabular-nums">{{ v.usd | currency_filter(currency) }}</span>
+        {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
+        {{ v.finish | finish_badge(padding='px-1.5 py-0', text_size="text-xs") }}
+        {{ v.language | language_badge(text_size="text-xs") }}
+        <span class="ml-auto text-muted tabular-nums">{{ v.usd | currency_filter(currency) }}</span>
       </li>
       {% endfor %}
     </ol>

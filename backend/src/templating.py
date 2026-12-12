@@ -2,14 +2,16 @@
 
 from pathlib import Path
 
+from babel.core import Locale
 from babel.numbers import format_currency
 from fastapi.templating import Jinja2Templates
 
 from src import __version__
+from src.card import linkify_type_line
 from src.config import get_settings
 from src.markdown import render_markdown
 from src.sanitize import css_color, http_url
-from src.symbols import mana_symbols, set_symbol
+from src.symbols import condition_badge, finish_badge, language_badge, mana_symbols, set_symbol
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -39,11 +41,18 @@ def _inject_prefs(request) -> dict:
             "theme_authoritative": authoritative, 'currency': prefs.currency.upper()}
 
 
-def currency_filter(value:float, currency="USD", locale="en_US"):
+def currency_filter(value:float, currency="USD", locale="en_US", digits_only=False):
     if value is None:
         return ""
-    # Babel only knows upper-case ISO codes; ours are stored lower-case ("usd", "cad").
-    return format_currency(value, str(currency).upper(), locale=locale)
+    if(digits_only):
+        loc = Locale.parse(locale)
+        pattern = loc.currency_formats["standard"].pattern
+        # Remove the currency placeholder and trim leftover whitespace
+        clean_pattern = pattern.replace("¤", "").strip()
+        return format_currency(value, currency, format=clean_pattern, locale=loc)
+    else:
+        # Babel only knows upper-case ISO codes; ours are stored lower-case ("usd", "cad").
+        return format_currency(value, str(currency).upper(), locale=locale)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[_inject_prefs])
 
@@ -56,9 +65,18 @@ if REUSABLES_DIR.exists() and REUSABLES_DIR.is_dir():
 # International support for currency printing
 templates.env.filters["currency_filter"] = currency_filter
 
+# Type line processing for making words clickable
+templates.env.filters["linkify_type_line"] = linkify_type_line
+
 # Render Scryfall {…} symbol tokens and set symbols via the vendored Mana/Keyrune fonts.
 templates.env.filters["mana"] = mana_symbols
 templates.env.globals["set_symbol"] = set_symbol
+
+# Scryme reusable badges
+templates.env.filters["condition_badge"] = condition_badge
+templates.env.filters["finish_badge"] = finish_badge
+templates.env.filters["language_badge"] = language_badge
+
 # True only in the desktop app (SCRYME_LAN_GUARD) — gates the "Share on LAN" affordance.
 templates.env.globals["lan_available"] = lambda: get_settings().lan_guard
 # Shown in the footer for quick reference.

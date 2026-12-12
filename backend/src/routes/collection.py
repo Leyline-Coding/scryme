@@ -8,6 +8,7 @@ redirect back to the same search.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -15,10 +16,6 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.box_service import (
-    create_box,
-    delete_box,
-)
 from src.card import _image
 from src.collection_edit import (
     _CONDITION_CODES,
@@ -38,6 +35,7 @@ from src.collection_edit import (
 from src.config import get_settings
 from src.db import get_session
 from src.decks import DECK_LANGUAGES
+from src.fx import rate as fx_rate
 from src.grading import clear_grade, safe_photo_path, save_grade_photo, set_grade
 from src.locations import find_or_create_grouped_locations
 from src.models import Card, CollectionCard
@@ -250,7 +248,7 @@ async def remove_modal(
         )).scalars().all()
         stacks = [(cc, card) for cc in owned]
     return templates.TemplateResponse(
-        request, "_remove_modal.html",
+        request, "_card_bulk_modal.html",
         {"card_id": scryfall_id, "name": card.name, "stacks": stacks,
          "read_only": get_settings().read_only},
     )
@@ -297,7 +295,7 @@ async def locate_collection_stack(
         stack.scryfall_id = uuid.UUID(printing)
     await session.commit()
     if(location_moved):
-      new_stack_id = await move_stack_location(session, stack_id, location_id)
+      new_stack_id = await move_stack_location(session, stack_id=stack_id, location_id=location_id)
       if(not new_stack_id):
           raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
     return await _collection_partial(request, session, scryfall_id)
@@ -392,6 +390,82 @@ async def pull_stack(
     return await _collection_partial(request, session, card_sid)
 
 
+@router.get("/collection/stack/{stack_id}/purchase-modal", response_class=HTMLResponse)
+async def purchase_modal(
+    request: Request,
+    stack_id: int,
+    session: AsyncSession = Depends(get_session),
+) -> HTMLResponse:
+    """Return the modal for editing purchase information."""
+    _guard_writable()
+    stack = await session.get(CollectionCard, stack_id)
+    if stack is None:
+        raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
+
+    # Get current date in YYYY-MM-DD format for the default value
+    today = date.today().strftime("%Y-%m-%d")
+
+    # Get the current currency from request state
+    prefs = getattr(getattr(request, "state", None), "prefs", None)
+    if prefs is not None and prefs.currency:
+        currency = prefs.currency
+    else:
+        from src.config import get_settings
+        currency = get_settings().default_currency or "usd"
+
+    rate = fx_rate(currency)
+
+    return templates.TemplateResponse(
+        request,
+        "_purchase_modal.html",
+        {
+            "stack_id": stack_id,
+            "purchase_price": stack.purchase_price * (rate if rate
+                                                      else 1.0) if stack.purchase_price else "",
+            "acquisition_date": stack.added_at.strftime("%Y-%m-%d") if stack.added_at else today,
+            "version": stack.version,
+            "currency": currency.upper()
+        }
+    )
+
+
+@router.post("/collection/stack/{stack_id}/purchase", response_class=HTMLResponse)
+async def update_purchase_info(
+    request: Request,
+    stack_id: int,
+    purchase_price: float = Form(None),
+    acquisition_date: str = Form(None),
+    currency: str = Form("usd"),
+    version: str = Form(""),
+    session: AsyncSession = Depends(get_session),
+) -> HTMLResponse:
+    """Update the purchase price and acquisition date for a stack."""
+    _guard_writable()
+    stack = await session.get(CollectionCard, stack_id)
+    if stack is None:
+        raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
+    if stack.version!= _expected(version):
+        raise HTTPException(status_code=409, detail="Conflicting request")
+
+    # Convert the purchase price from localized currency back to USD
+    converted_price = purchase_price
+    if purchase_price is not None:
+        rate = fx_rate(currency.lower())
+        converted_price = purchase_price / (rate if rate else 1.0)
+
+    # Update the stack with new purchase information
+    stack.purchase_price = converted_price
+
+    # Handle acquisition date - only update if provided
+    if acquisition_date and acquisition_date.strip():
+        from datetime import datetime
+        stack.added_at = datetime.strptime(acquisition_date, "%Y-%m-%d")
+
+    await session.commit()
+
+    return await _collection_partial(request, session, stack.scryfall_id)
+
+
 @router.get("/grades/{filename}")
 async def grade_photo(filename: str) -> FileResponse:
     path = safe_photo_path(filename)
@@ -406,7 +480,7 @@ async def bulk(
     scryfall_ids: list[str] = Form(default=[]),
     stack_ids: list[int] = Form(default=[]),
     tag: str = Form(""),
-    bulk_location_id: str = Form(""),
+    bulk_location_id: int = Form(default=None),
     pool_id: str = Form(""),
     q: str = Form(""),
     scope: str = Form("collection"),
@@ -434,9 +508,9 @@ async def bulk(
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag)
         elif bulk_action == "tag-remove" and tag.strip():
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag, remove=True)
-        elif (bulk_action == "location") and bulk_location_id:
+        elif (bulk_action == "location"): # and bulk_location_id #location is nullable
             await move_stacks_location(
-                session, stack_ids=stack_ids, location_id=int(bulk_location_id)
+                session, stack_ids=stack_ids, location_id=bulk_location_id
             )
         elif bulk_action == "trade_out" and pool_id.strip().isdigit():
             await trade_pool_out(session, int(pool_id), stack_ids=stack_ids)
@@ -445,21 +519,3 @@ async def bulk(
     params = urlencode({"q": q, "scope": scope, "sort": sort, "dir": dir})
     return RedirectResponse(url=f"/search?{params}", status_code=303)
 
-
-
-@router.post("/collection/boxes/new")
-async def new_box(
-    name: str = Form(""), session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
-    _guard_writable()
-    await create_box(session, name)
-    return RedirectResponse(url='/collection/locations', status_code=303)
-
-
-@router.post("/collection/boxes/{box_id}/delete")
-async def delete_box_route(
-    box_id: int, session: AsyncSession = Depends(get_session)
-) -> RedirectResponse:
-    _guard_writable()
-    await delete_box(session, box_id)
-    return RedirectResponse(url='/collection/locations', status_code=303)

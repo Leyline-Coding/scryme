@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from src.main import templates
 from src.models import Card, CollectionCard
 from src.prices import snapshot_prices
 from src.scryfall.mapping import card_to_columns
@@ -21,7 +22,8 @@ async def _seed(session):
 
 
 @pytest.mark.asyncio
-async def test_prices_page_renders(client, session):
+async def test_prices_page_renders(client, session, monkeypatch):
+    monkeypatch.setitem(templates.env.globals, "currency", "$")
     await _seed(session)
     await snapshot_prices(session)
     resp = await client.get("/prices")

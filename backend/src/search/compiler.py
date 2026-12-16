@@ -416,7 +416,8 @@ _HANDLERS: dict[str, Callable[[Term], ColumnElement]] = {
     "game": _game,
 }
 
-# These functions are distinct from _HANDLERS because they support both Card and CollectionCard-based filtering
+# These functions are distinct from _HANDLERS because they support both Card
+# and CollectionCard-based filtering
 _PAIR_MODE_HANDLERS: dict[str, Callable[[Term, bool], ColumnElement]] = {
     "is": _is,
     "tag": _tag,
@@ -428,7 +429,8 @@ _PAIR_MODE_HANDLERS: dict[str, Callable[[Term, bool], ColumnElement]] = {
 def compile_term(term: Term, pair_mode: bool = False) -> ColumnElement:
     handler = _HANDLERS.get(term.field)
     pair_handler = _PAIR_MODE_HANDLERS.get(term.field)
-    if handler is None and pair_handler is None:  # pragma: no cover - parser already rejects unknown fields
+    # parser already rejects unknown fields
+    if handler is None and pair_handler is None:  # pragma: no cover
         raise SearchError(f"Unknown filter “{term.field}”.")
     if term.regex and term.field not in ("name", "oracle", "type", "artist", "watermark"):
         raise SearchError(f"Regex is not supported for “{term.field}”.")
@@ -436,7 +438,7 @@ def compile_term(term: Term, pair_mode: bool = False) -> ColumnElement:
         return handler(term)
     elif pair_handler is not None:
         return pair_handler(term, pair_mode)
-    raise SearchError(f"Impossible error.")
+    raise SearchError("Impossible error.")
 
 
 def compile_node(node: Node, *args, **kwargs) -> ColumnElement:

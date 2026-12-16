@@ -73,7 +73,7 @@ pipeline {
             '-c fsync=off -c synchronous_commit=off -c full_page_writes=off'
           ) { pg ->
             // Link the sidecar in as alias `postgres` so SCRYME_DATABASE_URL resolves.
-            docker.image('python:3.12').inside("--link ${pg.id}:postgres") {
+            docker.image('python:3.13').inside("--link ${pg.id}:postgres") {
               sh '''
                 cd backend
                 python -m venv .venv && . .venv/bin/activate
@@ -90,7 +90,7 @@ for _ in range(60):
 else:
     raise SystemExit("postgres not ready")
 PY
-                # COVERAGE_CORE=sysmon (Python 3.12 sys.monitoring) traces code that runs inside
+                # COVERAGE_CORE=sysmon (Python 3.13 sys.monitoring) traces code that runs inside
                 # SQLAlchemy's async greenlets; the default C tracer misses statements after an
                 # await that crosses the greenlet boundary, under-reporting every async
                 # route/service. Needed for accurate coverage in the SonarQube report.

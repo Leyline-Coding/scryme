@@ -1,5 +1,5 @@
 # Multi-stage production image for the scryme backend (FastAPI).
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
@@ -8,7 +8,7 @@ COPY requirements.txt .
 RUN pip install --user -r requirements.txt
 
 
-FROM python:3.12-slim AS production
+FROM python:3.13-slim AS production
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/home/scryme/.local/bin:$PATH
 WORKDIR /app

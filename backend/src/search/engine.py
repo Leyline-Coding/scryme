@@ -17,14 +17,11 @@ from sqlalchemy import (
     Integer,
     Select,
     String,
-    and_,
     case,
     cast,
     func,
-    or_,
     select,
     true,
-    tuple_,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -388,18 +385,24 @@ async def run_search(
             .order_by(*_order_by(sort, descending))
         )
     else:
-        # For 'distinct' mode, we need to get the exact CollectionCard entries from our filtered results
-        # Extract the CollectionCard.id values that were matched in the first query
-        cc_ids = [getattr(r, 'id', None) for r in page_result if getattr(r, 'id', None) is not None]
-        
+        # For 'distinct' mode, we need to get the exact CollectionCard entries from our
+        # filtered results Extract the CollectionCard.id values that were matched in
+        # the first query
+        cc_ids = [
+            getattr(r, 'id', None)
+            for r in page_result
+            if getattr(r, 'id', None) is not None
+        ]
+
         # Build conditions based on those specific CollectionCard IDs
         if cc_ids:
             stmt = stmt.where(CollectionCard.id.in_(cc_ids))
         else:
-            # If there are no CollectionCard IDs (meaning these cards have no CollectionCard entries),
-            # we want to show only those that match the filters but don't have CollectionCard entries
+            # If there are no CollectionCard IDs (meaning these cards have no CollectionCard
+            # entries), we want to show only those that match the filters but don't have
+            # CollectionCard entries
             stmt = stmt.where(CollectionCard.id.is_(None))
-        
+
         stmt = stmt.order_by(*_order_by(sort, descending))
 
     rows = list((await session.execute(stmt)).all())

@@ -1,4 +1,4 @@
-""" This concern governs general downstream polymorphic location behaviour of all foreign 
+""" This concern governs general downstream polymorphic location behaviour of all foreign
 references. For example, all valid locations types must have a name.
 """
 

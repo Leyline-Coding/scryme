@@ -27,6 +27,12 @@
     price: true,
     pl_value: false,
     pl_pct: false,
+  },
+  grid_elements: JSON.parse(localStorage.getItem('search_grid_elements')) || {
+    location: true,
+    finish: true,
+    quantity: true,
+    language: false,
   }
 }"
 x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)))">
@@ -135,9 +141,9 @@ x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.str
           {# Combination options #}
           <span hx-ignore>
           {% set comb_options = [
-            {'key': 'combined_oracle', 'label': 'Combined Oracle'},
-            {'key': 'combined_printing', 'label': 'Combined Printing'},
-            {'key': 'distinct', 'label': 'Distinct'},
+            {'key': 'combined_oracle', 'label': 'Oracles'},
+            {'key': 'combined_printing', 'label': 'Printings'},
+            {'key': 'distinct', 'label': 'Distinct Stacks'},
           ] %}
 
           {# Combination dropdown #}

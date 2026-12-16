@@ -26,7 +26,7 @@ from src.db import get_session
 from src.facets import compute_facets
 from src.fx import rate as fx_rate
 from src.llm import get_config
-from src.locations import find_or_create_grouped_locations
+from src.locations import find_or_create_grouped_locations, find_or_create_locations
 from src.models import Card, Deck, NLQCache
 from src.perfcache import memoize
 from src.prices import biggest_movers
@@ -172,7 +172,7 @@ async def _to_views(result, session) -> list[CardView]:
                     len(ccs) == 0 or ccs == [None] or 'normal' in [x.finish for x in ccs])):
                     prices.append(float(card.prices['usd']))
 
-            for cc in ccs:
+            for cc in [x for x in ccs if x is not None]:
                 if cc.finish == "foil":
                     price_key = "usd_foil"
                 elif cc.finish == "etched":
@@ -185,7 +185,7 @@ async def _to_views(result, session) -> list[CardView]:
                     try:
                         pl_values.append(float(card.prices[price_key])-cc.purchase_price)
                         pl_pcts.append(round(100 * pl_values[-1] / cc.purchase_price, 1)
-                                       if cc.purchase_price != 0 else 0.0)
+                                      if cc.purchase_price != 0 else 0.0)
                     except (ValueError, TypeError):
                         # If there's an issue with the conversion, skip P/L calculation
                         pass
@@ -198,7 +198,8 @@ async def _to_views(result, session) -> list[CardView]:
                 representative_card_ix=representative_card_ix,
                 scryfall_uri=cards[representative_card_ix].raw.get("scryfall_uri", "#"),
                 tags=sorted(set([cc.tags for _,ccs in _result for cc in ccs if cc and cc.tags])),
-                locations=sorted(set([cc.location if cc.location is not None else -1 for _,ccs in _result for cc in ccs if cc])),
+                locations=[None if x == -1 else x for x in sorted(set([cc.location if cc.location
+                              is not None else -1 for _,ccs in _result for cc in ccs if cc]))],
                 quantity=sum([cc.quantity for _,ccs in _result for cc in ccs if cc]),
                 finishes=sorted(set([cc.finish for _,ccs in _result for cc in ccs if cc])),
                 card_languages=sorted(set([cc.language for _,ccs in _result for cc in ccs if cc])),
@@ -411,7 +412,7 @@ async def search(
           "show_grid": True},
         {'key': 'quantity', 'label': 'Owned Quantity', 'col_label': "Qty",
           'group': 'Collection Attributes', "show_grid": True},
-        {'key': 'finish', 'label': 'Finish', 'group': 'Collection Attributes'},
+        {'key': 'finish', 'label': 'Finish', 'group': 'Collection Attributes', "show_grid": True},
         {'key': 'language', 'label': 'Language', 'group': 'Collection Attributes',
           "show_grid": True},
         {'key': 'added', 'label': 'Added', 'group': 'Collection Attributes'},
@@ -446,6 +447,7 @@ async def search(
 
     code = get_currency(request)
     ctx["rate"] = fx_rate(code)
+    ctx["locations"] = await find_or_create_locations(session)
 
     # Infinite-scroll "load more": append just the next batch of cards + a fresh sentinel.
     if append and request.headers.get("HX-Request") == "true":

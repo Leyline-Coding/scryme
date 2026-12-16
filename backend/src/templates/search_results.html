@@ -49,29 +49,56 @@
       {% endfor %}
     </select>
     
-    {# Column/visibility dropdown #}
+
+    {# Grid attribute sibility dropdown #}
+    {% if view=="grid"%}
     {% set label %}
-      <span class="hidden md:inline-block">{{"Attributes" if view=="grid" else "Columns"}}</span>
+      <span class="hidden md:inline-block">Attributes</span>
+    {% endset %}
+    {% call select_field.render(
+      identifier="grid_elements",
+      field_name="grid_elements",
+      label=label,
+      icon="fa-solid fa-eye-slash",
+      label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+      title="Attribute visibility selector"
+    )%}
+      {% for col in sort_options %}
+      {% if "show_grid" in col and col.show_grid==True%}
+      <div class="flex items-center px-3 py-1.5 hover:bg-surface-2">
+        <input type="checkbox" id="attribute-{{ col.key }}" 
+               class="mr-2 w-4 h-4 text-accent rounded focus:ring-accent"
+               x-model="grid_elements.{{ col.key }}">
+        <label for="grid_elements-{{ col.key }}" class="flex-1">{{col.label}}</label>
+      </div>
+      {% endif %}
+      {% endfor %}
+    {% endcall %}
+
+    {% else %}
+
+    {# Column visibility dropdown #}
+    {% set label %}
+      <span class="hidden md:inline-block">Columns</span>
     {% endset %}
     {% call select_field.render(
       identifier="column_selector",
       field_name="column_selector",
       label=label,
-      icon="fa-solid fa-eye-slash" if view=="grid" else "fa-solid fa-table-list",
+      icon="fa-solid fa-table-list",
       label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
-      title="Column Selector"
+      title="Column visibility selector"
     )%}
       {% for col in sort_options %}
-      {% if view=="list" or "show_grid" in col and col.show_grid==True%}
       <div class="flex items-center px-3 py-1.5 hover:bg-surface-2">
-        <input type="checkbox" id="col-{{ col.key }}" 
-                class="mr-2 w-4 h-4 text-accent rounded focus:ring-accent"
-                 x-model="columns.{{ col.key }}">
-        <label for="col-{{ col.key }}" class="flex-1">{{col.col_label or col.label}}</label>
+        <input type="checkbox" id="list-col-{{ col.key }}" 
+               class="mr-2 w-4 h-4 text-accent rounded focus:ring-accent"
+               x-model="columns.{{ col.key }}">
+        <label for="list-col-{{ col.key }}" class="flex-1">{{col.col_label or col.label}}</label>
       </div>
-      {% endif %}
       {% endfor %}
     {% endcall %}
+    {% endif %}
     
     <label class="inline-flex items-center cursor-pointer">
       <input type="checkbox" name="infinite-scroll" onchange="setCookiePref('scryme_infinite', this.checked ? '1' : '0')" autocomplete="off" {% if infinite %}checked{% endif %} class="sr-only peer">
@@ -239,8 +266,35 @@
             {{ v.card.released_at | humanize }}
           </td>
           <td class="px-2 py-1.5" x-show="columns.location">
-            {% for location in v.locations %}
-            {{ location }}
+            {% for location_id in v.locations %}
+              {% if location_id == None %}
+                <a href="/search?q=loc%3A%22unfiled%22&scope=collection" 
+                   class="text-muted hover:text-accent group relative">
+                  <i class="fa-solid fa-bars-staggered" aria-describedby="{{v.card.scryfall_id}}_location_none"></i>
+                  <span id="{{v.card.scryfall_id}}_location_none" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">Unfiled</span>
+                </a>
+              {% else %}
+                {% set loc = locations | selectattr('id', 'equalto', location_id) | first %}
+                {% if loc.type == 'box' %}
+                  <a href="/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection" 
+                      class="text-muted hover:text-accent group relative">
+                    <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                  </a>
+                {% elif loc.type == 'binder' %}
+                  <a href="/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection" 
+                      class="text-muted hover:text-accent group relative">
+                    <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                  </a>
+                {% elif loc.type == 'deck' %}
+                  <a href="/decks/{{ loc.foreign_id }}" 
+                      class="text-muted hover:text-accent group relative">
+                    <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                  </a>
+                {% endif %}
+              {% endif %}
             {% endfor %}
           </td>
           <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.quantity">
@@ -309,7 +363,7 @@
   {% else %}
   {% import "_result_card.html" as rc %}
   <div class="card-grid">
-    {% for v in views %}{{ rc.grid_card(v, read_only) }}{% endfor %}
+    {% for v in views %}{{ rc.grid_card(v, read_only, locations) }}{% endfor %}
     {% if infinite %}{{ rc.scroll_sentinel(q, scope, sort, dir, result.page, result.total_pages) }}{% endif %}
   </div>
   {% endif %}

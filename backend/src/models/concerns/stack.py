@@ -1,7 +1,5 @@
-"""The `collection_card` table: the single (implicit) user's owned cards.
-
-Each row is a distinct stack of a printing distinguished by finish/condition/language/binder,
-so merge strategies can increment quantities or replace stacks deterministically.
+""" This concern governs common attributes of the stack: a pile of cards all with the same
+attributes.
 """
 
 from __future__ import annotations
@@ -17,7 +15,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 
-class Stack:
+class StackConcern:
     scryfall_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("cards.scryfall_id", ondelete="CASCADE"), index=True
     )
@@ -38,7 +36,7 @@ class Stack:
         The primary use case for this is for exact card matching across stacks
         (collection_card, deck_card)
         """
-        return Stack._get_unique_stack_key(self.scryfall_id,self.finish,self.language)
+        return StackConcern._get_unique_stack_key(self.scryfall_id,self.finish,self.language)
 
     @classmethod
     def _get_unique_stack_key(cls, scryfall_id: uuid.UUID | str, finish: str, language: str) -> str:

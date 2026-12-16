@@ -19,7 +19,7 @@ import io
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -151,7 +151,13 @@ async def export(
             .scalars()
             .all()
         )
-        qmap = await _owned_quantities(session, [c.scryfall_id for c in cards])
+
+        rows = await session.execute(
+            select(CollectionCard.scryfall_id, func.sum(CollectionCard.quantity))
+            .where(CollectionCard.scryfall_id.in_([c.scryfall_id for c in cards]))
+            .group_by(CollectionCard.scryfall_id)
+        )
+        qmap = {str(sid): int(qty) for sid, qty in rows.all()}
         content = _csv_stream(cards, qmap) if fmt == "csv" else _txt_stream(cards, qmap)
 
     return StreamingResponse(

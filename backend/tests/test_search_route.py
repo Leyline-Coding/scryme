@@ -35,17 +35,6 @@ async def test_page_size_controls_and_infinite_append(client, session):
     assert "in your collection" not in frag.text and 'id="page-size"' not in frag.text
 
 
-def test_treatment_foil_only_and_etched():
-    def card(finishes):
-        return SimpleNamespace(raw={"finishes": finishes})
-    assert _treatment(card(["etched"])) == "etched"
-    assert _treatment(card(["foil", "etched"])) == "etched"     # etched wins
-    assert _treatment(card(["foil"])) == "foil"                 # foil-only
-    assert _treatment(card(["nonfoil", "foil"])) is None        # ordinary card
-    assert _treatment(card([])) is None
-    assert _treatment(SimpleNamespace(raw={})) is None
-
-
 async def _seed_owned(session):
     raw = {"id": str(uuid.uuid4()), "name": "Lightning Bolt", "set": "MH2",
            "collector_number": "122", "rarity": "uncommon", "cmc": 1, "type_line": "Instant",

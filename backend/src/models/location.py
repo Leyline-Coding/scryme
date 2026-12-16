@@ -3,16 +3,29 @@
 A ``Location`` is a physical or logical storage location for collection cards.
 It can be a box, binder, or deck with an associated ID reference to the specific
 instance of that storage type.
+
+To access box, binder, deck attributes, be sure to eager load them!
+    select(Location).where(...)
+    .options(
+        selectinload(Location.binder),
+        selectinload(Location.box),
+        selectinload(Location.deck)
+    )
+
 """
 
 from __future__ import annotations
 
 import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db import Base
+
+if TYPE_CHECKING:
+    from src.models import Binder, Box, Deck
 
 
 class Location(Base):
@@ -25,8 +38,41 @@ class Location(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    def set_label_ctx_temporarily(self, label):
-        """ Not a formal model attribute.
+    # Relationships for easier access to related objects
+    box: Mapped[Box] = relationship(
+        "Box",
+        primaryjoin="Location.foreign_id == Box.id and Location.type == 'box'",
+        viewonly=True,
+        foreign_keys=[foreign_id]
+    )
+    binder: Mapped[Binder] = relationship(
+        "Binder",
+        primaryjoin="Location.foreign_id == Binder.id and Location.type == 'binder'",
+        viewonly=True,
+        foreign_keys=[foreign_id]
+    )
+    deck: Mapped[Deck] = relationship(
+        "Deck",
+        primaryjoin="Location.foreign_id == Deck.id and Location.type == 'deck'",
+        viewonly=True,
+        foreign_keys=[foreign_id]
+    )
 
-        Just a utility to consistently label the polymorphic representation. """
-        self.label = label
+    @property
+    def label(self) -> str:
+        # Determine the label based on type and foreign_id
+        location_object = self.get_location_object()
+        if location_object is None:
+            return ''
+        else:
+            return location_object.name
+
+    def get_location_object(self) -> Box | Binder | Deck | None:
+        if self.type == 'box' and self.box:
+            return self.box
+        elif self.type == 'binder' and self.binder:
+            return self.binder
+        elif self.type == 'deck' and self.deck:
+            return self.deck
+        else:
+            return None

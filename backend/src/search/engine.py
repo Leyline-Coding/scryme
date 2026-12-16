@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
+from warnings import deprecated
 
 from sqlalchemy import (
     Float,
@@ -237,7 +238,7 @@ def _order_by_group_aggregate(sort, descending)-> tuple[list, list]:
         ]
     )
 
-
+@deprecated("build_search() is being phased out")
 def build_search(
     query: str,
     scope: SearchScope = SearchScope.COLLECTION,
@@ -302,7 +303,7 @@ async def run_search(
     ## Prepare query attributes
     node = parse(query)
     if node is not None:
-        filters = compile_node(node)
+        filters = compile_node(node, pair_mode=(combined_by=='distinct'))
     else:
         filters = true()
     if sort not in SORT_KEYS:
@@ -337,9 +338,7 @@ async def run_search(
           base
           .where(filters)
           .group_by(Card.oracle_id)
-          .order_by(
-              *order_bys,
-          )
+          .order_by(*order_bys)
           .limit(page_size)
           .offset(offset)
         )
@@ -358,9 +357,7 @@ async def run_search(
           base
           .where(filters)
           .group_by(Card.scryfall_id)
-          .order_by(
-              *order_bys,
-          )
+          .order_by(*order_bys)
           .limit(page_size)
           .offset(offset)
         )
@@ -391,27 +388,19 @@ async def run_search(
             .order_by(*_order_by(sort, descending))
         )
     else:
-        pairs = [
-            (getattr(r, 'scryfall_id', None), getattr(r, 'id', None))
-            for r in page_result
-        ]
-        with_cc = [(sid, cc_id) for sid, cc_id in pairs if cc_id is not None]
-        without_cc = [sid for sid, cc_id in pairs if cc_id is None]
-        conditions = []
-        if with_cc:
-            conditions.append(
-                tuple_(Card.scryfall_id, CollectionCard.id).in_(with_cc)
-            )
-        if without_cc:
-            conditions.append(
-                and_(
-                    Card.scryfall_id.in_(without_cc),
-                    CollectionCard.id.is_(None)
-                )
-            )
-        stmt = (stmt.where(or_(*conditions))
-            .order_by(*_order_by(sort, descending))
-        )
+        # For 'distinct' mode, we need to get the exact CollectionCard entries from our filtered results
+        # Extract the CollectionCard.id values that were matched in the first query
+        cc_ids = [getattr(r, 'id', None) for r in page_result if getattr(r, 'id', None) is not None]
+        
+        # Build conditions based on those specific CollectionCard IDs
+        if cc_ids:
+            stmt = stmt.where(CollectionCard.id.in_(cc_ids))
+        else:
+            # If there are no CollectionCard IDs (meaning these cards have no CollectionCard entries),
+            # we want to show only those that match the filters but don't have CollectionCard entries
+            stmt = stmt.where(CollectionCard.id.is_(None))
+        
+        stmt = stmt.order_by(*_order_by(sort, descending))
 
     rows = list((await session.execute(stmt)).all())
 

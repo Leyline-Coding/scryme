@@ -16,11 +16,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db import Base
 from src.models.card import Card
+from src.models.concerns.stack import StackConcern
 from src.models.deck import Deck
-from src.models.stack import Stack
 
 
-class DeckCard(Stack, Base):
+class DeckCard(StackConcern, Base):
     __tablename__ = "deck_card"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -28,13 +28,13 @@ class DeckCard(Stack, Base):
         ForeignKey("deck.id", ondelete="CASCADE"), index=True
     )
 
-    #Stack also defined scryfall_id: Mapped[uuid.UUID] with one subtle difference: DeckCard's
+    #StackConcern also defined scryfall_id: Mapped[uuid.UUID] with one subtle difference: DeckCard's
     # scryfall_id is allowed to be nullable
     scryfall_id: Mapped[uuid.UUID| None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("cards.scryfall_id", ondelete="CASCADE"), index=True,
         nullable=True
     )
-    ## Inheritied from Stack
+    ## Inheritied from StackConcern
     # quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     # finish: Mapped[str] = mapped_column(String(16), nullable=False, default="normal")
     #     normal | foil | etched

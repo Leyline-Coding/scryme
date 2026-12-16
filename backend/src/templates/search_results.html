@@ -220,7 +220,8 @@
         <tr class="border-t border-edge hover:bg-surface-2" id="result-row-{{loop.index0}}">
           {% if not read_only %}
           <td class="px-2 text-center">
-            <input type="checkbox" name="scryfall_ids" value="{{ v.card.scryfall_id }}"
+            <input type="checkbox" name="{{'stack_ids' if combined_by == 'distinct' else 'scryfall_ids'}}"
+                   value="{{(v.stack_ids | first) if combined_by == 'distinct' else v.card.scryfall_id}}"
                    onchange="bulkCount()" title="Select for bulk edit"
                    class="w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
           </td>
@@ -363,7 +364,7 @@
   {% else %}
   {% import "_result_card.html" as rc %}
   <div class="card-grid">
-    {% for v in views %}{{ rc.grid_card(v, read_only, locations) }}{% endfor %}
+    {% for v in views %}{{ rc.grid_card(v, read_only, combined_by, locations) }}{% endfor %}
     {% if infinite %}{{ rc.scroll_sentinel(q, scope, sort, dir, result.page, result.total_pages) }}{% endif %}
   </div>
   {% endif %}

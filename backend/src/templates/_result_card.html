@@ -1,6 +1,6 @@
 {# One search-result grid card. Shared by search_results.html and the infinite-scroll
    _search_more.html fragment so the markup isn't duplicated. #}
-{% macro grid_card(v, read_only, locations=None) %}
+{% macro grid_card(v, read_only, combined_by='combined_printing', locations=None) %}
 <div class="relative touch-manipulation"
   x-data="{
     timer: null,
@@ -33,8 +33,15 @@
   @contextmenu.prevent
 >
   {% if not read_only %}
-  <label for="bulk-{{ v.card.scryfall_id }}" class="sr-only">Select for bulk edit</label>
-  <input id="bulk-{{ v.card.scryfall_id }}" type="checkbox" name="scryfall_ids" value="{{ v.card.scryfall_id }}"
+  {% if combined_by == 'distinct' %}
+  {% set val = v.stack_ids | first %}
+  {% else %}
+  {% set val = v.card.scryfall_id %}
+  {% endif %}
+  <label for="bulk-{{ val }}" class="sr-only">Select for bulk edit</label>
+  <input id="bulk-{{ val }}" type="checkbox" 
+         name="{{'stack_ids' if combined_by == 'distinct' else 'scryfall_ids'}}"
+         value="{{ val }}"
          onchange="bulkCount()" title="Select for bulk edit"
          class="absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
   {% endif %}

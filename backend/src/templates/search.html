@@ -318,7 +318,7 @@ x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.str
 
 <script>
   function bulkChecked() {
-    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked');
+    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked, #results input[name="stack_ids"]:checked');
   }
   function bulkCount() {
     var n = bulkChecked().length;
@@ -339,11 +339,13 @@ x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.str
     bulkCount();
   }
   function bulkSelectAll() {
-    const checkboxes = document.querySelectorAll('#results input[name="scryfall_ids"]');
-    checkboxes.forEach(function (cb) {
-      cb.checked = true;
-    });
-    bulkCount();
+    for (const name of ["scryfall_ids", "stack_ids"]) {
+      const checkboxes = document.querySelectorAll('#results input[name="'+name+'"]');
+      checkboxes.forEach(function (cb) {
+        cb.checked = true;
+      });
+      bulkCount();
+    }
   }
   function bulkSubmit(action) {
     var f = document.getElementById('bulkform');
@@ -381,11 +383,13 @@ x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.str
       e.stopPropagation();
       
       // Find the checkbox within this card
-      const checkbox = cardElement.querySelector('input[name="scryfall_ids"]');
-      if (checkbox) {
-        // Toggle the checkbox
-        checkbox.checked = !checkbox.checked;
-        bulkCount();
+      for (const name of ["scryfall_ids", "stack_ids"]) {
+        const checkbox = cardElement.querySelector('input[name="'+name+'"]');
+        if (checkbox) {
+          // Toggle the checkbox
+          checkbox.checked = !checkbox.checked;
+          bulkCount();
+        }
       }
     }
   });

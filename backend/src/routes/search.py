@@ -105,6 +105,7 @@ class CardView:
     cards: list[Card]
     card: Card # Shortcut for cards[representative_card_ix]
     representative_card_ix: int
+    stack_ids: list[int | None]
     locations: list[int | None]
     quantity: int
     scryfall_uri: str
@@ -115,8 +116,8 @@ class CardView:
     card_languages: list[str] | None = None # the specific language of these printings in collection
     prices: list[float] | None = None
     purchase_prices: list[float] | None = None
-    pl_values: float | None = None  # profit/loss value for these printings in collection
-    pl_pcts: float | None = None    # profit/loss percentage these printings in collection
+    pl_values: list[float] | None = None  # profit/loss value for these printings in collection
+    pl_pcts: list[float] | None = None    # profit/loss percentage these printings in collection
 
 
 def _apply_universal(q: str, universal: str) -> str:
@@ -195,6 +196,7 @@ async def _to_views(result, session) -> list[CardView]:
             CardView(
                 cards=cards,
                 card=cards[representative_card_ix],
+                stack_ids=sorted(set([cc.id for _,ccs in _result for cc in ccs if cc])),
                 representative_card_ix=representative_card_ix,
                 scryfall_uri=cards[representative_card_ix].raw.get("scryfall_uri", "#"),
                 tags=sorted(set([cc.tags for _,ccs in _result for cc in ccs if cc and cc.tags])),

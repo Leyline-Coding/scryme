@@ -56,7 +56,7 @@
       <div>
         <div class="flex items-baseline justify-between gap-3 flex-wrap">
           <h1 class="font-title text-2xl font-bold tracking-wide">{{ card.name }}</h1>
-          {% if card.mana_cost %}<span class="text-lg">{{ card.mana_cost | mana }}</span>{% endif %}
+          {% if card.mana_cost %}<span class="text-lg [clip-path:inset(-100vh_0_-100vh_-100vw)]">{{ card.mana_cost | mana }}</span>{% endif %}
         </div>
         <p class="font-card text-muted mt-1">{{ card.type_line | linkify_type_line }}</p>
       </div>

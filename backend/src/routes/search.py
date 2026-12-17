@@ -218,7 +218,6 @@ async def _to_views(result, session) -> list[CardView]:
                         # If there's an issue with the conversion, skip P/L calculation
                         pass
 
-
         views.append(
             CardView(
                 cards=cards,
@@ -226,7 +225,7 @@ async def _to_views(result, session) -> list[CardView]:
                 stack_ids=sorted(set([cc.id for _,ccs in _result for cc in ccs if cc])),
                 representative_card_ix=representative_card_ix,
                 scryfall_uri=cards[representative_card_ix].raw.get("scryfall_uri", "#"),
-                tags=sorted(set([cc.tags for _,ccs in _result for cc in ccs if cc and cc.tags])),
+                tags=sorted(set([tag for _,ccs in _result for cc in ccs if cc and cc.tags for tag in cc.tags])),
                 locations=[None if x == -1 else x for x in sorted(set([cc.location if cc.location
                               is not None else -1 for _,ccs in _result for cc in ccs if cc]))],
                 quantity=sum([cc.quantity for _,ccs in _result for cc in ccs if cc]),

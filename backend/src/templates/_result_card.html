@@ -46,75 +46,77 @@
          class="absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
   {% endif %}
   <a href="/card/{{ v.card.scryfall_id }}"
-     class="group relative block rounded-xl overflow-hidden bg-surface ring-1 ring-edge
+     class="block rounded-xl bg-surface ring-1 ring-edge
             hover:ring-accent transition" :class="{'{{ 'foil' if 'foil' in v.finishes else 'etched' if 'etched' in v.finishes else '' }}': grid_elements.finish === true}">
-    {% if v.card.front_face_image() %}
-    <img src="{{ v.card.front_face_image() }}" alt="{{ v.card.name }}" loading="lazy"
-         class="grid-card-img w-full aspect-[5/7] object-cover"
-         {% if v.card.back_face_image() %}data-front="{{ v.card.front_face_image() }}" data-back="{{ v.card.back_face_image() }}"
-         data-face="front"{% endif %} />
-    {% if v.card.back_face_image() %}
-    <span class="grid-flip-overlay absolute inset-0 z-10 flex items-center justify-center
-                 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-      <button type="button" title="Flip to the other face" aria-label="Flip card"
-          class="grid-flip-btn pointer-events-auto grid place-items-center w-10 h-10 rounded-full
-          bg-black/60 text-white text-xl leading-none hover:bg-black/80 shadow-lg">
-        <i class="fa-solid fa-arrow-rotate-left"></i>
-      </button>
-    </span>
-    {% endif %}
-    {% else %}
-    <div class="w-full aspect-[5/7] flex items-center justify-center text-center p-2 text-xs text-muted">
-      {{ v.card.name }}
-    </div>
-    {% endif %}
-    <div class="flex flex-col items-end absolute top-1 right-1">
-      {% if v.quantity and v.quantity > 1 %}
-      <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.quantity" x-cloak>
-        ×{{ v.quantity }}
+    <div class="group relative">
+      {% if v.card.front_face_image() %}
+      <img src="{{ v.card.front_face_image() }}" alt="{{ v.card.name }}" loading="lazy"
+          class="grid-card-img w-full aspect-[5/7] object-cover"
+          {% if v.card.back_face_image() %}data-front="{{ v.card.front_face_image() }}" data-back="{{ v.card.back_face_image() }}"
+          data-face="front"{% endif %} />
+      {% if v.card.back_face_image() %}
+      <span class="grid-flip-overlay absolute inset-0 z-10 flex items-center justify-center
+                  opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+        <button type="button" title="Flip to the other face" aria-label="Flip card"
+            class="grid-flip-btn pointer-events-auto grid place-items-center w-10 h-10 rounded-full
+            bg-black/60 text-white text-xl leading-none hover:bg-black/80 shadow-lg">
+          <i class="fa-solid fa-arrow-rotate-left"></i>
+        </button>
       </span>
       {% endif %}
-    </div>
-    <div class="flex flex-col items-end absolute bottom-7 right-1">
-      <span class="mb-1 rounded-full bg-surface text-fg-fg text-[0.625rem] font-semibold px-2 py-0.5 shadow" x-show='grid_elements.language && preferredLang!={{v.card_languages | join(d="") | tojson | forceescape}}' x-cloak title="Card language">
-      {% for lan in v.card_languages %}
-        {{ lan | language_badge(padding="px-1 py-0") }}
-      {% endfor %}
-      </span>
-    </div>
-    <div class="flex flex-col items-end absolute bottom-7 left-1">
-      <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak>
-        {% for location_id in v.locations %}
-          {% if location_id == None %}
-            <button onclick="window.location.href = '/search?q=loc%3A%22unfiled%22&scope=collection'" 
-                class="text-muted hover:text-accent group/location relative">
-              <i class="fa-solid fa-bars-staggered" aria-describedby="{{v.card.scryfall_id}}_location_none"></i>
-              <span id="{{v.card.scryfall_id}}_location_none" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">Unfiled</span>
-            </button>
-          {% elif locations != None %}
-            {% set loc = locations | selectattr('id', 'equalto', location_id) | first %}
-            {% if loc.type == 'box' %}
-              <button x-data="{url: '/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
-                @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
-                <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
-                <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
-              </button>
-            {% elif loc.type == 'binder' %}
-              <button x-data="{url: '/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
-                @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
-                <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
-                <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
-              </button>
-            {% elif loc.type == 'deck' %}
-              <button x-data="{url: '/decks/{{ loc.foreign_id }}'}"
-                @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
-                <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
-                <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
-              </button>
-            {% endif %}
-          {% endif %}
+      {% else %}
+      <div class="w-full aspect-[5/7] flex items-center justify-center text-center p-2 text-xs text-muted">
+        {{ v.card.name }}
+      </div>
+      {% endif %}
+      <div class="flex flex-col items-end absolute top-1 right-1">
+        {% if v.quantity and v.quantity > 1 %}
+        <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.quantity" x-cloak>
+          ×{{ v.quantity }}
+        </span>
+        {% endif %}
+      </div>
+      <div class="flex flex-col items-end absolute bottom-1 right-1">
+        <span class="mb-1 rounded-full bg-surface text-fg-fg text-[0.625rem] font-semibold px-2 py-0.5 shadow" x-show='grid_elements.language && preferredLang!={{v.card_languages | join(d="") | tojson | forceescape}}' x-cloak title="Card language">
+        {% for lan in v.card_languages %}
+          {{ lan | language_badge(padding="px-1 py-0") }}
         {% endfor %}
-      </span>
+        </span>
+      </div>
+      <div class="flex flex-col items-end absolute bottom-1 left-1">
+        <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak>
+          {% for location_id in v.locations %}
+            {% if location_id == None %}
+              <button onclick="window.location.href = '/search?q=loc%3A%22unfiled%22&scope=collection'" 
+                  class="text-muted hover:text-accent group/location relative">
+                <i class="fa-solid fa-bars-staggered" aria-describedby="{{v.card.scryfall_id}}_location_none"></i>
+                <span id="{{v.card.scryfall_id}}_location_none" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">Unfiled</span>
+              </button>
+            {% elif locations != None %}
+              {% set loc = locations | selectattr('id', 'equalto', location_id) | first %}
+              {% if loc.type == 'box' %}
+                <button x-data="{url: '/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                </button>
+              {% elif loc.type == 'binder' %}
+                <button x-data="{url: '/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                </button>
+              {% elif loc.type == 'deck' %}
+                <button x-data="{url: '/decks/{{ loc.foreign_id }}'}"
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
+                </button>
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+        </span>
+      </div>
     </div>
     <div class="px-2 py-1 text-xs text-fg flex flex-1 items-center gap-x-1">
       <span class="truncate">{{ v.card.name }}</span>

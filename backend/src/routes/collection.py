@@ -470,7 +470,7 @@ async def bulk(
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     _guard_writable()
-    ## When scryfall_ids are passed, convert these to stack ids first. The difference betwee a
+    ## When scryfall_ids are passed, convert these to stack ids first. The difference between a
     ## scryfall_id and a stack ID is that scryfall_id can match multiple stacks with the same
     ## scryfall_id but other different prooperties, such as finish, location, etc.
     if len(scryfall_ids) == 0 and stack_ids:

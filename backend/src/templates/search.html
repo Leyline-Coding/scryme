@@ -4,7 +4,7 @@
 {% block content %}
 
 <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{
-  preferedLang: {{prefs.lang | tojson | forceescape}}, 
+  preferredLang: {{prefs.lang | tojson | forceescape}}, 
   ai: {{ (true if nl else false) | tojson | forceescape }},
   dir: {{ dir | tojson | forceescape }},
   scope: {{ scope | tojson | forceescape }},
@@ -35,7 +35,8 @@
     language: false,
   }
 }"
-x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)))">
+x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
+$watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
   <header class="flex flex-wrap items-center gap-3 mb-3">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>

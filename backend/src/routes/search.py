@@ -49,6 +49,33 @@ _cache = ImageCache()
 # Cards-per-page choices offered in the UI (#10); anything else falls back to the default.
 PAGE_SIZES = [30, 60, 120, 240]
 
+SORT_OPTIONS = [
+    {'key': 'name', 'label': 'Name', 'group': 'Card Attributes'},
+    {'key': 'mv', 'label': 'Converted Mana Cost', 'col_label': "Mana cost",
+      'group': 'Card Attributes'},
+    {'key': 'power', 'label': 'Power', 'group': 'Card Attributes'},
+    {'key': 'toughness', 'label': 'Toughness', 'group': 'Card Attributes'},
+    {'key': 'set', 'label': 'Set', 'col_label': "Set(s)", 'group': 'Card Attributes'},
+    {'key': 'number', 'label': "Collector's number", 'col_label': "#",
+      'group': 'Card Attributes'},
+    {'key': 'rarity', 'label': 'Rarity', 'group': 'Card Attributes'},
+    {'key': 'released', 'label': 'Released', 'group': 'Card Attributes'},
+    {'key': 'location', 'label': 'Location', 'group': 'Collection Attributes',
+      "show_grid": True},
+    {'key': 'quantity', 'label': 'Owned Quantity', 'col_label': "Qty",
+      'group': 'Collection Attributes', "show_grid": True},
+    {'key': 'finish', 'label': 'Finish', 'group': 'Collection Attributes', "show_grid": True},
+    {'key': 'language', 'label': 'Language', 'group': 'Collection Attributes',
+      "show_grid": True},
+    {'key': 'added', 'label': 'Added', 'group': 'Collection Attributes'},
+    {'key': 'purchase_price', 'label': 'Purchase Price', 'group': 'Prices'},
+    {'key': 'price', 'label': 'Price (USD)', 'col_label': "Market Price", 'group': 'Prices'},
+    {'key': 'pl_value', 'label': 'Unrealized P/L', 'col_label': "P/L", 'group': 'Prices'},
+    {'key': 'pl_pct', 'label': 'P/L %', 'group': 'Prices'}
+]
+
+
+
 
 def _resolve_page_size(request) -> int:
     try:
@@ -398,32 +425,7 @@ async def search(
                   "infinite": dp.infinite, "combined_by": dp.combined_by,
                   "prefs": dp, "ai_error": ai_error}
 
-    ctx["sort_options"] = [
-        {'key': 'name', 'label': 'Name', 'group': 'Card Attributes'},
-        {'key': 'mv', 'label': 'Converted Mana Cost', 'col_label': "Mana cost",
-         'group': 'Card Attributes'},
-        {'key': 'power', 'label': 'Power', 'group': 'Card Attributes'},
-        {'key': 'toughness', 'label': 'Toughness', 'group': 'Card Attributes'},
-        {'key': 'set', 'label': 'Set', 'col_label': "Sets(s)" if dp.combined_by=="combined_oracle"
-          else "Sets", 'group': 'Card Attributes'},
-        {'key': 'number', 'label': "Collector's number", 'col_label': "#",
-         'group': 'Card Attributes'},
-        {'key': 'rarity', 'label': 'Rarity', 'group': 'Card Attributes'},
-        {'key': 'released', 'label': 'Released', 'group': 'Card Attributes'},
-        {'key': 'location', 'label': 'Location', 'group': 'Collection Attributes',
-          "show_grid": True},
-        {'key': 'quantity', 'label': 'Owned Quantity', 'col_label': "Qty",
-          'group': 'Collection Attributes', "show_grid": True},
-        {'key': 'finish', 'label': 'Finish', 'group': 'Collection Attributes', "show_grid": True},
-        {'key': 'language', 'label': 'Language', 'group': 'Collection Attributes',
-          "show_grid": True},
-        {'key': 'added', 'label': 'Added', 'group': 'Collection Attributes'},
-        {'key': 'purchase_price', 'label': 'Purchase Price', 'group': 'Prices'},
-        {'key': 'price', 'label': 'Price (USD)', 'col_label': "Market Price", 'group': 'Prices'},
-        {'key': 'pl_value', 'label': 'Unrealized P/L', 'col_label': "P/L", 'group': 'Prices'},
-        {'key': 'pl_pct', 'label': 'P/L %', 'group': 'Prices'}
-    ]
-
+    ctx["sort_options"] = SORT_OPTIONS
 
     try:
         await _run_into_ctx(

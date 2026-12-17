@@ -76,9 +76,11 @@
       {% endif %}
     </div>
     <div class="flex flex-col items-end absolute bottom-7 right-1">
+      <span class="mb-1 rounded-full bg-surface text-fg-fg text-[0.625rem] font-semibold px-2 py-0.5 shadow" x-show='grid_elements.language && preferredLang!={{v.card_languages | join(d="") | tojson | forceescape}}' x-cloak title="Card language">
       {% for lan in v.card_languages %}
-      <span class="text-xs" x-show='grid_elements.language && preferedLang!={{v.card_languages | join(d="") | tojson | forceescape}}' x-cloak title="Card language">{{ lan | language_badge }}</span>
+        {{ lan | language_badge(padding="px-1 py-0") }}
       {% endfor %}
+      </span>
     </div>
     <div class="flex flex-col items-end absolute bottom-7 left-1">
       <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak>

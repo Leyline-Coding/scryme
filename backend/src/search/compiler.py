@@ -247,7 +247,7 @@ def _lang(term: Term, pair_mode: bool = False) -> ColumnElement:
                     CollectionCard.scryfall_id == Card.scryfall_id,
                     CollectionCard.language == condition,
                 )
-            ),
+            ).correlate(Card),
         )
 
 

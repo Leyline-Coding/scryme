@@ -96,13 +96,12 @@ async def test_year_legality_foil_facets(session):
 
     # is:foil / is:etched match the finish you OWN, not mere foil-capability of the printing.
     foil_res = await run_search(session, "is:foil", scope=SearchScope.COLLECTION)
-    assert sorted(c.name for c in foil_res.cards) == ["Bear", "Hybrid"]
+    assert sorted(c.name for result in foil_res.results for c,ccs in result) == ["Bear", "Hybrid"]
     etched_res = await run_search(session, "is:etched", scope=SearchScope.COLLECTION)
-    assert [c.name for c in etched_res.cards] == ["Hybrid"]
+    assert [c.name for result in etched_res.results for c,ccs in result] == ["Hybrid"]
 
 
-#@pytest.mark.asyncio
-@pytest.mark.skip(reason="TODO #76")
+@pytest.mark.asyncio
 async def test_view_toggle_grid_vs_list(client, session):
     await _seed(session)
     grid = await client.get("/search?q=")

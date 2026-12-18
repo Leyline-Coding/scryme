@@ -54,7 +54,8 @@ _READ_ONLY_ALLOWED = re.compile(
 # Routes that are expensive (LLM calls, whole-database reads, uploads, key derivation).
 _HEAVY = re.compile(
     r"^(?:/backup(?:/|$)|/export(?:/|$)|/upload(?:/|$)|/ai(?:/|$)|/card/[^/]+/ask$"
-    r"|/decks/\d+/(?:ai/|upgrade|analyze|suggest|chat)|/api/v1/(?:import|scan)(?:/|$))"
+    r"|/decks/\d+/(?:ai/|upgrade|analyze|suggest|chat)|/api/v1/(?:import|scan)(?:/|$)"
+    r"|/scan/(?:commit|assets/sync)$)"
 )
 
 CONTENT_SECURITY_POLICY = "; ".join([

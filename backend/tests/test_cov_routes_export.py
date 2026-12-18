@@ -4,12 +4,13 @@
 """
 
 import uuid
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 import src.routes.export as export_mod
 from src.binder_service import create_binder
-from src.models import Card, CollectionCard, Location
+from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 
 
@@ -39,14 +40,16 @@ def test_stream_generators_directly():
     assert "".join(export_mod._txt_stream(cards, {})) == "1x Lightning Bolt (MH2) 122\n"
 
     stack = SimpleNamespace(finish="foil", rarity=None, quantity=3,
-                            purchase_price=2.5, condition="near_mint", language="en")
+                            purchase_price=2.5, condition="near_mint", language="en",
+                            added_at=datetime.now())
     card = SimpleNamespace(name="Lightning Bolt", set_code="mh2", set_name="MH2",
-                           collector_number="122", scryfall_id="sid-1", rarity="uncommon")
+                           collector_number="122", scryfall_id="sid-1", rarity="uncommon",)
     mb = "".join(export_mod._manabox_stream([(stack, card, 'Reds')]))
     assert "Scryfall ID" in mb and ",foil," in mb and "near_mint" in mb and "Reds" in mb
     # A stack without a purchase price leaves the price/currency columns blank.
     stack2 = SimpleNamespace(finish="normal", quantity=1, purchase_price=None,
-                             condition=None, language="en", location=None)
+                             condition=None, language="en", location=None,
+                             added_at=datetime.now())
     mb2 = "".join(export_mod._manabox_stream([(stack2, card, None)]))
     assert "Lightning Bolt" in mb2
 
@@ -71,13 +74,10 @@ async def _seed(session):
 
     b = await create_binder(session, name='Reds')
     assert b is not None
-    loc = Location(type='binder', foreign_id=b.id)
-    session.add(loc)
-    await session.commit()
-    await session.flush()
+    await session.refresh(b, ["location"])
     session.add(CollectionCard(scryfall_id=oc.scryfall_id, quantity=3, finish="foil",
                                condition="near_mint", language="en",
-                               source_location_name="Reds", location=loc.id,
+                               source_location_name="Reds", location=b.location.id,
                                purchase_price=2.5))
     await session.commit()
     return oc

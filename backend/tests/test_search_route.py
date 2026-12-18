@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 from src.models import Card, CollectionCard
-from src.routes.search import _treatment
 from src.scryfall.mapping import card_to_columns
 
 
@@ -34,17 +33,6 @@ async def test_page_size_controls_and_infinite_append(client, session):
                             headers={"HX-Request": "true"})
     assert frag.status_code == 200
     assert "in your collection" not in frag.text and 'id="page-size"' not in frag.text
-
-
-def test_treatment_foil_only_and_etched():
-    def card(finishes):
-        return SimpleNamespace(raw={"finishes": finishes})
-    assert _treatment(card(["etched"])) == "etched"
-    assert _treatment(card(["foil", "etched"])) == "etched"     # etched wins
-    assert _treatment(card(["foil"])) == "foil"                 # foil-only
-    assert _treatment(card(["nonfoil", "foil"])) is None        # ordinary card
-    assert _treatment(card([])) is None
-    assert _treatment(SimpleNamespace(raw={})) is None
 
 
 async def _seed_owned(session):

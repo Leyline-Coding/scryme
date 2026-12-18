@@ -7,7 +7,7 @@ from sqlalchemy import select
 from src.box_service import (
     create_box,
 )
-from src.models import Card, CollectionCard, Deck, Location
+from src.models import Card, CollectionCard, Deck
 from src.scryfall.mapping import card_to_columns
 
 
@@ -29,20 +29,16 @@ async def test_locate_stack_into_box_binder_deck(client, session):
     stack_id = await session.scalar(select(CollectionCard.id))
     box = await create_box(session, "Bulk")
     assert box is not None
-
+    await session.refresh(box, ["location"])
 
     deck = Deck(name="Atraxa")
     session.add(deck)
-    await session.commit()
-    location_id = await session.scalar(
-        select(Location.id).where((Location.type == "box") & (Location.foreign_id == box.id))
-    )
 
     # Box -> sets the stack's physical location.
     await client.post("/collection/bulk",
                       data={"bulk_action": "location",
                             "stack_ids": [stack_id],
-                            "bulk_location_id": location_id
+                            "bulk_location_id": box.location.id
                       })
     loc = await session.scalar(select(CollectionCard.location).where(CollectionCard.id == stack_id))
-    assert loc == location_id
+    assert loc == box.location.id

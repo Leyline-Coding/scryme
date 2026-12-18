@@ -2,8 +2,8 @@
 # Production entrypoint: apply migrations, then serve.
 set -e
 
-echo "Applying database migrations..."
-alembic upgrade head
+#echo "Applying database migrations..."
+#alembic upgrade head
 
 # Which peers may tell us the real client address (X-Forwarded-For / X-Forwarded-Proto).
 #

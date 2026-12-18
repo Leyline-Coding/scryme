@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from src.box_service import create_box
 from src.collection_edit import (
     add_or_increment,
@@ -11,7 +12,7 @@ from src.collection_edit import (
     bulk_add_to_collection,
     delete_stack,
 )
-from src.models import Card, CollectionCard, Location
+from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 from src.tags import modify_stacks_tag
 
@@ -38,15 +39,13 @@ async def test_add_then_increment_same_stack(session):
     box = await create_box(session, "Box")
     await session.commit()
     assert box is not None
-    location_id = await session.scalar(
-        select(Location.id).where((Location.type == "box") & (Location.foreign_id == box.id))
-    )
+    await session.refresh(box, ["location"])
 
-    s1 = await add_or_increment(session, c.scryfall_id, 2, finish="foil", location=location_id)
+    s1 = await add_or_increment(session, c.scryfall_id, 2, finish="foil", location=box.location.id)
     assert s1 is not None
     assert s1.quantity == 2 and s1.source_format == "manual"
     # Same finish+binder -> increments the same stack, not a new one.
-    s2 = await add_or_increment(session, c.scryfall_id, 3, finish="foil", location=location_id)
+    s2 = await add_or_increment(session, c.scryfall_id, 3, finish="foil", location=box.location.id)
     assert s2 is not None
     assert s2.id == s1.id and s2.quantity == 5
     assert await session.scalar(
@@ -160,3 +159,59 @@ async def test_read_only_blocks_edits(client, session, monkeypatch):
     c = await _card(session)
     resp = await client.post("/collection/add", data={"scryfall_id": str(c.scryfall_id)})
     assert resp.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_add_or_increment_with_no_purchase_price(session: AsyncSession):
+    """Test that when no purchase_price is provided, it defaults to the card's market price."""
+    c = await _card(session)
+
+    # Add a stack without specifying purchase_price
+    stack = await add_or_increment(
+        session,
+        scryfall_id=c.scryfall_id,
+        quantity=1,
+        finish="normal",
+        language="en"
+    )
+
+    # Verify the stack was created
+    assert stack is not None
+    assert stack.quantity == 1
+    assert str(stack.scryfall_id) == c.scryfall_id
+
+    assert stack.purchase_price == 1.0
+
+
+@pytest.mark.asyncio
+async def test_add_or_increment_with_explicit_purchase_price(session: AsyncSession):
+    """Test that when purchase_price is explicitly provided, it's used as-is."""
+    c = await _card(session)
+
+    # Add a stack with explicit purchase_price
+    explicit_price = 5.99
+    stack = await add_or_increment(
+        session,
+        scryfall_id=c.scryfall_id,
+        quantity=1,
+        finish="normal",
+        language="en",
+        purchase_price=explicit_price
+    )
+
+    # Verify the stack was created with the explicit price
+    assert stack is not None
+    assert stack.purchase_price == explicit_price
+
+    # Test that incrementing an existing stack does not change the purchase_price
+    stack = await add_or_increment(
+        session,
+        scryfall_id=c.scryfall_id,
+        quantity=3,
+        finish="normal",
+        language="en",
+    )
+
+    assert stack is not None
+    assert stack.quantity == 4
+    assert stack.purchase_price == explicit_price

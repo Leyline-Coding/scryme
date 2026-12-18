@@ -1,9 +1,43 @@
 {% extends "base.html" %}
+{% import "forms/select_field.html" as select_field %}
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
-<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{ ai: {{ (true if nl else false) | tojson | forceescape }}, dir: {{ dir | tojson | forceescape }}, scope: {{ scope | tojson | forceescape }}, sidebarOpen: false}">
-  <header class="flex flex-wrap items-center gap-3 mb-4">
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{
+  preferredLang: {{prefs.lang | tojson | forceescape}}, 
+  ai: {{ (true if nl else false) | tojson | forceescape }},
+  dir: {{ dir | tojson | forceescape }},
+  scope: {{ scope | tojson | forceescape }},
+  sidebarOpen: false, 
+  columns: JSON.parse(localStorage.getItem('search_columns')) || {
+    name: true,
+    mv: false,
+    power: false,
+    toughness: false,
+    set: true,
+    number: false,
+    rarity: false,
+    released: false,
+    location: true,
+    quantity: true,
+    finish: false,
+    language: false,
+    added: false,
+    purchase_price: false,
+    price: true,
+    pl_value: false,
+    pl_pct: false,
+  },
+  grid_elements: JSON.parse(localStorage.getItem('search_grid_elements')) || {
+    location: true,
+    finish: true,
+    quantity: true,
+    language: false,
+  }
+}"
+x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
+$watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
+  <header class="flex flex-wrap items-center gap-3 mb-3">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
     <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0" id="my-collection-link">My Collection</a>
@@ -45,7 +79,7 @@
       </div>
     </div>
     <a href="/upload"
-       class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">+ Upload</a>
+       class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium"><i class="fa-solid fa-file-arrow-up"></i> Upload</a>
 
     <div class="order-last w-full">
       <form name="live-search" id="live-search" hx-get="/search"  hx-target="#results" hx-push-url="true" hx-trigger="submit, keyup changed delay:350ms from:input[name=q], change">
@@ -63,17 +97,76 @@
           </div>
           <input type="hidden" name="dir" :value='dir'>
           <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent" 
-            @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => $el.form.requestSubmit())">
+            @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => {
+              document.querySelector('#live-search input[name=dir]').value = dir;
+              document.querySelector('#live-search').requestSubmit();
+            })">
             <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
           </button>
-          <select name="sort" title="Sort by" class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent">
-            <option value="name" {% if sort == 'name' %}selected{% endif %}>Name</option>
-            <option value="mv" {% if sort == 'mv' %}selected{% endif %}>Mana value</option>
-            <option value="price" {% if sort == 'price' %}selected{% endif %}>Price (USD)</option>
-            <option value="set" {% if sort == 'set' %}selected{% endif %}>Set</option>
-            <option value="rarity" {% if sort == 'rarity' %}selected{% endif %}>Rarity</option>
-            <option value="released" {% if sort == 'released' %}selected{% endif %}>Released</option>
-          </select>
+          
+          {# Group the options by their group attribute #}
+          {% set grouped_options = {} %}
+          {% for option in sort_options %}
+            {% if option.group %}
+              {% if grouped_options[option.group] is not defined %}
+                {% set _ = grouped_options.update({option.group: []}) %}
+              {% endif %}
+              {% set _ = grouped_options[option.group].append(option) %}
+            {% else %}
+              {% if grouped_options['Basic Attributes'] is not defined %}
+                {% set _ = grouped_options.update({'Basic Attributes': []}) %}
+              {% endif %}
+              {% set _ = grouped_options['Basic Attributes'].append(option) %}
+            {% endif %}
+          {% endfor %}
+          
+          {% call select_field.render(
+            identifier="sort_selector",
+            field_name="sort",
+            label=(sort_options | selectattr('key', 'equalto', sort) | first).label,
+            value=sort,
+            selection_sets_label=True,
+            label_style="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent",
+            title="Sort by"
+          )%}
+            {% for group_name, options in grouped_options.items() %}
+              <div class="px-3 py-1.5 text-xs font-semibold text-muted uppercase tracking-wide [&:not(:first-child)]:border-t [&:not(:first-child)]:border-edge [&:not(:first-child)]:mt-1 [&:not(:first-child)]:pt-1">Sort by {{ group_name }}</div>
+              {% for option in options %}
+              <button type="button" @click="sort_selector = false; document.getElementById('sort_selector').value = '{{option.key}}'; label_content = {{ option.label | tojson | forceescape }}; document.querySelector('#live-search').requestSubmit()" class="block w-full text-left px-3 py-1.5 {%if option.key==sort%}bg-surface-2 {%endif%}hover:bg-surface-3">
+                {{ option.label }}
+              </button>
+              {% endfor %}
+            {% endfor %}
+          {% endcall %}
+
+          {# Combination options #}
+          <span hx-ignore>
+          {% set comb_options = [
+            {'key': 'combined_oracle', 'label': 'Oracles'},
+            {'key': 'combined_printing', 'label': 'Printings'},
+            {'key': 'distinct', 'label': 'Distinct Stacks'},
+          ] %}
+
+          {# Combination dropdown #}
+          {% call select_field.render(
+            identifier="combined_by_selector",
+            field_name="combined_by",
+            label=(comb_options | selectattr('key', 'equalto', combined_by) | first).label,
+            value=combined_by,
+            selection_sets_label=True,
+            label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+            title="Combined by",
+          )%}
+            {% for option in comb_options %}
+            <button type="button" @click="open = false; label_content = {{ option.label | tojson | forceescape}}, setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
+              document.querySelector('#live-search').requestSubmit()"
+              class="block w-full text-left px-3 py-1.5 {%if combined_by==option.key%}bg-surface-2 {%endif%}hover:bg-surface-3">
+              {{ option.label }}
+            </button>
+            {% endfor %}
+          {% endcall %}
+          </span>
+
           <button class="rounded-full bg-surface border border-edge px-3 py-1.5 md:hidden" @click="sidebarOpen = true">
             <i class="fa-solid fa-sliders"></i>
           </button>
@@ -127,9 +220,6 @@
       var input = document.querySelector('input[name=q]');
       if (input) input.dispatchEvent(new Event('change', { bubbles: true }));  // re-run the search
     }
-    function setView(v) { setCookiePref("scryme_view", v); }
-    function setPageSize(n) { setCookiePref("scryme_page_size", n); }
-    function setInfinite(on) { setCookiePref("scryme_infinite", on ? "1" : "0"); }
     function exportMenu() {
       return {
         open: false,
@@ -169,50 +259,47 @@
     <input type="hidden" name="sort" /><input type="hidden" name="dir" />
     <input type="hidden" name="bulk_action" id="bulk_action" />
 
-    <div id="bulkbar" class="hidden sticky top-2 z-30 mb-3 flex justify-between items-center w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg">
+    <div id="bulkbar" class="hidden sticky top-2 z-30 mb-3 grid grid-cols-1 md:grid-cols-3 gap-4 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg whitespace-nowrap">
       <!-- Left side buttons -->
-      <div class="flex gap-2 items-center">
+      <div class="flex flex-wrap gap-2 items-center">
         <span><b id="bulkcount">0</b> selected</span>
         <button type="button" onclick="bulkClear()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square"></i> Clear Selection</button>
         <button type="button" onclick="bulkSelectAll()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square-check"></i> Select All</button>
       </div>
 
       <!-- Right side buttons -->
-      <div class="flex gap-2 items-center" x-data="{quick_counter: 1}">
+      <div class="flex flex-wrap md:justify-end gap-2 items-center md:col-span-2" x-data="{quick_counter: 1}">
         <input type="hidden" name="quantity" id="quick_counter_input" x-model="quick_counter" />
         <input name="tag" placeholder="tag" class="rounded-full bg-surface px-2 py-1 w-28 border border-edge hover:border-accent" :class="scope=='all' ? 'hidden' : ''" />
         <button type="button" onclick="bulkSubmit('tag')" :class="scope=='all' ? 'hidden' : ''"
           class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Add tag</button>
-        {% if grouped_locations %}
-        {{ locations_select.render(
-          grouped_locations,
-          name="bulk_location_id",
-          label="Move To",
-          class="rounded-full bg-surface-2 px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
-          x_class="scope=='all' ? 'hidden' : ''",
-          onchange="bulkSubmit('location')"
-        ) }}
-        {% endif %}
-        <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0">
+        <span :class="scope=='all' ? 'hidden' : ''">
+          {% if grouped_locations %}
+          {{ locations_select.render(
+            grouped_locations,
+            name="bulk_location_id",
+            label="Move To",
+            icon="fa-solid fa-arrow-right-to-bracket", 
+            label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
+            on_change_callback="bulkSubmit('location')"
+          ) }}
+          {% endif %}
+        </span>
+        <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0" x-show="scope=='all'" x-cloak>
           <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.max(1, quick_counter - 1)" :disabled="quick_counter <= 1">−</button>
           <span class="px-1 tabular-nums" x-text="quick_counter">1</span>
           <button type="button" title="Add one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.min(99, quick_counter + 1)" :disabled="quick_counter >= 99">+</button>
         </span>
-        <button type="button" id="bulk-wishlist-btn" onclick="bulkSubmit('wishlist')" :class="scope=='all' ? '' : 'hidden'"
-          class="rounded-full bg-surface-2 text-accent-fg px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
-        <button type="button" id="bulk-add-btn" onclick="bulkSubmit('add')" :class="scope=='all' ? '' : 'hidden'"
+        <button type="button" id="bulk-wishlist-btn" @click="bulkSubmit('wishlist')" x-show="scope=='all'" x-cloak
+          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
+        <button type="button" id="bulk-add-btn" @click="bulkSubmit('add')" x-show="scope=='all'" x-cloak
           class="rounded-full bg-accent text-accent-fg px-2.5 py-1">+<span x-text="quick_counter">1</span> to collection</button>
-        {% if trade_pools %}
-        {# Staging needs a side as well as a pool (#331), so the pool is a picker and the two
-          buttons say which way the cards are moving. #}
-        <select name="pool_id" id="bulk-trade-pool" class="rounded-full bg-bg px-2 py-1 border border-edge hover:border-accent">
-          {% for tp in trade_pools %}<option value="{{ tp.id }}">{{ tp.name }}</option>{% endfor %}
-        </select>
-        <button type="button" onclick="bulkSubmit('trade_out')"
-          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Give <span x-text="quick_counter">1</span></button>
-        <button type="button" onclick="bulkSubmit('trade_in')"
-          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Get <span x-text="quick_counter">1</span></button>
-        {% endif %}
+        {{ trade_select.render(
+            trade_pools,
+            id="trade_selector",
+            label_style="rounded-full bg-bg px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
+            on_change_callback="bulkSubmit(document.getElementById('trade_selector').value)"
+          ) }}
       </div>
     </div>
     <div class="hidden sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2">
@@ -232,7 +319,7 @@
 
 <script>
   function bulkChecked() {
-    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked');
+    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked, #results input[name="stack_ids"]:checked');
   }
   function bulkCount() {
     var n = bulkChecked().length;
@@ -253,11 +340,13 @@
     bulkCount();
   }
   function bulkSelectAll() {
-    const checkboxes = document.querySelectorAll('#results input[name="scryfall_ids"]');
-    checkboxes.forEach(function (cb) {
-      cb.checked = true;
-    });
-    bulkCount();
+    for (const name of ["scryfall_ids", "stack_ids"]) {
+      const checkboxes = document.querySelectorAll('#results input[name="'+name+'"]');
+      checkboxes.forEach(function (cb) {
+        cb.checked = true;
+      });
+      bulkCount();
+    }
   }
   function bulkSubmit(action) {
     var f = document.getElementById('bulkform');
@@ -289,20 +378,19 @@
         // Let the checkbox handle its own change event (which calls bulkCount)
         return;
       }
+
+      // Prevent default link behavior 
+      e.preventDefault();
+      e.stopPropagation();
       
       // Find the checkbox within this card
-      const checkbox = cardElement.querySelector('input[name="scryfall_ids"]');
-      if (checkbox) {
-        // Toggle the checkbox
-        checkbox.checked = !checkbox.checked;
-        bulkCount();
-        
-        // Update button visibility when scope changes
-        updateBulkAddButtonVisibility();
-        
-        // Prevent default link behavior 
-        e.preventDefault();
-        e.stopPropagation();
+      for (const name of ["scryfall_ids", "stack_ids"]) {
+        const checkbox = cardElement.querySelector('input[name="'+name+'"]');
+        if (checkbox) {
+          // Toggle the checkbox
+          checkbox.checked = !checkbox.checked;
+          bulkCount();
+        }
       }
     }
   });

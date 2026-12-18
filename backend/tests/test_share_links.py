@@ -349,7 +349,7 @@ async def test_deleting_a_binder_withdraws_its_links(client, session):
     result = await create_share_link(session, BINDER, binder.id)
     assert result is not None
     row, _ = result
-    await client.post(f"/binders/{binder.id}/delete")
+    await client.delete(f"/binders/{binder.id}")
     await session.refresh(row)
     assert row.revoked_at is not None
 

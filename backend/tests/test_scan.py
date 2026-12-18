@@ -319,9 +319,9 @@ async def test_a_key_that_loses_the_unique_index_replays_instead_of_double_apply
     hits the unique index — which is precisely what the losing request of a real race sees.
     """
     await _seed(session)
-    from src.routes import api as api_routes
+    from src import scan as scan_module
 
-    real_ingest = api_routes.ingest_scan
+    real_ingest = scan_module.ingest_scan
     state = {"raced": False}
 
     async def racing_ingest(sess, rows, **kw):
@@ -339,7 +339,7 @@ async def test_a_key_that_loses_the_unique_index_replays_instead_of_double_apply
                 await other.commit()
         return report
 
-    monkeypatch.setattr(api_routes, "ingest_scan", racing_ingest)
+    monkeypatch.setattr(scan_module, "ingest_scan", racing_ingest)
     body = (await client.post(
         "/api/v1/scan", json={"rows": [{"scryfall_id": BOLT, "quantity": 5}]},
         headers={"Idempotency-Key": "racy"},

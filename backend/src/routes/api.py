@@ -19,7 +19,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -57,7 +56,6 @@ from src.models import (
     Deck,
     DeckCard,
     SavedSearch,
-    ScanBatch,
 )
 from src.preferences import get_preferences, update_preferences
 from src.prices import (
@@ -73,7 +71,7 @@ from src.routes.preferences import PreferencesOut, PreferencesUpdateIn
 from src.routes.saved import delete_saved_by_id, upsert_saved
 from src.saved_alerts import clear_new
 from src.scan import MAX_ROWS as MAX_SCAN_ROWS
-from src.scan import ingest_scan, to_import_row
+from src.scan import ingest_idempotent, to_import_row
 from src.scryfall.mapping import image_url
 from src.search import SearchError, SearchScope
 from src.search.engine import DEFAULT_SORT, SORT_KEYS, run_search
@@ -349,12 +347,30 @@ async def api_search(
                                   descending=(dir == "desc"))
     except SearchError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # TODO: Search function backwards compatible, but not upgraded to support
+    # searchnew aggregation
     cards = [
-        _card_out(c, result.quantities.get(str(c.scryfall_id), 0),
-                  result.tags.get(str(c.scryfall_id), []))
-        for c in result.cards
+        _card_out(
+            card = c,
+            quantity = sum([
+                cc.quantity
+                for _c ,ccs in result
+                if ccs and str(c.scryfall_id) == str(_c.scryfall_id)
+                for cc in ccs
+                if cc
+            ]),
+            tags = [
+                tag
+                for _c ,ccs in result
+                if ccs and str(c.scryfall_id) == str(_c.scryfall_id)
+                for cc in ccs
+                if cc and cc.tags
+                for tag in cc.tags
+            ]
+        )
+        for result in result.results for c,ccs in result
     ]
-    return SearchOut(total=result.total, page=result.page, page_size=result.page_size,
+    return SearchOut(total=result.row_count, page=result.page, page_size=result.page_size,
                      total_pages=result.total_pages, cards=cards)
 
 
@@ -1290,20 +1306,6 @@ class ScanOut(BaseModel):
     rows: list[ScanRowOut]
 
 
-def _scan_out(report, *, key: str | None) -> ScanOut:
-    """Shape a fresh ingest as a response. A *replay* is rebuilt from the stored dict instead."""
-    return ScanOut(
-        replayed=False, idempotency_key=key,
-        total_rows=report.total_rows, matched=report.matched, unmatched=report.unmatched,
-        inserted=report.inserted, updated=report.updated,
-        total_quantity=report.total_quantity, location=report.location,
-        rows=[ScanRowOut(index=r.index, matched=r.matched, method=r.method, quantity=r.quantity,
-                         scryfall_id=r.scryfall_id, name=r.name, set=r.set_code,
-                         collector_number=r.collector_number)
-              for r in report.rows],
-    )
-
-
 @router.post("/scan", response_model=ScanOut)
 async def api_scan(
     body: ScanIn, request: Request, session: AsyncSession = Depends(get_session)
@@ -1324,14 +1326,6 @@ async def api_scan(
             detail=f"A batch may hold at most {MAX_SCAN_ROWS} rows; send several batches.",
         )
 
-    key = (request.headers.get("Idempotency-Key") or "").strip()[:128]
-    if key:
-        prior = await session.scalar(
-            select(ScanBatch).where(ScanBatch.idempotency_key == key)
-        )
-        if prior is not None:
-            return ScanOut(**{**prior.response, "replayed": True})
-
     rows = [
         to_import_row(
             name=r.name, quantity=r.quantity, set_code=r.set,
@@ -1340,28 +1334,8 @@ async def api_scan(
         )
         for r in body.rows
     ]
-
-    if not key:
-        return _scan_out(await ingest_scan(session, rows, location=body.location), key=None)
-
-    # The merge and the record of having done it are one transaction. Checking for the key first
-    # (above) is only a fast path: two retries that race past that check both reach this commit,
-    # where the unique index lets exactly one through and rolls the other's increments back with
-    # it. Applying the batch and then discovering the key was taken would need the rows un-applied
-    # afterwards, and a compensating decrement is not something to get wrong in someone's
-    # collection.
-    report = await ingest_scan(session, rows, location=body.location, commit=False)
-    out = _scan_out(report, key=key)
-    session.add(ScanBatch(idempotency_key=key, response=out.model_dump()))
-    try:
-        await session.commit()
-    except IntegrityError:
-        await session.rollback()
-        prior = await session.scalar(select(ScanBatch).where(ScanBatch.idempotency_key == key))
-        if prior is None:  # pragma: no cover - the index is the only source of this error
-            raise
-        return ScanOut(**{**prior.response, "replayed": True})
-    return out
+    key = request.headers.get("Idempotency-Key") or ""
+    return ScanOut(**await ingest_idempotent(session, rows, location=body.location, key=key))
 
 
 # --- Preferences (#203) — same data as the browser /prefs router, for external clients ----------

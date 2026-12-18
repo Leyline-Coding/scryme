@@ -1,0 +1,24 @@
+{% macro render(
+  points,
+  windowed=None,
+  total_months=None
+) %}
+<div class="flex items-end gap-1 h-32">
+  {% for p in points %}
+  <div class="group relative h-full w-full flex items-end">
+    <div class="flex-1 bg-accent rounded-t hover:opacity-80 min-h-[2px] z-10"
+          style="height: {{ p.y }}%"
+          aria-describedby="{{p.x | lower | replace(' ', '-')}}-tooltip"></div>
+    <span id="{{p.x | lower | replace(' ', '-')}}-tooltip"
+      class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20
+      rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 text-center
+      transition group-hover:opacity-100" role="tooltip">
+      {{p.tooltip}}</span>
+    </span>
+  </div>
+  {% endfor %}
+</div>
+<div class="mt-1 flex justify-between text-xs text-muted">
+  {{ caller() }}
+</div>
+{% endmacro %}

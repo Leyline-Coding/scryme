@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.brackets import BRACKET_LABELS, estimate_bracket, normalize_bracket
 from src.collection_edit import add_or_increment
 from src.config import get_settings
-from src.currency import fx, get_currency, unit_price
+from src.currency import get_currency, unit_price
 from src.db import get_session
 from src.deck_builder import BuildError, build_commander_deck, owned_commanders
 from src.deck_card import quickswap_deck_card
@@ -41,6 +41,7 @@ from src.decks import (
     add_card_to_deck,
     apply_deck_card_edit,
     checkout_deck,
+    checkout_deck_version,
     create_deck,
     deck_coverage,
     deck_printings,
@@ -53,10 +54,12 @@ from src.decks import (
     resolve_ownership_rows,
     resync_printings,
 )
+from src.fx import rate
 from src.llm import get_config
 from src.locations import find_or_create_grouped_locations, find_or_create_locations
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location, Sleeve
 from src.pricing import get_price_source, resolve_prices
+from src.routes.search import SORT_OPTIONS, _display_prefs
 from src.scryfall.images import ImageCache
 from src.scryfall.mapping import image_url as cdn_image_url
 from src.share import DECK, just_minted_token, links_for, revoke_links_for
@@ -329,26 +332,24 @@ async def view_deck(
 
     # Check if this is an HTMX request for just the deck boards partial
     is_htmx = request.headers.get("HX-Request") == "true"
+    ctx = {
+        "cov": coverage,
+        "deck": deck,
+        "sort_by": sort_by,
+        "sort_dir": sort_dir,
+        "sort_options": SORT_OPTIONS,
+        "read_only": get_settings().read_only,
+        "fx_rate": rate(currency) or 1.0,
+         "prefs": _display_prefs(request),
+    }
+
     if is_htmx:
-        return templates.TemplateResponse(
-            request,
-            "_deck_boards.html",
-            {
-                "cov": coverage,
-                "deck": deck,
-                "sort_by": sort_by,
-                "sort_dir": sort_dir,
-                "read_only": get_settings().read_only,
-                "fx_rate": fx.rate(currency)
-            },
-        )
+        return templates.TemplateResponse(request, "_deck_boards.html", ctx)
 
     return templates.TemplateResponse(
         request,
         "deck_detail.html",
         {
-            "cov": coverage,
-            "deck": deck,
             "formats": LEGALITY_FORMATS,
             "versions": await list_versions(session, deck_id),
             "images": await _deck_images(session, deck),
@@ -356,16 +357,16 @@ async def view_deck(
             "bracket_labels": BRACKET_LABELS,
             "stats": await deck_stats(session, deck, currency, source),
             "export_formats": EXPORT_FORMATS,
-            "fx_rate": fx.rate(currency),
-            "read_only": get_settings().read_only,
             "share_kind": DECK,
             "share_target": deck.id,
             "share_links": await links_for(session, DECK, deck.id),
             "share_new": await just_minted_token(session, DECK, deck.id, shared),
             "ai_ready": (await get_config(session)).ready,
             "locations": locations,
-            "sort_by": sort_by,
-            "sort_dir": sort_dir,
+            "grouped_locations": await find_or_create_grouped_locations(
+              session, binders=True, boxes=True, decks=False
+            ),
+            **ctx
         },
     )
 
@@ -783,6 +784,25 @@ async def delete_deck_version(
     return RedirectResponse(url=f"/decks/{int(deck_id)}", status_code=303)
 
 
+@router.post("/decks/{deck_id}/versions/{version_id}/restore")
+async def restore_deck_version(
+    deck_id: int, version_id: int, session: AsyncSession = Depends(get_session)
+) -> RedirectResponse:
+    """Restore a deck to the state it was in at a saved version."""
+    _guard_writable()
+    deck = await session.get(Deck, deck_id)
+    if deck is None:
+        raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
+
+    version = await session.get(DeckVersion, version_id)
+    if version is None or version.deck_id != deck_id:
+        raise HTTPException(status_code=404, detail="Version not found.")
+
+    await checkout_deck_version(session, deck, version)
+
+    return RedirectResponse(url=f"/decks/{deck.id}", status_code=303)
+
+
 async def _diff_source(session: AsyncSession, deck: Deck, src: str):
     """Resolve a diff source — the literal ``current`` or a version id — to (label, cards)."""
     if src == _CURRENT:
@@ -814,8 +834,11 @@ async def deck_diff_view(
         raise HTTPException(status_code=404, detail="Version not found.")
     return templates.TemplateResponse(
         request, "deck_diff.html",
-        {"deck": deck, "versions": versions, "a": a, "b": b,
-         "a_label": src_a[0], "b_label": src_b[0], "diff": diff_cards(src_a[1], src_b[1])},
+        {
+            "deck": deck, "versions": versions, "a": a, "b": b,
+            "a_label": src_a[0], "b_label": src_b[0],
+            "diff": await diff_cards(session, src_a[1], src_b[1])
+        },
     )
 
 
@@ -915,33 +938,6 @@ async def deck_deconstruct(
     return RedirectResponse(url=f"/decks/{deck.id}", status_code=303)
 
 
-@router.get("/decks/{deck_id}/deconstruct", response_class=HTMLResponse)
-async def deconstruct_form(
-    request: Request,
-    deck_id: int,
-    session: AsyncSession = Depends(get_session),
-) -> HTMLResponse:
-    """Show the deconstruction form for a deck."""
-    _guard_writable()
-    deck = await session.get(Deck, deck_id)
-    if deck is None:
-        raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
-
-    # Get locations for the location picker
-    grouped_locations = await find_or_create_grouped_locations(
-        session, binders=True, boxes=True, decks=False
-    )
-
-    return templates.TemplateResponse(
-        request,
-        "deck_deconstruct.html",
-        {
-            "deck": deck,
-            "grouped_locations": grouped_locations,
-        },
-    )
-
-
 @router.post("/decks/{deck_id}/update-description", response_class=HTMLResponse)
 async def update_deck_description(
     deck_id: int,
@@ -959,8 +955,6 @@ async def update_deck_description(
     deck.description = description or None
     await session.commit()
     return html.escape(deck.description or "")
-
-
 
 
 @router.post("/decks/{deck_id}/set-commander")

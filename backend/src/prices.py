@@ -11,6 +11,7 @@ import random
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+import structlog
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +26,7 @@ from src.models import (
     WishlistItem,
 )
 
+log = structlog.get_logger()
 
 def _f(value) -> float:
     try:
@@ -63,13 +65,26 @@ async def _add_tracked_points(session: AsyncSession, points: dict) -> None:
             points[sid] = usd
 
 
-async def snapshot_prices(session: AsyncSession) -> PriceSnapshot | None:
+async def snapshot_prices(
+    session: AsyncSession,
+    maximum_per_24_hours:int|None=None,
+) -> PriceSnapshot | None:
     """Capture a price snapshot of the owned collection. Returns None if nothing is owned.
 
     Records a per-card USD point for each owned printing *and* each tracked (wishlist / price-watch)
     printing, so their card pages can show a price history (#233). The snapshot's total/card_count
     stay owned-only — the collection's value is unchanged.
     """
+    if(maximum_per_24_hours is not None):
+        # In reality we check over the last 23 hours instead of 24 hours to avoid race conditions
+        snapshots_in_last_23_hours = await session.scalar(
+            select(func.count(PriceSnapshot.id))
+            .where(PriceSnapshot.captured_at >= datetime.now(UTC) - timedelta(hours=23))
+        )
+        if(snapshots_in_last_23_hours and snapshots_in_last_23_hours >= maximum_per_24_hours):
+            log.warn("price.snapshot.24h.maximum.exceeded")
+            return None
+
     rows = (
         await session.execute(
             select(
@@ -145,10 +160,10 @@ async def seed_price_history(session: AsyncSession, months: int = 24, seed: int 
     return len(snaps)
 
 
-async def take_snapshot() -> PriceSnapshot | None:
+async def take_snapshot(maximum_per_24_hours:int|None=None) -> PriceSnapshot | None:
     """Open a session and capture a snapshot (used by the scheduler and CLI)."""
     async with SessionLocal() as session:
-        return await snapshot_prices(session)
+        return await snapshot_prices(session, maximum_per_24_hours)
 
 
 # Value-over-time chart ranges offered in the UI: (label, days-back or None for all-time).

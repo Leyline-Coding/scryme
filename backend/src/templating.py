@@ -24,7 +24,8 @@ def _inject_prefs(request) -> dict:
     state = getattr(request, "state", None)
     prefs = getattr(state, "prefs", None)
     if prefs is None:
-        return {"theme_prefs": None, "prefs_writable": False, "theme_authoritative": False}
+        return {"theme_prefs": None, "prefs_writable": False, "theme_authoritative": False,
+                 'currency': 'USD'}
     appearance = {
         "mode": prefs.mode, "palette": prefs.palette, "accent": prefs.accent,
         "foil_speed": prefs.foil_speed, "spin": prefs.spin, "spin_speed": prefs.spin_speed,
@@ -41,7 +42,8 @@ def _inject_prefs(request) -> dict:
 def currency_filter(value:float, currency="USD", locale="en_US"):
     if value is None:
         return ""
-    return format_currency(value, currency, locale=locale)
+    # Babel only knows upper-case ISO codes; ours are stored lower-case ("usd", "cad").
+    return format_currency(value, str(currency).upper(), locale=locale)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[_inject_prefs])
 

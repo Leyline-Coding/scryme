@@ -195,26 +195,21 @@
           ) }}
           {% endif %}
         </span>
-        <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0">
+        <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0" x-show="scope=='all'" x-cloak>
           <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.max(1, quick_counter - 1)" :disabled="quick_counter <= 1">−</button>
           <span class="px-1 tabular-nums" x-text="quick_counter">1</span>
           <button type="button" title="Add one" class="px-2 py-1 hover:bg-surface-3" @click="quick_counter = Math.min(99, quick_counter + 1)" :disabled="quick_counter >= 99">+</button>
         </span>
-        <button type="button" id="bulk-wishlist-btn" onclick="bulkSubmit('wishlist')" :class="scope=='all' ? '' : 'hidden'"
+        <button type="button" id="bulk-wishlist-btn" @click="bulkSubmit('wishlist')" x-show="scope=='all'" x-cloak
           class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
-        <button type="button" id="bulk-add-btn" onclick="bulkSubmit('add')" :class="scope=='all' ? '' : 'hidden'"
+        <button type="button" id="bulk-add-btn" @click="bulkSubmit('add')" x-show="scope=='all'" x-cloak
           class="rounded-full bg-accent text-accent-fg px-2.5 py-1">+<span x-text="quick_counter">1</span> to collection</button>
-        {% if trade_pools %}
-        {# Staging needs a side as well as a pool (#331), so the pool is a picker and the two
-          buttons say which way the cards are moving. #}
-        <select name="pool_id" id="bulk-trade-pool" class="rounded-full bg-bg px-2 py-1 border border-edge hover:border-accent">
-          {% for tp in trade_pools %}<option value="{{ tp.id }}">{{ tp.name }}</option>{% endfor %}
-        </select>
-        <button type="button" onclick="bulkSubmit('trade_out')"
-          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Give <span x-text="quick_counter">1</span></button>
-        <button type="button" onclick="bulkSubmit('trade_in')"
-          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Get <span x-text="quick_counter">1</span></button>
-        {% endif %}
+        {{ trade_select.render(
+            trade_pools,
+            id="trade_selector",
+            label_style="rounded-full bg-bg px-2.5 py-1 text-sm font-medium border border-edge hover:border-accent",
+            on_change_callback="bulkSubmit(document.getElementById('trade_selector').value)"
+          ) }}
       </div>
     </div>
     <div class="hidden sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2">

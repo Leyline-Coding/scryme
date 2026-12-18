@@ -174,7 +174,7 @@ async def test_proxy_cards_sources_lands_and_expansion(session):
     cards = await _seed_cards(session)
 
     cov = DeckCoverage(
-        deck=None,
+        deck=None, # type: ignore
         main=[
             row(cards["Lightning BoltLEA"], 1, 0, 0, proxy=True),# flagged, unowned
             row(cards["Lightning BoltMH2"], 4, 1, 1),  # 3 missing
@@ -239,10 +239,9 @@ async def test_resolution_prefers_playable_over_newer_variant(session):
     assert str(deck.cards[0].scryfall_id) == str(cards["CMM"].scryfall_id)
 
 
-#@pytest.mark.asyncio
-@pytest.mark.skip(reason="Use case not understood")
+@pytest.mark.asyncio
 async def test_legality_by_oracle_ignores_nonplayable_printing(session):
-    _oracle, cards = await _seed_signet(session)
+    _, cards = await _seed_signet(session)
     deck = await create_deck(session, "C", "1 Boros Signet")
     # Force the line onto the non-playable printing (as pre-fix data / a manual pick would).
     deck.cards[0].scryfall_id = cards["AART"].scryfall_id
@@ -251,7 +250,8 @@ async def test_legality_by_oracle_ignores_nonplayable_printing(session):
     # Legality follows the card (oracle), not the printing -> still legal.
     assert cov.illegal_count == 0 and cov.is_legal
     # ...but the row still shows the chosen printing for display (set codes are stored lowercased).
-    assert cov.main[0].set_code == "aart"
+    assert cov.main[0].scryfall_card is not None
+    assert cov.main[0].scryfall_card.set_code == "aart"
 
 
 @pytest.mark.asyncio

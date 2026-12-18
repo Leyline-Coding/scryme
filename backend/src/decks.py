@@ -713,10 +713,19 @@ async def deck_coverage(
         else:
             stack_coverage = stack_coverages.get(c.id)
 
+        if(not c.scryfall_id):
+            scryfall_card = None
+        else:
+            scryfall_card = cards[
+                uuid.UUID(c.scryfall_id)
+                if type(c.scryfall_id) is str
+                else c.scryfall_id
+            ]
+
         row = CardRow(
             name=c.name,
             card_id=c.id,
-            scryfall_card=cards[c.scryfall_id] if c.scryfall_id else None,
+            scryfall_card=scryfall_card,
             board=c.board,
             quantity=c.quantity,
             stack_coverage=stack_coverage,

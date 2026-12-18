@@ -30,8 +30,8 @@
   {% if pools %}
   <ul class="space-y-2 mb-3">
     {% for p in pools %}
-    <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3">
-
+    <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 cursor-pointer" 
+        x-data="{url: '/trade/pool/{{ p.pool.id }}'}" @click="window.location.href = url">
       <div class="flex-1">
         <a href="/trade/pool/{{ p.pool.id }}" class="flex-1 min-w-0 truncate font-medium hover:text-accent">
           {{ p.pool.name }}{% if p.pool.partner %}<span class="text-muted font-normal"> with {{ p.pool.partner }}</span>{% endif %}
@@ -49,7 +49,7 @@
       </div>
       {% if not read_only %}
       <form method="post" action="/trade/pool/{{ p.pool.id }}/delete" class="shrink-0"
-            onsubmit="return confirm('Discard this trade? Your collection is not changed.')">
+            onsubmit="return confirm('Discard this trade? Your collection is not changed.')" @click.stop="">
         <button type="submit" class="text-muted hover:text-rose-500 tap" title="Discard"><i class="fa-solid fa-trash"></i></button>
       </form>
       {% endif %}

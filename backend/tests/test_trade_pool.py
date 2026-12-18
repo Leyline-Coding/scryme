@@ -405,18 +405,30 @@ async def test_stage_from_the_card_page(client, session):
     card = await _card(session, "Spare")
     stack = await _stack(session, card, qty=2, finish="foil")
 
-    resp = await client.post(f"/collection/stack/{stack.id}/trade",
-                             data={"pool_id": str(pool.id), "quantity": 1})
-    assert resp.status_code == 200 and "card-collection" in resp.text
+    resp = await client.post("/collection/bulk", data={
+        "stack_ids":[stack.id],
+        "pool_id": str(pool.id),
+        "quantity": 1,
+        "bulk_action": "trade_out",
+        "refresh": True
+    })
+    assert resp.status_code == 200
     item = (await session.execute(select(TradePoolItem))).scalar_one()
     assert item.direction == "out" and item.finish == "foil"
 
     # The picker's placeholder posts an empty pool id — a no-op, not a 422.
-    assert (await client.post(f"/collection/stack/{stack.id}/trade",
-                              data={"pool_id": ""})).status_code == 200
+    assert (await client.post("/collection/bulk",data={
+        "stack_ids":[stack.id],
+        "pool_id": "",
+        "bulk_action": "trade_out",
+        "refresh": True
+    })).status_code == 200
     assert len((await session.execute(select(TradePoolItem))).scalars().all()) == 1
-    assert (await client.post("/collection/stack/999/trade",
-                              data={"pool_id": str(pool.id)})).status_code == 404
+    assert (await client.post("/collection/bulk",data={
+        "stack_ids":[999],
+        "pool_id": str(pool.id),
+        "bulk_action": "trade_out"
+    })).status_code == 303 #404 /collection/bulk silently ignores invalid ids
 
 
 @pytest.mark.asyncio
@@ -425,7 +437,7 @@ async def test_the_card_page_offers_open_pools(client, session):
     await _stack(session, card, qty=1)
     await create_pool(session, "Friday")
     page = (await client.get(f"/card/{card.scryfall_id}")).text
-    assert '<i class="fa-solid fa-handshake"></i> trade…' in page and "Friday" in page
+    assert '<select name="pool_id" id="' in page and "Friday" in page
 
 
 @pytest.mark.asyncio

@@ -22,6 +22,8 @@ page marked *(compose)* through to the backend; for any other backend variable, 
 | `SCRYME_BACKUP_INTERVAL_HOURS` | `0` | Hours between scheduled backups to `SCRYME_BACKUP_DIR` (`0` disables scheduling) |
 | `SCRYME_BACKUP_KEEP` | `14` | How many on-disk backups to retain (older ones are pruned) |
 | `SCRYME_BACKUP_PASSPHRASE` | _(unset)_ | If set, scheduled/on-disk backups are [encrypted](../features/backup.md#encrypted-backups) with this passphrase (restore needs it) |
+| `SCRYME_SCANNER_ENABLED` | `true` | The [card scanner](../features/scanning.md) at `/scan`. `false` removes the page and its links, and scryme never downloads the scanner's models or catalog |
+| `SCRYME_SCANNER_REFRESH_MIN_HOURS` | `24` | Shortest gap between checks for a newer scanner catalog. Only matters once the scanner has been set up |
 | `SCRYME_API_TOKEN` | _(unset)_ | Password for the whole instance *(compose)*. If set, the web UI asks for it once on a `/login` page and the [JSON API](../development/api.md) requires it (`Authorization: Bearer …` / `X-API-Key`). Unset = anyone who can reach the port has full access. [Device tokens](../development/api.md#device-tokens-recommended) issued under Settings → Devices also gate the API |
 
 ## Security and network variables

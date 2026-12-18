@@ -314,6 +314,11 @@
        class="inline-block rounded-full bg-accent text-accent-fg px-6 py-3 font-medium hover:opacity-90">
       <i class="fa-solid fa-file-arrow-up"></i> Upload a collection
     </a>
+    {% if scanner_available() %}
+    <p class="mt-4 text-sm text-muted">
+      or <a href="/scan" class="underline hover:text-fg">scan cards with a camera</a>
+    </p>
+    {% endif %}
   </div>
   {% endif %}
 </section>

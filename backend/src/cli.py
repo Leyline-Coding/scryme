@@ -169,6 +169,21 @@ async def _sync_market_prices(force: bool) -> None:
         print("  (Card Kingdom empty? run `backfill-mtgjson-ids` once first.)")
 
 
+async def _sync_scanner_assets(force: bool) -> None:
+    from src.scanner_assets import ScannerAssetError, status, sync_scanner_assets
+
+    try:
+        result = await sync_scanner_assets(force=force)
+    except ScannerAssetError as exc:
+        raise SystemExit(f"Scanner assets not synced: {exc}") from exc
+    state = status()
+    if result.get("skipped"):
+        print("Scanner assets are up to date (checked recently; use --force to check again).")
+    else:
+        print(f"Synced scanner assets: {result['downloaded']} file(s) downloaded.")
+    print(f"  catalog version {state['catalog_version']}, {state['catalog_rows']} cards.")
+
+
 async def _refresh_sets() -> None:
     from src.db import SessionLocal
     from src.set_calendar import refresh_sets
@@ -277,6 +292,10 @@ def main() -> None:
                               help="Sync Card Kingdom (MTGJSON) + ManaPool prices (#231)")
     p_market.add_argument("--force", action="store_true", help="Ignore the daily cache guard")
 
+    p_scanner = sub.add_parser("sync-scanner-assets",
+                               help="Download or refresh the web scanner's models and catalog")
+    p_scanner.add_argument("--force", action="store_true", help="Check even if checked recently")
+
     p_backup = sub.add_parser("backup", help="Write a backup of your data to disk")
     p_backup.add_argument("--dir", help="Target directory (default: SCRYME_BACKUP_DIR)")
     p_backup.add_argument("--passphrase", help="Encrypt the backup with this passphrase")
@@ -305,6 +324,7 @@ def main() -> None:
         "refresh-sets": _refresh_sets,
         "backfill-mtgjson-ids": _backfill_mtgjson_ids,
         "sync-market-prices": lambda: _sync_market_prices(args.force),
+        "sync-scanner-assets": lambda: _sync_scanner_assets(args.force),
         "backup": lambda: _backup(args.dir, args.passphrase),
         "restore": lambda: _restore(args.file, args.apply, args.passphrase),
     }

@@ -9,7 +9,7 @@ from src import __version__
 from src.config import get_settings
 from src.markdown import render_markdown
 from src.sanitize import css_color, http_url
-from src.symbols import mana_symbols, set_symbol
+from src.symbols import finish_badge, mana_symbols, set_symbol
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -59,6 +59,10 @@ templates.env.filters["currency_filter"] = currency_filter
 # Render Scryfall {…} symbol tokens and set symbols via the vendored Mana/Keyrune fonts.
 templates.env.filters["mana"] = mana_symbols
 templates.env.globals["set_symbol"] = set_symbol
+
+# Scryme reusable badges
+templates.env.filters["finish_badge"] = finish_badge
+
 # True only in the desktop app (SCRYME_LAN_GUARD) — gates the "Share on LAN" affordance.
 templates.env.globals["lan_available"] = lambda: get_settings().lan_guard
 # Shown in the footer for quick reference.

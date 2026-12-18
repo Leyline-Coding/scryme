@@ -67,7 +67,27 @@ def set_symbol(set_code: str | None, rarity: str | None = None) -> Markup:
     rar = (rarity or "").lower()
     rar_cls = f" ss-{rar}" if rar in _RARITIES else ""
     label = escape(set_code.upper())
+    if(rarity):
+        label += ' • '+escape(rarity.upper())
     return Markup(
         f'<i class="ss ss-{code}{rar_cls}" role="img" '
         f'aria-label="{label} set symbol" title="{label}"></i>'
     )
+
+
+def finish_badge(value: str | None = "", return_default_value: bool = False) -> Markup:
+    """ Badge to show card finish inline. """
+    if value=='foil':
+        return Markup(
+            '<span class="rounded-full foil-chip px-2 py-0.5 font-semibold">✦ Foil</span>'
+        )
+    elif value=='etched':
+        return Markup(
+            '<span class="rounded-full etched-chip px-2 py-0.5 font-semibold">❖ Etched</span>'
+        )
+    elif value is None or not return_default_value:
+        return Markup("")
+    return Markup(value)
+
+
+

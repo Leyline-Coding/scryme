@@ -184,7 +184,7 @@
       <h2 class="text-sm font-semibold text-muted uppercase tracking-wide"><i class="fa-solid fa-chart-line"></i> Prices <a href="prices" class="ml-1 text-xs normal-case font-normal hover:text-fg">details →</a></h2>
       <p class="text-sm">
         {% if digest.delta >= 0 %}<span class="text-emerald-500 font-semibold">▲ + {{ (digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
-        {% else %}<span class="text-rose-500 font-semibold">▼ - {{ (-digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>{% endif %}
+        {% else %}<span class="text-rose-500 font-semibold">▼ − {{ (-digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>{% endif %}
         <span class="text-muted">({{ '{:+.1f}'.format(digest.pct) }}%)</span>
       </p>
     </div>
@@ -196,7 +196,7 @@
         <h3 class="text-xs font-semibold text-emerald-500 mb-1">▲ Gainers</h3>
         {% for m in digest.gainers[:5] %}
         <a href="/card/{{ m.scryfall_id }}" class="flex items-center justify-between gap-2 hover:text-accent">
-          <span class="truncate">{{ m.name }} <span class="text-[10px] text-muted uppercase">{{ m.set_code }}</span></span>
+          <span class="truncate">{{ m.name }} {{ set_symbol(m.set_code, m.rarity) }} {{ m.finish | finish_badge }}</span>
           <span class="text-emerald-500 shrink-0 tabular-nums">+ {{ (m.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
         </a>
         {% endfor %}
@@ -205,8 +205,8 @@
         <h3 class="text-xs font-semibold text-rose-500 mb-1">▼ Losers</h3>
         {% for m in digest.losers[:5] %}
         <a href="/card/{{ m.scryfall_id }}" class="flex items-center justify-between gap-2 hover:text-accent">
-          <span class="truncate">{{ m.name }} <span class="text-[10px] text-muted uppercase">{{ m.set_code }}</span></span>
-          <span class="text-rose-500 shrink-0 tabular-nums">- {{ (-m.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
+          <span class="truncate">{{ m.name }} {{ set_symbol(m.set_code, m.rarity) }} {{ m.finish | finish_badge }}</span>
+          <span class="text-rose-500 shrink-0 tabular-nums">− {{ ((m.delta*cur.usd_to_cur_rate) | abs) | currency_filter(currency) }}</span>
         </a>
         {% endfor %}
       </div>

@@ -42,7 +42,7 @@ from src.models import Card, CollectionCard
 from src.routes.validators import ValidCondition, ValidFinish, ValidLanguage
 from src.tags import modify_stacks_tag
 from src.templating import templates
-from src.trade_pool import open_pools, stage_stack, trade_pool_in, trade_pool_out
+from src.trade_pool import open_pools, trade_pool_in, trade_pool_out
 from src.wishlist import add_to_wishlist
 
 router = APIRouter(tags=["collection"])
@@ -301,28 +301,6 @@ async def locate_collection_stack(
     return await _collection_partial(request, session, scryfall_id)
 
 
-@router.post("/collection/stack/{stack_id}/trade", response_class=HTMLResponse)
-async def stage_stack_for_trade(
-    request: Request,
-    stack_id: int,
-    pool_id: str = Form(""),
-    quantity: int = Form(1),
-    session: AsyncSession = Depends(get_session),
-) -> HTMLResponse:
-    """Stage this exact copy into a trade pool (#331). The collection is not changed — staging is
-    a proposal, and only the commit in #332 moves anything.
-
-    An empty ``pool_id`` is the picker's own placeholder and is a no-op, not an error.
-    """
-    _guard_writable()
-    stack = await session.get(CollectionCard, stack_id)
-    if stack is None:
-        raise HTTPException(status_code=404, detail=_STACK_NOT_FOUND)
-    if pool_id.strip().isdigit():
-        await stage_stack(session, int(pool_id), stack_id, quantity)
-    return await _collection_partial(request, session, stack.scryfall_id)
-
-
 @router.post("/collection/stack/{stack_id}/grade", response_class=HTMLResponse)
 async def grade_stack(
     request: Request,
@@ -481,6 +459,7 @@ async def bulk(
     tag: str = Form(""),
     bulk_location_id: int = Form(default=None),
     pool_id: str = Form(""),
+    quantity: int = Form(default=1),
     q: str = Form(""),
     scope: str = Form("collection"),
     sort: str = Form("name"),
@@ -512,7 +491,7 @@ async def bulk(
                 session, stack_ids=stack_ids, location_id=bulk_location_id
             )
         elif bulk_action == "trade_out" and pool_id.strip().isdigit():
-            await trade_pool_out(session, int(pool_id), stack_ids=stack_ids)
+            await trade_pool_out(session, int(pool_id), stack_ids=stack_ids, quantity=quantity)
     if(refresh):
         return Response(status_code=200, headers={"HX-Refresh": "true"})
     params = urlencode({"q": q, "scope": scope, "sort": sort, "dir": dir})

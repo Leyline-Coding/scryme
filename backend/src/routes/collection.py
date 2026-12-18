@@ -31,6 +31,7 @@ from src.collection_edit import (
     pull_stack_from_existing_stack,
     remove_copies,
     scryfall_ids_to_stack_ids,
+    stack_ids_to_scryfall_ids,
 )
 from src.config import get_settings
 from src.db import get_session
@@ -391,7 +392,7 @@ async def purchase_modal(
         from src.config import get_settings
         currency = get_settings().default_currency or "usd"
 
-    rate = fx_rate(currency)
+    rate = fx_rate(currency) or 1.0
 
     return templates.TemplateResponse(
         request,
@@ -428,7 +429,7 @@ async def update_purchase_info(
     # Convert the purchase price from localized currency back to USD
     converted_price = purchase_price
     if purchase_price is not None:
-        rate = fx_rate(currency.lower())
+        rate = fx_rate(currency.lower()) or 1.0
         converted_price = purchase_price / (rate if rate else 1.0)
 
     # Update the stack with new purchase information
@@ -467,11 +468,13 @@ async def bulk(
     dir: str = Form("asc"),
     refresh: bool = Form(False),
     session: AsyncSession = Depends(get_session),
-) -> RedirectResponse:
+) -> Response:
     _guard_writable()
-    ## When scryfall_ids are passed, convert these to stack ids first. The difference betwee a
+    ## When scryfall_ids are passed, convert these to stack ids first. The difference between a
     ## scryfall_id and a stack ID is that scryfall_id can match multiple stacks with the same
     ## scryfall_id but other different prooperties, such as finish, location, etc.
+    if len(scryfall_ids) == 0 and stack_ids:
+        scryfall_ids += (await stack_ids_to_scryfall_ids(session, stack_ids))
     if scryfall_ids:
         if bulk_action == "add":
             await bulk_add_to_collection(session, scryfall_ids, 1)
@@ -481,7 +484,8 @@ async def bulk(
                 await add_to_wishlist(session, sid, quantity=1)
         elif bulk_action == "trade_in" and pool_id.strip().isdigit():
             await trade_pool_in(session, int(pool_id), scryfall_ids=scryfall_ids)
-        stack_ids += (await scryfall_ids_to_stack_ids(session, scryfall_ids))
+        if len(stack_ids) == 0:
+            stack_ids += (await scryfall_ids_to_stack_ids(session, scryfall_ids))
     if stack_ids:
         if bulk_action == "tag" and tag.strip():
             await modify_stacks_tag(session, stack_ids=stack_ids, tag=tag)

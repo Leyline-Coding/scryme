@@ -1,8 +1,42 @@
 {% extends "base.html" %}
+{% import "forms/select_field.html" as select_field %}
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
-<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{ preferedLang: {{prefs.lang | tojson | forceescape}}, ai: {{ (true if nl else false) | tojson | forceescape }}, dir: {{ dir | tojson | forceescape }}, scope: {{ scope | tojson | forceescape }}, sidebarOpen: false}">
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{
+  preferredLang: {{prefs.lang | tojson | forceescape}}, 
+  ai: {{ (true if nl else false) | tojson | forceescape }},
+  dir: {{ dir | tojson | forceescape }},
+  scope: {{ scope | tojson | forceescape }},
+  sidebarOpen: false, 
+  columns: JSON.parse(localStorage.getItem('search_columns')) || {
+    name: true,
+    mv: false,
+    power: false,
+    toughness: false,
+    set: true,
+    number: false,
+    rarity: false,
+    released: false,
+    location: true,
+    quantity: true,
+    finish: false,
+    language: false,
+    added: false,
+    purchase_price: false,
+    price: true,
+    pl_value: false,
+    pl_pct: false,
+  },
+  grid_elements: JSON.parse(localStorage.getItem('search_grid_elements')) || {
+    location: true,
+    finish: true,
+    quantity: true,
+    language: false,
+  }
+}"
+x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
+$watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
   <header class="flex flex-wrap items-center gap-3 mb-3">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
@@ -63,17 +97,76 @@
           </div>
           <input type="hidden" name="dir" :value='dir'>
           <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent" 
-            @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => $el.form.requestSubmit())">
+            @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => {
+              document.querySelector('#live-search input[name=dir]').value = dir;
+              document.querySelector('#live-search').requestSubmit();
+            })">
             <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
           </button>
-          <select name="sort" title="Sort by" class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent">
-            <option value="name" {% if sort == 'name' %}selected{% endif %}>Name</option>
-            <option value="mv" {% if sort == 'mv' %}selected{% endif %}>Mana value</option>
-            <option value="price" {% if sort == 'price' %}selected{% endif %}>Price (USD)</option>
-            <option value="set" {% if sort == 'set' %}selected{% endif %}>Set</option>
-            <option value="rarity" {% if sort == 'rarity' %}selected{% endif %}>Rarity</option>
-            <option value="released" {% if sort == 'released' %}selected{% endif %}>Released</option>
-          </select>
+          
+          {# Group the options by their group attribute #}
+          {% set grouped_options = {} %}
+          {% for option in sort_options %}
+            {% if option.group %}
+              {% if grouped_options[option.group] is not defined %}
+                {% set _ = grouped_options.update({option.group: []}) %}
+              {% endif %}
+              {% set _ = grouped_options[option.group].append(option) %}
+            {% else %}
+              {% if grouped_options['Basic Attributes'] is not defined %}
+                {% set _ = grouped_options.update({'Basic Attributes': []}) %}
+              {% endif %}
+              {% set _ = grouped_options['Basic Attributes'].append(option) %}
+            {% endif %}
+          {% endfor %}
+          
+          {% call select_field.render(
+            identifier="sort_selector",
+            field_name="sort",
+            label=(sort_options | selectattr('key', 'equalto', sort) | first).label,
+            value=sort,
+            selection_sets_label=True,
+            label_style="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent",
+            title="Sort by"
+          )%}
+            {% for group_name, options in grouped_options.items() %}
+              <div class="px-3 py-1.5 text-xs font-semibold text-muted uppercase tracking-wide [&:not(:first-child)]:border-t [&:not(:first-child)]:border-edge [&:not(:first-child)]:mt-1 [&:not(:first-child)]:pt-1">Sort by {{ group_name }}</div>
+              {% for option in options %}
+              <button type="button" @click="sort_selector = false; document.getElementById('sort_selector').value = '{{option.key}}'; label_content = {{ option.label | tojson | forceescape }}; document.querySelector('#live-search').requestSubmit()" class="block w-full text-left px-3 py-1.5 {%if option.key==sort%}bg-surface-2 {%endif%}hover:bg-surface-3">
+                {{ option.label }}
+              </button>
+              {% endfor %}
+            {% endfor %}
+          {% endcall %}
+
+          {# Combination options #}
+          <span hx-ignore>
+          {% set comb_options = [
+            {'key': 'combined_oracle', 'label': 'Oracles'},
+            {'key': 'combined_printing', 'label': 'Printings'},
+            {'key': 'distinct', 'label': 'Distinct Stacks'},
+          ] %}
+
+          {# Combination dropdown #}
+          {% call select_field.render(
+            identifier="combined_by_selector",
+            field_name="combined_by",
+            label=(comb_options | selectattr('key', 'equalto', combined_by) | first).label,
+            value=combined_by,
+            selection_sets_label=True,
+            label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+            title="Combined by",
+          )%}
+            {% for option in comb_options %}
+            <button type="button" @click="open = false; label_content = {{ option.label | tojson | forceescape}}, setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
+              document.querySelector('#live-search').requestSubmit()"
+              class="block w-full text-left px-3 py-1.5 {%if combined_by==option.key%}bg-surface-2 {%endif%}hover:bg-surface-3">
+              {{ option.label }}
+            </button>
+            {% endfor %}
+          {% endcall %}
+          </span>
+
           <button class="rounded-full bg-surface border border-edge px-3 py-1.5 md:hidden" @click="sidebarOpen = true">
             <i class="fa-solid fa-sliders"></i>
           </button>
@@ -127,9 +220,6 @@
       var input = document.querySelector('input[name=q]');
       if (input) input.dispatchEvent(new Event('change', { bubbles: true }));  // re-run the search
     }
-    function setView(v) { setCookiePref("scryme_view", v); }
-    function setPageSize(n) { setCookiePref("scryme_page_size", n); }
-    function setInfinite(on) { setCookiePref("scryme_infinite", on ? "1" : "0"); }
     function exportMenu() {
       return {
         open: false,
@@ -229,7 +319,7 @@
 
 <script>
   function bulkChecked() {
-    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked');
+    return document.querySelectorAll('#results input[name="scryfall_ids"]:checked, #results input[name="stack_ids"]:checked');
   }
   function bulkCount() {
     var n = bulkChecked().length;
@@ -250,11 +340,13 @@
     bulkCount();
   }
   function bulkSelectAll() {
-    const checkboxes = document.querySelectorAll('#results input[name="scryfall_ids"]');
-    checkboxes.forEach(function (cb) {
-      cb.checked = true;
-    });
-    bulkCount();
+    for (const name of ["scryfall_ids", "stack_ids"]) {
+      const checkboxes = document.querySelectorAll('#results input[name="'+name+'"]');
+      checkboxes.forEach(function (cb) {
+        cb.checked = true;
+      });
+      bulkCount();
+    }
   }
   function bulkSubmit(action) {
     var f = document.getElementById('bulkform');
@@ -292,11 +384,13 @@
       e.stopPropagation();
       
       // Find the checkbox within this card
-      const checkbox = cardElement.querySelector('input[name="scryfall_ids"]');
-      if (checkbox) {
-        // Toggle the checkbox
-        checkbox.checked = !checkbox.checked;
-        bulkCount();
+      for (const name of ["scryfall_ids", "stack_ids"]) {
+        const checkbox = cardElement.querySelector('input[name="'+name+'"]');
+        if (checkbox) {
+          // Toggle the checkbox
+          checkbox.checked = !checkbox.checked;
+          bulkCount();
+        }
       }
     }
   });

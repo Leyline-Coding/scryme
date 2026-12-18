@@ -329,8 +329,8 @@
 
 .card-grid > div:hover .tags,
 .card-grid > div:focus-within .tags,
-.card-grid > div:hover .tags,
-.card-grid > div:focus-within .tags {
+.card-grid > div:hover div.right-1,
+.card-grid > div:focus-within div.right-1 {
   opacity: 0.3;
   transition: opacity 0.2s ease;
 }

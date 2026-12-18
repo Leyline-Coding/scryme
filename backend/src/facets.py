@@ -162,13 +162,19 @@ def _set_year_legal_finish_groups(
 
 
 async def compute_facets(
-    session: AsyncSession, query: str, scope: SearchScope, facet_row_cap: int = 4000
+    session: AsyncSession,
+    query: str,
+    scope: SearchScope,
+    facet_row_cap: int = 4000,
+    combined_by: str = 'combined_printing',
 ) -> list[FacetGroup]:
     """Facet groups for the result set of (query, scope). Raises SearchError on a bad query."""
-    base = build_search(query, scope)
+    base = build_search(query, scope, combined_by=combined_by)
     rows = (
         await session.execute(
-            base.options(
+            select(Card)
+            .where(Card.scryfall_id.in_(base.with_only_columns(Card.scryfall_id).order_by(None)))
+            .options(
                 load_only(
                     Card.rarity, Card.colors, Card.type_line, Card.set_code, Card.set_name,
                     Card.released_at, Card.legalities,

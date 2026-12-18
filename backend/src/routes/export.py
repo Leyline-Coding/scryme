@@ -19,7 +19,7 @@ import io
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -27,7 +27,7 @@ from src.db import get_session
 from src.locations import get_location_name
 from src.models import Card, CollectionCard, Location
 from src.search import SearchError, SearchScope
-from src.search.engine import DEFAULT_SORT, SORT_KEYS, _owned_quantities, build_search
+from src.search.engine import DEFAULT_SORT, SORT_KEYS, build_search
 
 router = APIRouter(tags=["export"])
 
@@ -110,6 +110,7 @@ async def export(
     dir: str = "asc",
     fmt: str = "csv",
     session: AsyncSession = Depends(get_session),
+    combined_by: str = "combined_printing",
 ) -> StreamingResponse:
     if fmt not in FORMATS:
         fmt = "csv"
@@ -119,14 +120,26 @@ async def export(
     filename, media_type = FORMATS[fmt]
 
     try:
-        base = build_search(q, scope_enum, sort=sort, descending=descending)
+        base = build_search(
+            q,
+            scope_enum,
+            sort=sort,
+            descending=descending,
+            combined_by=combined_by
+        )
     except SearchError:
         # An invalid query exports nothing rather than 500ing the download.
-        base = build_search("", scope_enum, sort=sort, descending=descending).where(False)
+        base = build_search(
+            "",
+            scope_enum,
+            sort=sort,
+            descending=descending,
+            combined_by=combined_by
+        ).where(false())
 
     if fmt == "manabox":
         # Only owned stacks become ManaBox rows; intersect the search with what's owned.
-        ids = select(base.subquery().c.scryfall_id)
+        ids = base.with_only_columns(Card.scryfall_id).order_by(None)
         rows = (
             await session.execute(
                 select(CollectionCard, Card, Location)
@@ -142,16 +155,33 @@ async def export(
             for r in rows
         ])
     else:
-        cards = list(
-            (
-                await session.execute(
-                    base.options(load_only(*_CARD_EXPORT_COLS, raiseload=True)).limit(MAX_EXPORT)
+
+        ids = base.subquery()
+        stmt = select(Card)
+        if(combined_by=="combined_oracle"):
+            stmt = stmt.where(Card.oracle_id.in_(select(ids.c.oracle_id)))
+        elif(combined_by=="combined_printing"):
+            stmt = stmt.where(Card.scryfall_id.in_(select(ids.c.scryfall_id)))
+        else:
+            stmt = stmt.where(Card.scryfall_id.in_(select(ids.c.scryfall_id).distinct()))
+        stmt = (
+            stmt
+            .options(
+                load_only(
+                    *_CARD_EXPORT_COLS,
+                    raiseload=True,
                 )
             )
-            .scalars()
-            .all()
+            .limit(MAX_EXPORT)
         )
-        qmap = await _owned_quantities(session, [c.scryfall_id for c in cards])
+        cards = list((await session.execute(stmt)).scalars().all())
+
+        rows = await session.execute(
+            select(CollectionCard.scryfall_id, func.sum(CollectionCard.quantity))
+            .where(CollectionCard.scryfall_id.in_([c.scryfall_id for c in cards]))
+            .group_by(CollectionCard.scryfall_id)
+        )
+        qmap = {str(sid): int(qty) for sid, qty in rows.all()}
         content = _csv_stream(cards, qmap) if fmt == "csv" else _txt_stream(cards, qmap)
 
     return StreamingResponse(

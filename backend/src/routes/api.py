@@ -347,12 +347,30 @@ async def api_search(
                                   descending=(dir == "desc"))
     except SearchError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # TODO: Search function backwards compatible, but not upgraded to support
+    # searchnew aggregation
     cards = [
-        _card_out(c, result.quantities.get(str(c.scryfall_id), 0),
-                  result.tags.get(str(c.scryfall_id), []))
-        for c in result.cards
+        _card_out(
+            card = c,
+            quantity = sum([
+                cc.quantity
+                for _c ,ccs in result
+                if ccs and str(c.scryfall_id) == str(_c.scryfall_id)
+                for cc in ccs
+                if cc
+            ]),
+            tags = [
+                tag
+                for _c ,ccs in result
+                if ccs and str(c.scryfall_id) == str(_c.scryfall_id)
+                for cc in ccs
+                if cc and cc.tags
+                for tag in cc.tags
+            ]
+        )
+        for result in result.results for c,ccs in result
     ]
-    return SearchOut(total=result.total, page=result.page, page_size=result.page_size,
+    return SearchOut(total=result.row_count, page=result.page, page_size=result.page_size,
                      total_pages=result.total_pages, cards=cards)
 
 

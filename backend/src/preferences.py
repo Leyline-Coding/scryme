@@ -25,9 +25,9 @@ from src.pricing import normalize_source
 # price_source default to the operator env values, resolved at call time.
 _DEFAULTS: dict[str, Any] = {
     "search_filter": "", "movers": False, "view": "grid", "page_size": 60, "infinite": False,
-    "hist_currency": None, "mode": "dark", "palette": "trop-orange", "accent": "",
-    "foil_speed": 6, "spin": True, "spin_speed": 6, "card_size": 5, "facet_row_cap": 4000,
-    "lang": "en",
+    "combined_by": "distinct", "hist_currency": None, "mode": "dark", "palette": "trop-orange",
+    "accent": "", "foil_speed": 6, "spin": True, "spin_speed": 6, "card_size": 5,
+    "facet_row_cap": 4000, "lang": "en",
 }
 
 
@@ -42,6 +42,7 @@ class Prefs:
     view: str = "grid"
     page_size: int = 60
     infinite: bool = False
+    combined_by: str = "distinct"
     hist_currency: str | None = None
     show_sleeves: bool = True
     mode: str = "dark"
@@ -98,6 +99,8 @@ def _normalize_field(name: str, value: Any) -> Any:
         return normalize_currency(value)  # None when blank/invalid -> inherit currency
     if name == "view":
         return "list" if value == "list" else "grid"
+    if name == "combined_by":
+        return value if value in ['combined_oracle', 'combined_printing'] else 'distinct'
     if name == "page_size":
         return _clamp(value, 1, 500, 60)
     if name in ("foil_speed", "spin_speed"):
@@ -151,6 +154,9 @@ def _apply_cookies(prefs: Prefs, cookies: dict) -> Prefs:
         prefs.view = "list" if cookies["scryme_view"] == "list" else "grid"
     if "scryme_infinite" in cookies:
         prefs.infinite = cookies["scryme_infinite"] == "1"
+    if "scryme_combined_by" in cookies:
+        prefs.combined_by = cookies["scryme_combined_by"] if cookies["scryme_combined_by"] in [
+            'combined_oracle', 'combined_printing'] else 'distinct'
     if (hc := normalize_currency(cookies.get("scryme_hist_currency"))):
         prefs.hist_currency = hc
     try:
@@ -191,6 +197,7 @@ def sync_cookie_prefs_to_db(
     cookie_pref_mapping = {
         "page_size": ("scryme_page_size", int),
         "infinite": ("scryme_infinite", lambda x: x == "1"),
+        "combined_by": ("scryme_combined_by", str),
         "view": ("scryme_view", str),
     }
 

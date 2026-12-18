@@ -36,7 +36,7 @@ async def seeded(session):
 
 async def _ordered(session, **kwargs):
     result = await run_search(session, "", scope=SearchScope.ALL, page_size=100, **kwargs)
-    return [c.name for c in result.cards]
+    return [c.name for result in result.results for c,ccs in result]
 
 
 @pytest.mark.asyncio

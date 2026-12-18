@@ -63,6 +63,12 @@ async def scryfall_ids_to_stack_ids(session, scryfall_ids: Sequence[str | uuid.U
             )).scalars().all()
 
 
+async def stack_ids_to_scryfall_ids(session, stack_ids: Sequence[int]):
+    return (await session.execute(
+                select(CollectionCard.scryfall_id)
+                .where(CollectionCard.id.in_(stack_ids)).distinct()
+            )).scalars().all()
+
 
 async def add_or_increment(
     session: AsyncSession,

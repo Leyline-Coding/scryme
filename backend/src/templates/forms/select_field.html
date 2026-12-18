@@ -1,5 +1,8 @@
-{#To be functional, your buttons must have the following attributes
-  @click="open = false; selected = your_button_value;"
+{#To close the dialogue on action use the following attribute
+  @click="open = false;...
+  
+  If the dropdown represents a single choice managed by the hidden state, include
+  @click="selected = your_button_value;...
 
   To use selection_sets_label=True make sure your buttons have the following attributes
   ... @click="label_content = 'your_button_label'; icon = 'your_icon_class';" ...

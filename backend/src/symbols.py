@@ -165,3 +165,15 @@ def language_badge(value: str | None = "", show_system_language: bool = False) -
                   f'uppercase text-muted">{value}</span>')
 
 
+
+def pl_val(
+    value: float | int,
+    label: str,
+    font: str = "font-bold",
+) -> Markup:
+    if value > 0:
+         return Markup(f'<span class="text-green-500 {font} whitespace-nowrap">+ {label}</span>')
+    elif value < 0:
+        return Markup(f'<span class="text-red-500 {font} whitespace-nowrap">− {label}</span>')
+    else:
+        return Markup(f'<span>{label}</span>')

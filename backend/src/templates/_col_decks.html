@@ -44,7 +44,7 @@
         •
         <span>{{ count }} line{{ '' if count == 1 else 's' }}</span>
         •
-        <span title="Updated {{ updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ time.humanize_dt(updated_at, now) }}</span>
+        <span title="Updated {{ updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ updated_at | humanize }}</span>
         •
         <span>{{ value | currency_filter(currency) }}</span>
       </div>

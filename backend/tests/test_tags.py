@@ -67,13 +67,22 @@ async def test_tag_search_finds_and_excludes(session):
     b_c, b_cc = await _own(session, _card("Bbb", 2), finish="normal")
     await modify_stack_tag(session, a_cc.id, "trade")
 
-    hit = await run_search(session, "tag:trade", scope=SearchScope.COLLECTION)
-    assert [c.name for c in hit.cards] == ["Aaa"]
+    result = await run_search(session, "tag:trade", scope=SearchScope.COLLECTION)
+    assert [c.name for result in result.results for c,ccs in result]== ["Aaa"]
     # Tags are surfaced on the result for chip rendering.
-    assert hit.tags[str(a_c.scryfall_id)] == ["trade"]
+    tags = [
+        tag
+        for result in result.results
+        for c ,ccs in result
+        if ccs and str(c.scryfall_id) == str(a_c.scryfall_id)
+        for cc in ccs
+        if cc and cc.tags
+        for tag in cc.tags
+    ]
+    assert tags == ["trade"]
 
-    neg = await run_search(session, "-tag:trade", scope=SearchScope.COLLECTION)
-    assert [c.name for c in neg.cards] == ["Bbb"]
+    result = await run_search(session, "-tag:trade", scope=SearchScope.COLLECTION)
+    assert [c.name for result in result.results for c,_ in result] == ["Bbb"]
 
 
 @pytest.mark.asyncio

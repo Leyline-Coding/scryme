@@ -59,6 +59,7 @@ from src.llm import get_config
 from src.locations import find_or_create_grouped_locations, find_or_create_locations
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location, Sleeve
 from src.pricing import get_price_source, resolve_prices
+from src.routes.search import SORT_OPTIONS, _display_prefs
 from src.scryfall.images import ImageCache
 from src.scryfall.mapping import image_url as cdn_image_url
 from src.share import DECK, just_minted_token, links_for, revoke_links_for
@@ -331,26 +332,24 @@ async def view_deck(
 
     # Check if this is an HTMX request for just the deck boards partial
     is_htmx = request.headers.get("HX-Request") == "true"
+    ctx = {
+        "cov": coverage,
+        "deck": deck,
+        "sort_by": sort_by,
+        "sort_dir": sort_dir,
+        "sort_options": SORT_OPTIONS,
+        "read_only": get_settings().read_only,
+        "fx_rate": rate(currency) or 1.0,
+         "prefs": _display_prefs(request),
+    }
+
     if is_htmx:
-        return templates.TemplateResponse(
-            request,
-            "_deck_boards.html",
-            {
-                "cov": coverage,
-                "deck": deck,
-                "sort_by": sort_by,
-                "sort_dir": sort_dir,
-                "read_only": get_settings().read_only,
-                "fx_rate": rate(currency) or 1.0,
-            },
-        )
+        return templates.TemplateResponse(request, "_deck_boards.html", ctx)
 
     return templates.TemplateResponse(
         request,
         "deck_detail.html",
         {
-            "cov": coverage,
-            "deck": deck,
             "formats": LEGALITY_FORMATS,
             "versions": await list_versions(session, deck_id),
             "images": await _deck_images(session, deck),
@@ -358,19 +357,16 @@ async def view_deck(
             "bracket_labels": BRACKET_LABELS,
             "stats": await deck_stats(session, deck, currency, source),
             "export_formats": EXPORT_FORMATS,
-            "fx_rate": rate(currency) or 1.0,
-            "read_only": get_settings().read_only,
             "share_kind": DECK,
             "share_target": deck.id,
             "share_links": await links_for(session, DECK, deck.id),
             "share_new": await just_minted_token(session, DECK, deck.id, shared),
             "ai_ready": (await get_config(session)).ready,
             "locations": locations,
-            "sort_by": sort_by,
-            "sort_dir": sort_dir,
             "grouped_locations": await find_or_create_grouped_locations(
               session, binders=True, boxes=True, decks=False
             ),
+            **ctx
         },
     )
 

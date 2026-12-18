@@ -205,7 +205,6 @@ async def deck_ai_modal_chat(
             "_ai_chat_log.html",
             {
                 "messages": await _deck_chat_history(request, session, deck_id),
-                'now': datetime.now(UTC),
                 'placeholder':_DECK_CHAT_LOG_PLACEHOLDER,
             },
         )

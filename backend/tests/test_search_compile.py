@@ -53,7 +53,7 @@ async def seeded(session):
 
 async def _names(session, query, scope=SearchScope.ALL):
     result = await run_search(session, query, scope=scope, page_size=100)
-    return {c.name for c in result.cards}
+    return {c.name for result in result.results for c,ccs in result}
 
 
 @pytest.mark.asyncio
@@ -132,22 +132,30 @@ async def test_boolean_combination(seeded, session):
 
 @pytest.mark.asyncio
 async def test_collection_scope_and_quantities(seeded, session):
-    found = await run_search(session, "Lightning Bolt", scope=SearchScope.ALL)
-    bolt = found.cards[0]
+    result = await run_search(session, "Lightning Bolt", scope=SearchScope.ALL)
+    bolt = result.results[0][0][0]
     session.add(CollectionCard(scryfall_id=bolt.scryfall_id, quantity=3))
     await session.commit()
 
     # Default scope only returns owned cards.
     result = await run_search(session, "", scope=SearchScope.COLLECTION)
-    assert {c.name for c in result.cards} == {"Lightning Bolt"}
-    assert result.quantities[str(bolt.scryfall_id)] == 3
+    assert {c.name for result in result.results for c,ccs in result}
+    quantities = [
+        cc.quantity
+        for result in result.results
+        for c,ccs in result
+        if ccs and str(c.scryfall_id) == str(bolt.scryfall_id)
+        for cc in ccs
+        if cc
+    ]
+    assert quantities == [3]
 
 
 @pytest.mark.asyncio
 async def test_pagination(seeded, session):
     result = await run_search(session, "", scope=SearchScope.ALL, page=1, page_size=2)
-    assert len(result.cards) == 2
-    assert result.total == len(_RAW)
+    assert len(result.results) == 2
+    assert result.row_count == len(_RAW)
     assert result.total_pages == 3
 
 

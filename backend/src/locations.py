@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.models import Binder, Box, CollectionCard, Deck, Location
 
@@ -25,7 +26,10 @@ async def find_or_create_grouped_locations(*args, **kwargs):
 
 
 async def find_or_create_locations(
-    session: AsyncSession, binders: bool = True, boxes: bool = True, decks: bool = True
+    session: AsyncSession,
+    binders: bool = True,
+    boxes: bool = True,
+    decks: bool = True,
 ) -> list:
     """"""
     locations = []
@@ -54,6 +58,11 @@ async def find_or_create_locations(
                     Location.type == type_name,
                     Location.foreign_id.in_(ids),
                 )
+                .options(
+                    selectinload(Location.binder),
+                    selectinload(Location.box),
+                    selectinload(Location.deck)
+                )
             )
         ).all()
 
@@ -68,14 +77,6 @@ async def find_or_create_locations(
         session.add_all(new_locations)
 
         # Combine existing and new
-        for loc in list(existing) + new_locations:
-            # Ensure label is properly set to the name of the actual binder/box/deck
-            if loc.foreign_id in source_names:
-                loc.set_label_ctx_temporarily(source_names[loc.foreign_id])
-            else:
-                # Fallback in case of missing data
-                loc.set_label_ctx_temporarily("Unnamed")
-
         locations.extend(list(existing) + new_locations)
 
     await session.flush()

@@ -23,15 +23,15 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db import Base
 from src.models.card import Card
-from src.models.stack import Stack
+from src.models.concerns.stack import StackConcern
 
 
-class CollectionCard(Stack, Base):
+class CollectionCard(StackConcern, Base):
     __tablename__ = "collection_card"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
 
-    ## Inheritied from Stack
+    ## Inheritied from StackConcern
     # scryfall_id: Mapped[uuid.UUID]
     # quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     # finish: Mapped[str] = mapped_column(String(16), nullable=False, default="normal")

@@ -4,10 +4,15 @@ Uses APScheduler so the app stays a single service (no Celery/Redis). The job is
 24h cache rule inside ``ingest_default_cards``, so a daily trigger never re-downloads early.
 """
 
+
+
 from __future__ import annotations
+
+from datetime import datetime, timedelta
 
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from src.config import get_settings
@@ -18,13 +23,18 @@ log = structlog.get_logger()
 _scheduler: AsyncIOScheduler | None = None
 
 
-async def _refresh_job() -> None:
+async def _refresh_job_on_near_startup() -> None:
+    log.info("running.near_startup.scheduled.tasks")
+    await _refresh_job(run_on_startup=True)
+
+async def _refresh_job(run_on_startup:bool=False) -> None:
     try:
-        await ingest_default_cards()
+        if(not run_on_startup):
+            await ingest_default_cards()
         # Capture a price snapshot once prices are fresh (best-effort).
         from src.prices import take_snapshot
 
-        await take_snapshot()
+        await take_snapshot(maximum_per_24_hours=1)
         # Re-evaluate saved searches against the new data and record newly-matching cards (#58).
         from src.saved_alerts import evaluate_alerts
 
@@ -63,6 +73,9 @@ async def _backup_job() -> None:
 
 
 def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
+    """ Containers that are restarted frequently, say less than every 24 hours on average
+    tend to not trigger these jobs using an AsyncIOScheduler.
+    """
     global _scheduler
     if _scheduler is not None:
         return _scheduler
@@ -72,6 +85,12 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
         _refresh_job,
         IntervalTrigger(hours=refresh_hours),
         id="scryfall_refresh",
+        replace_existing=True,
+    )
+    _scheduler.add_job(
+        _refresh_job_on_near_startup,
+        DateTrigger(run_date=datetime.now() + timedelta(minutes=10)),
+        id="refresh_run_on_near_startup",
         replace_existing=True,
     )
     # Scheduled on-disk backups are opt-in: a backup directory + a positive interval.

@@ -404,7 +404,7 @@ async def test_rename_responses_are_inert_when_swapped_as_html(client, session):
     box = await _box(session)
     for url, model, pk in ((f"/decks/{deck.id}/rename", Deck, deck.id),
                            (f"/binders/{binder.id}/rename", Binder, binder.id),
-                           (f"/box/{box.id}/rename", Box, box.id)):
+                           (f"/boxes/{box.id}/rename", Box, box.id)):
         resp = await client.post(url, data={"name": MARKUP})
         assert resp.status_code == 200
         assert "<img" not in resp.text, url
@@ -476,7 +476,7 @@ async def test_rename_buttons_carry_awkward_names_as_valid_json(client, session)
     cases = (
         (f"/decks/{deck.id}", f"/decks/{deck.id}/rename", "#deck-name"),
         (f"/binders/view/{binder.id}", f"/binders/{binder.id}/rename", "#binder-name"),
-        ("/collection/locations", f"/box/{box.id}/rename", f"#box-name-{box.id}"),
+        ("/collection/locations", f"/boxes/{box.id}/rename", f"#box-name-{box.id}"),
     )
     for url, action, target in cases:
         body = (await client.get(url)).text

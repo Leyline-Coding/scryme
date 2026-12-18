@@ -32,14 +32,14 @@
 <div>
 </div>
 {% elif result and result.total > 0 %}
-<div class="flex items-center justify-between gap-3 mb-4 mt-2">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-4 mt-2">
   <p class="text-sm text-muted">
     {{ result.total }} card{{ '' if result.total == 1 else 's' }}
     {% if scope == 'collection' %}in your collection{% endif %}
     {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
   </p>
   {% if views %}
-  <div class="flex items-center gap-2 shrink-0 text-xs">
+  <div class="flex flex-wrap justify-end items-center md:col-span-2 gap-2 shrink-0 text-xs">
     <label class="sr-only" for="page-size">Cards per page</label>
     <select id="page-size" onchange="setPageSize(this.value)"
             class="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent">

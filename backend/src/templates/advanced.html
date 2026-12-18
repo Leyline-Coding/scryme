@@ -21,17 +21,17 @@
       <label class="block -mp-4">
         <span class="text-sm">Name contains</span>
         <input type="text" x-model="name" placeholder="e.g. bolt"
-          class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
+          class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
       </label>
       <label class="block">
         <span class="text-sm">Oracle text contains</span>
         <input type="text" x-model="oracle" placeholder="e.g. draw a card"
-          class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
+          class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
       </label>
       <label class="block">
         <span class="text-sm">Type line</span>
         <input type="text" x-model="type" placeholder="e.g. legendary creature"
-          class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
+          class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent" />
       </label>
     </fieldset>
 
@@ -53,7 +53,7 @@
           </template>
           <select x-model="grp.label === 'Color' ? colorMode : idMode"
             @change="grp.label === 'Color' ? (colorMode = $event.target.value) : (idMode = $event.target.value)"
-            class="rounded-lg bg-bg border border-edge px-2 py-1.5 text-sm">
+            class="rounded-lg bg-bg border border-edge hover:border-accent px-2 py-1.5 text-sm">
             <option value=">=">including</option>
             <option value="=">exactly</option>
             <option value="<=">at most</option>
@@ -71,10 +71,10 @@
           <div class="flex items-center gap-2">
             <span class="text-sm w-28" x-text="r.label"></span>
             <input type="number" step="any" x-model="r.min" placeholder="min"
-              class="w-20 rounded-lg bg-bg border border-edge px-2 py-1.5 text-sm" />
+              class="w-20 rounded-lg bg-bg border border-edge hover:border-accent px-2 py-1.5 text-sm" />
             <span class="text-muted">–</span>
             <input type="number" step="any" x-model="r.max" placeholder="max"
-              class="w-20 rounded-lg bg-bg border border-edge px-2 py-1.5 text-sm" />
+              class="w-20 rounded-lg bg-bg border border-edge hover:border-accent px-2 py-1.5 text-sm" />
           </div>
         </template>
       </div>
@@ -88,7 +88,7 @@
         <template x-for="r in ['common','uncommon','rare','mythic']" :key="r">
           <label class="cursor-pointer">
             <input type="checkbox" class="peer sr-only" x-model="rarity[r]" />
-            <span class="inline-block rounded-full border border-edge px-3 py-1 text-sm capitalize
+            <span class="inline-block rounded-full border border-edge hover:border-accent px-3 py-1 text-sm capitalize
                          peer-checked:bg-accent peer-checked:text-accent-fg peer-checked:border-accent"
                   x-text="r">rarity</span>
           </label>
@@ -97,9 +97,9 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label class="block"><span class="text-sm">Set code</span>
           <input type="text" x-model="set" placeholder="e.g. mh2"
-            class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 text-sm" /></label>
+            class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm" /></label>
         <label class="block"><span class="text-sm">Legal in format</span>
-          <select x-model="format" class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
+          <select x-model="format" class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm">
             <option value="">— any —</option>
             <template x-for="f in formats" :key="f">
               <option :value="f" x-text="f" class="capitalize"></option>
@@ -107,26 +107,26 @@
           </select></label>
         <label class="block"><span class="text-sm">Keywords (comma-separated)</span>
           <input type="text" x-model="keywords" placeholder="e.g. flying, trample"
-            class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 text-sm" /></label>
+            class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm" /></label>
         <div class="flex items-end gap-2">
           <label class="block flex-1"><span class="text-sm">USD ≥</span>
             <input type="number" step="any" x-model="usdMin"
-              class="mt-1 w-full rounded-lg bg-bg border border-edge px-2 py-2 text-sm" /></label>
+              class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-2 py-2 text-sm" /></label>
           <label class="block flex-1"><span class="text-sm">USD ≤</span>
             <input type="number" step="any" x-model="usdMax"
-              class="mt-1 w-full rounded-lg bg-bg border border-edge px-2 py-2 text-sm" /></label>
+              class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-2 py-2 text-sm" /></label>
         </div>
         <div class="flex items-end gap-2">
           <label class="block flex-1"><span class="text-sm">Year ≥</span>
             <input type="number" x-model="yearMin"
-              class="mt-1 w-full rounded-lg bg-bg border border-edge px-2 py-2 text-sm" /></label>
+              class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-2 py-2 text-sm" /></label>
           <label class="block flex-1"><span class="text-sm">Year ≤</span>
             <input type="number" x-model="yearMax"
-              class="mt-1 w-full rounded-lg bg-bg border border-edge px-2 py-2 text-sm" /></label>
+              class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-2 py-2 text-sm" /></label>
         </div>
         <div class="flex items-end gap-2">
 <label class="block"><span class="text-sm">Language</span>
-  <select x-model="lang" class="mt-1 w-full rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
+  <select x-model="lang" class="mt-1 w-full rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm">
     <option value="">Default</option>
     <option value="any">Any</option>
     <option value="en">English</option>
@@ -158,11 +158,11 @@
     <fieldset class="rounded-xl bg-surface ring-1 ring-edge p-4">
       <legend class="px-1 text-sm font-semibold text-muted">Scope &amp; order</legend>
       <div class="flex flex-wrap gap-3">
-        <select x-model="scope" class="rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
+        <select x-model="scope" class="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm">
           <option value="collection">My collection</option>
           <option value="all">All cards</option>
         </select>
-        <select x-model="sort" class="rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
+        <select x-model="sort" class="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm">
           <option value="name">Name</option>
           <option value="mv">Mana value</option>
           <option value="price">Price (USD)</option>
@@ -170,7 +170,7 @@
           <option value="rarity">Rarity</option>
           <option value="released">Released</option>
         </select>
-        <select x-model="dir" class="rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
+        <select x-model="dir" class="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 text-sm">
           <option value="asc">Asc ↑</option>
           <option value="desc">Desc ↓</option>
         </select>
@@ -181,16 +181,19 @@
     <fieldset class="rounded-xl bg-surface ring-1 ring-edge p-4" x-show="scope === 'collection'">
       <legend class="px-1 text-sm font-semibold text-muted">Location</legend>
       <p class="text-xs text-muted mb-2">Add location filters to the search query</p>
-      <div class="flex flex-wrap gap-3 items-center">
-        <select x-model="selectedLocation" class="rounded-lg bg-bg border border-edge px-3 py-2 text-sm">
-          <option value="">Select a location...</option>
-          <option value="unfiled">Unfiled</option>
-          {% for type, locations in grouped_locations.items() %}
-            {% for location in locations %}
-              <option value="{{ type }}:{{ location.label }}">{{ type }}: {{ location.label }}</option>
-            {% endfor %}
-          {% endfor %}
-        </select>
+      <div class="flex flex-wrap gap-3 items-center text-sm">
+        {{ locations_select.render(
+          grouped_locations,
+          x_model="selectedLocation",
+          name="location_id",
+          id="advanced_location_selector",
+          label="Select a location...",
+          selectedAsLabel=True,
+          onchange="",
+          class="rounded-lg bg-bg border border-edge hover:border-accent px-3 py-2 max-w-[10rem] overflow_hidden whitespace-nowrap",
+          allow_write_ins=False,
+          use_scryfall_search_as_value=True
+        ) }}
       </div>
     </fieldset>
 

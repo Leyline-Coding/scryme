@@ -52,7 +52,7 @@ async def view_checklist(
 ) -> HTMLResponse:
     checklist = await session.get(Checklist, checklist_id)
     if checklist is None:
-        raise HTTPException(status_code=404, detail="Checklist not found.")
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return templates.TemplateResponse(
         request, "checklist_detail.html",
         {"cov": await checklist_coverage(session, checklist),
@@ -116,7 +116,7 @@ async def edit_name_form(
     """Return a form for editing a checklist item."""
     checklist = await session.get(Checklist, checklist_id)
     if checklist is None:
-        raise HTTPException(status_code=404, detail="Checklist not found.")
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
     item = next(obj for obj in checklist.items if obj.id == item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Item not found.")

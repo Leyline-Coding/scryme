@@ -74,10 +74,11 @@
 
         </label>
 
-        <a x-show="include_collection" x-cloak href="#" role="button" @click.prevent="show_advanced_controls = !show_advanced_controls" class="text-accent hover:underline" x-text="show_advanced_controls ? 'Hide Controls' : 'Advanced Controls'">Advanced Controls</a>
+        <button type="button" x-show="include_collection" x-cloak @click="show_advanced_controls = !show_advanced_controls" :aria-expanded="show_advanced_controls.toString()" class="text-accent hover:underline" x-text="show_advanced_controls ? 'Hide Controls' : 'Advanced Controls'">Advanced Controls</button>
 
         <div x-show="show_advanced_controls" x-cloak class="mt-2 w-full">
-          <input type="text" name="collection_cards_filter" 
+          <label for="ai-collection-cards-filter" class="sr-only">Narrow the shared collection with Scryfall syntax</label>
+          <input type="text" id="ai-collection-cards-filter" name="collection_cards_filter" 
                 placeholder="Optional: Narrow collection sharing using using Scryfall syntax" 
                 value="{{ collection_cards_filter or '' }}"
                 class="w-full mt-1 text-sm rounded-lg bg-surface-2 border border-edge px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />

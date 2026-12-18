@@ -140,7 +140,7 @@ def _price_rows(request: Request, card: Card) -> list[dict]:
     return rows
 
 
-def _chart_source_note(request: Request, rows: list[dict]) -> str | None:
+def _chart_source_note(rows: list[dict]) -> str | None:
     """Why the chart may not end on the price shown above it, when that is the case (#410)."""
     preferred = next((row for row in rows if row["preferred"]), None)
     if preferred is None or preferred["code"] == CHART_SOURCE:
@@ -232,7 +232,7 @@ async def card_detail(
             "price_rows": price_rows,
             "tix": _amount((card.prices or {}).get("tix")),
             "chart_source": SOURCES[CHART_SOURCE]["label"],
-            "chart_source_note": _chart_source_note(request, price_rows),
+            "chart_source_note": _chart_source_note(price_rows),
             **(await _price_history_ctx(request, session, card, chart_range)),
             **collection_partial_data
         },

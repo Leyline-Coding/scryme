@@ -10,7 +10,6 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
-from warnings import deprecated
 
 from sqlalchemy import (
     Float,
@@ -258,31 +257,77 @@ def _order_by_group_aggregate(sort, descending)-> tuple[list, list]:
         ]
     )
 
-@deprecated("build_search() is being phased out")
+
 def build_search(
     query: str,
     scope: SearchScope = SearchScope.COLLECTION,
     *,
     sort: str = DEFAULT_SORT,
-    descending: bool = False
+    descending: bool = False,
+    combined_by: str = 'combined_printing',
 ) -> Select:
     """Build a SELECT over cards for ``query`` (raises SearchError on a bad query)."""
     node = parse(query)
-    stmt = select(Card, CollectionCard)
-    # Always returns one row per CollectionCard regardless of the existance of multiple stacks
-    # of the same card. The user will decide if they want to combine or not at the front end
-    # In collection mode we outter join the CollectionCard
-    if scope is SearchScope.COLLECTION:
-        stmt = stmt.join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
-    # In all mode we outter join the CollectionCard since we want results regardless of wether
-    # CollectionCard exist
-    else:
-        stmt = stmt.outerjoin(CollectionCard, Card.scryfall_id == CollectionCard.scryfall_id)
     if node is not None:
-        stmt = stmt.where(compile_node(node))
+        filters = compile_node(node, pair_mode=(combined_by=='distinct'))
+    else:
+        filters = true()
     if sort not in SORT_KEYS:
         sort = DEFAULT_SORT
-    return stmt.order_by(*_order_by(sort, descending))
+
+    def apply_cc_join(stmt, cc_required:bool=False):
+        if scope is SearchScope.COLLECTION:
+            return stmt.select_from(Card).join(
+                CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id
+            )
+        elif(cc_required):
+            return stmt.select_from(Card).outerjoin(
+                CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id
+            )
+        return stmt.select_from(Card)
+
+
+    if combined_by == "combined_oracle":
+        selects, order_bys = _order_by_group_aggregate(sort, descending)
+        base = apply_cc_join(
+            select(
+                Card.oracle_id,
+                *selects
+            ),
+            True
+        )
+        return (
+          base
+          .where(filters)
+          .group_by(Card.oracle_id)
+          .order_by(*order_bys)
+        )
+
+    elif combined_by == "combined_printing":
+        selects, order_bys = _order_by_group_aggregate(sort, descending)
+        base = apply_cc_join(
+            select(
+                Card.scryfall_id,
+                *selects
+            ),
+            True
+        )
+        return (
+          base
+          .where(filters)
+          .group_by(Card.scryfall_id)
+          .order_by(*order_bys)
+        )
+
+    else:
+        base = apply_cc_join(select(Card.scryfall_id, CollectionCard.id), True)
+        return (
+            base
+            .where(filters)
+            .order_by(*_order_by(sort, descending))
+        )
+
+
 
 
 def _is_name_query(query: str) -> bool:
@@ -331,68 +376,20 @@ async def run_search(
     page = max(1, page)
     offset = (page - 1) * page_size
 
-
-    def apply_cc_join(stmt, cc_required:bool=False):
-        if scope is SearchScope.COLLECTION:
-            return stmt.select_from(Card).join(
-                CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id
-            )
-        elif(cc_required):
-            return stmt.select_from(Card).outerjoin(
-                CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id
-            )
-        return stmt.select_from(Card)
-
-
     ## Find relevant rows for page
-    if combined_by == "combined_oracle":
-        selects, order_bys = _order_by_group_aggregate(sort, descending)
-        base = apply_cc_join(
-            select(
-                Card.oracle_id,
-                *selects
-            ),
-            True
-        )
-        page_stmt = (
-          base
-          .where(filters)
-          .group_by(Card.oracle_id)
-          .order_by(*order_bys)
-          .limit(page_size)
-          .offset(offset)
-        )
-        page_result = (await session.execute(page_stmt)).scalars().all()
+    page_stmt = build_search(
+        query=query,
+        scope=scope,
+        sort=sort,
+        descending=descending,
+        combined_by=combined_by,
+    )
+    page_stmt = page_stmt.limit(page_size).offset(offset)
+    result = await session.execute(page_stmt)
+    page_result = (result.scalars() if
+        combined_by in ("combined_oracle", "combined_printing")
+     else result).all()
 
-    elif combined_by == "combined_printing":
-        selects, order_bys = _order_by_group_aggregate(sort, descending)
-        base = apply_cc_join(
-            select(
-                Card.scryfall_id,
-                *selects
-            ),
-            True
-        )
-        page_stmt = (
-          base
-          .where(filters)
-          .group_by(Card.scryfall_id)
-          .order_by(*order_bys)
-          .limit(page_size)
-          .offset(offset)
-        )
-        page_result = (await session.execute(page_stmt)).scalars().all()
-
-    else:
-        base = apply_cc_join(select(Card.scryfall_id, CollectionCard.id), True)
-        page_stmt = (
-            base
-            .where(filters)
-            .order_by(*_order_by(sort, descending))
-            .limit(page_size)
-            .offset(offset)
-        )
-        page_result = (await session.execute(page_stmt)).all()
 
     # Grab data for that page
     stmt = (select(Card, CollectionCard)

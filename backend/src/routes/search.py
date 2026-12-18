@@ -376,7 +376,13 @@ async def _run_into_ctx(
     if result.row_count and with_facets:
         ctx["facets"] = await memoize(
             ("facets", query, scope_enum.value),
-            lambda: compute_facets(session, query, scope_enum, facet_row_cap),
+            lambda: compute_facets(
+                session,
+                query,
+                scope_enum,
+                facet_row_cap,
+                combined_by=combined_by
+            ),
         )
     elif not result.row_count:
         ctx["suggestions"] = await name_suggestions(session, ctx["q"], scope_enum)

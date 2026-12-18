@@ -52,7 +52,7 @@ async def test_refresh_job_success_runs_all_steps(monkeypatch):
         calls.append("ingest")
 
     monkeypatch.setattr(scheduler, "ingest_default_cards", fake_ingest)
-    monkeypatch.setattr("src.prices.take_snapshot", lambda: rec("snapshot"))
+    monkeypatch.setattr("src.prices.take_snapshot", lambda **kw: rec("snapshot"))
     monkeypatch.setattr("src.saved_alerts.evaluate_alerts", lambda: rec("alerts"))
     monkeypatch.setattr("src.price_watch.evaluate_targets", lambda: rec("targets"))
     monkeypatch.setattr("src.market_prices.sync_market_prices", lambda: rec("market"))

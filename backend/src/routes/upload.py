@@ -7,18 +7,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.binder_service import all_binders
-from src.box_service import all_boxes
 from src.config import get_settings
 from src.db import get_session
 from src.importers.base import UnknownFormatError
 from src.importers.mapping import MAP_FIELDS, csv_headers, guess_mapping
 from src.importers.merge import MergeStrategy
 from src.importers.service import confirm_upload, stage_mapped_upload, stage_upload
-from src.models import Location
+from src.locations import find_or_create_grouped_locations
 from src.templating import templates
 
 router = APIRouter(tags=["upload"])
@@ -81,45 +78,12 @@ async def upload_preview(
             )
         return templates.TemplateResponse(request, _UPLOAD_TMPL, {"error": str(exc)})
 
-    boxes = await all_boxes(session)
-    binders = await all_binders(session)
-
-    # Get the corresponding Location IDs for each box and binder
-    box_locations = {}
-    binder_locations = {}
-
-    if boxes:
-        box_results = await session.execute(
-            select(Location.id, Location.foreign_id)
-            .where(
-                Location.type == "box",
-                Location.foreign_id.in_([b.id for b in boxes])
-            )
-        )
-        for loc_id, foreign_id in box_results:
-            box_locations[foreign_id] = loc_id
-
-    if binders:
-        binder_results = await session.execute(
-            select(Location.id, Location.foreign_id)
-            .where(
-                Location.type == "binder",
-                Location.foreign_id.in_([b.id for b in binders])
-            )
-        )
-        for loc_id, foreign_id in binder_results:
-            binder_locations[foreign_id] = loc_id
-
     return templates.TemplateResponse(
         request,
         "upload_preview.html",
         {
             "preview": preview,
-            "boxes": boxes,
-            "binders": binders,
-            "box_locations": box_locations,
-            "binder_locations": binder_locations,
-            # "decks": decks
+            "grouped_locations": await find_or_create_grouped_locations(session),
         }
     )
 
@@ -146,7 +110,14 @@ async def upload_mapped(
             {"headers": headers, "fields": MAP_FIELDS, "guess": mapping, "csv": text,
              "error": str(exc)},
         )
-    return templates.TemplateResponse(request, "upload_preview.html", {"preview": preview})
+    return templates.TemplateResponse(
+        request,
+        "upload_preview.html",
+        {
+            "preview": preview,
+            "grouped_locations": await find_or_create_grouped_locations(session),
+        }
+    )
 
 
 @router.post("/upload/confirm")

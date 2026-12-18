@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # Don't re-fetch FX rates (for converted display currencies, #232) more often than this.
     fx_refresh_min_hours: int = 24
 
+    # Web card scanner (/scan). Its models and card catalog are downloaded into ``data_dir`` the
+    # first time someone asks for them, then refreshed no more often than this many hours.
+    # ``scanner_enabled=false`` removes the page and never downloads anything.
+    scanner_enabled: bool = True
+    scanner_refresh_min_hours: int = 24
+
     # Read-only demo mode disables uploads/mutations (used by the public sandbox).
     read_only: bool = False
 

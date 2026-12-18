@@ -11,7 +11,8 @@ import random
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import desc, func, select
+import structlog
+from sqlalchemy import Numeric, cast, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import fx
@@ -25,6 +26,7 @@ from src.models import (
     WishlistItem,
 )
 
+log = structlog.get_logger()
 
 def _f(value) -> float:
     try:
@@ -63,13 +65,26 @@ async def _add_tracked_points(session: AsyncSession, points: dict) -> None:
             points[sid] = usd
 
 
-async def snapshot_prices(session: AsyncSession) -> PriceSnapshot | None:
+async def snapshot_prices(
+    session: AsyncSession,
+    maximum_per_24_hours:int|None=None,
+) -> PriceSnapshot | None:
     """Capture a price snapshot of the owned collection. Returns None if nothing is owned.
 
     Records a per-card USD point for each owned printing *and* each tracked (wishlist / price-watch)
     printing, so their card pages can show a price history (#233). The snapshot's total/card_count
     stay owned-only — the collection's value is unchanged.
     """
+    if(maximum_per_24_hours is not None):
+        # In reality we check over the last 23 hours instead of 24 hours to avoid race conditions
+        snapshots_in_last_23_hours = await session.scalar(
+            select(func.count(PriceSnapshot.id))
+            .where(PriceSnapshot.captured_at >= datetime.now(UTC) - timedelta(hours=23))
+        )
+        if(snapshots_in_last_23_hours and snapshots_in_last_23_hours >= maximum_per_24_hours):
+            log.warn("price.snapshot.24h.maximum.exceeded")
+            return None
+
     rows = (
         await session.execute(
             select(
@@ -145,10 +160,10 @@ async def seed_price_history(session: AsyncSession, months: int = 24, seed: int 
     return len(snaps)
 
 
-async def take_snapshot() -> PriceSnapshot | None:
+async def take_snapshot(maximum_per_24_hours:int|None=None) -> PriceSnapshot | None:
     """Open a session and capture a snapshot (used by the scheduler and CLI)."""
     async with SessionLocal() as session:
-        return await snapshot_prices(session)
+        return await snapshot_prices(session, maximum_per_24_hours)
 
 
 # Value-over-time chart ranges offered in the UI: (label, days-back or None for all-time).
@@ -369,6 +384,10 @@ async def card_series_in_currency(
 class Mover:
     name: str
     set_code: str
+    rarity: str | None
+    collector_number: int | None
+    finish: str | None
+    language: str | None
     scryfall_id: str
     old: float
     new: float
@@ -412,20 +431,33 @@ async def _movers_between(
     if not shared:
         return [], []
     names = {
-        sid: (name, set_code)
-        for sid, name, set_code in (
+        sid: (name, set_code, rarity, collector_number, finish, language)
+        for sid, name, set_code, rarity, collector_number, finish, language in (
             await session.execute(
-                select(Card.scryfall_id, Card.name, Card.set_code).where(
-                    Card.scryfall_id.in_(shared)
+                select(
+                    Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
+                    Card.collector_number, CollectionCard.finish, CollectionCard.language
                 )
+                .join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
+                .where(Card.scryfall_id.in_(shared))
             )
         ).all()
     }
     movers = []
     for sid in shared:
-        name, set_code = names.get(sid, ("?", ""))
-        movers.append(Mover(name=name, set_code=(set_code or "").upper(),
-                            scryfall_id=str(sid), old=prev[sid], new=latest[sid]))
+        name, set_code, rarity, collector_number,finish, language = names.get(
+            sid, ("?", "", "", "", "", ""))
+        movers.append(Mover(
+            name=name,
+            set_code=(set_code or "").upper(),
+            rarity=(rarity or None),
+            collector_number = (collector_number or None),
+            scryfall_id=str(sid),
+            finish=finish,
+            language=language,
+            old=prev[sid],
+            new=latest[sid],
+        ))
     gainers = sorted([m for m in movers if m.delta > 0], key=lambda m: m.delta, reverse=True)
     losers = sorted([m for m in movers if m.delta < 0], key=lambda m: m.delta)
     return gainers[:limit], losers[:limit]
@@ -475,7 +507,14 @@ async def collection_digest(session: AsyncSession, days: int = 7, **kwargs) -> D
         select(PriceSnapshot).order_by(desc(PriceSnapshot.captured_at)).limit(1)
     )).scalars().first()
     if latest is None:
-        return Digest()
+        #A quick, off the cuff value estimate to get the user started on a new install
+        json_price = cast(Card.prices["usd"].astext, Numeric) #TODO: foil
+        value = await session.scalar(select(
+            func.coalesce(func.sum(CollectionCard.quantity * json_price), 0)
+        ).join(Card, CollectionCard.scryfall_id == Card.scryfall_id))
+        if(not value):
+            return Digest()
+        return Digest(start_value=float(value), end_value=float(value))
     cutoff = latest.captured_at - timedelta(days=days)
     baseline = (await session.execute(
         select(PriceSnapshot)
@@ -503,11 +542,18 @@ class PLCard:
 
     name: str
     set_code: str
+    rarity: str | None
+    collector_number: int | None
     scryfall_id: str
     finish: str
+    language: str
     quantity: int
     cost: float    # purchase price per card
     market: float  # current market price per card
+
+    @property
+    def delta(self) -> float:
+        return self.unit_delta
 
     @property
     def unit_delta(self) -> float:
@@ -557,14 +603,16 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         await session.execute(
             select(
                 CollectionCard.quantity, CollectionCard.finish, CollectionCard.purchase_price,
-                Card.prices, Card.name, Card.set_code, Card.scryfall_id,
+                CollectionCard.language,Card.prices, Card.name, Card.set_code, Card.rarity,
+                Card.scryfall_id, Card.collector_number
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
 
     pl = ProfitLoss()
     cards: list[PLCard] = []
-    for qty, finish, purchase, prices, name, set_code, sid in rows:
+    for (qty, finish, purchase, language, prices, name,
+        set_code, rarity, sid, collector_number) in rows:
         qty = qty or 0
         if not qty:
             continue
@@ -577,11 +625,19 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         pl.priced_cards += qty
         pl.cost_basis += qty * cost
         pl.market_value += qty * market
-        cards.append(PLCard(name=name, set_code=(set_code or "").upper(), scryfall_id=str(sid),
-                            finish=finish, quantity=qty, cost=cost, market=market))
+        cards.append(PLCard(
+            name=name,
+            set_code=(set_code or "").upper(),
+            rarity=rarity,
+            collector_number=collector_number,
+            scryfall_id=str(sid),
+            finish=finish,
+            language=language,
+            quantity=qty,
+            cost=cost,
+            market=market
+        ))
 
-    pl.cost_basis = round(pl.cost_basis, 2)
-    pl.market_value = round(pl.market_value, 2)
     pl.winners = sorted(
         [c for c in cards if c.total_delta > 0], key=lambda c: c.total_delta, reverse=True
     )[:limit]

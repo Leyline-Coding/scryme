@@ -1,38 +1,126 @@
-{% macro render(grouped_locations, selected_location=None, name='location', id=None, label='Move To', selectedAsLabel=False, class='', x_class='', onchange='', open_right=True) %}
-<div x-data="{ {{id or name}}: false }" class="sm:relative action-scope-collection">
-  <button @click="{{id or name}} = !{{id or name}}" type="button"
-    class="{{class}}"{% if x_class %}:class="{{x_class}}"{% endif %}>
-    {% if selectedAsLabel and selected_location!=False %}
-      {% if selected_location==None %}
-        <i class="fa-solid fa-bars-staggered"></i> Unfiled
-      {% else %}
-        {% for type, locations in grouped_locations.items() %}
-          {% for location in locations %}
-            {% if location.id == selected_location %}
-              {% if location.type=='box' %}<i class="fa-solid fa-box"></i>
-              {% elif location.type=='binder' %}<i class="fa-solid fa-book-open"></i>
-              {% else %}<i class="fa-solid fa-layer-group"></i>{% endif %}
-              {{ location.label }}
-            {% endif %}
-          {% endfor %}
-        {% endfor %}
-      {% endif %}
-    {% else %}
-      {{label}}
-    {% endif %} ▾
-  </button>
-  <input type="hidden" name="{{name}}" id="{{id or name}}"/>
-  <div x-show="{{id or name}}" @click.outside="{{id or name}} = false" x-transition style="display: none"
-    class="absolute {% if open_right %}right-0{% else %}left-0{% endif %} mt-2 w-64 rounded-lg bg-surface border border-edge shadow-xl py-1 z-40 text-sm">
-    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = ''; {{onchange}}"
-      class="block w-full text-left px-3 py-1.5 hover:bg-surface-2"><i class="fa-solid fa-bars-staggered"></i> Unfiled</button>
+{% import "forms/select_field.html" as select_field %}
+{% macro render(
+  grouped_locations,
+  name='location',
+  id=None,
+  x_model='',
+  selected_location=False,
+  selection_sets_label=False,
+  label='Select location...',
+  icon='',
+  label_style='',
+  on_change_callback='',
+  allow_write_ins=True,
+  use_scryfall_search_as_value=False
+) %}
+
+
+{% set ns = namespace(label=label, icon='') %}
+
+{% if selection_sets_label and selected_location!=False %}
+  {% if selected_location=='' %}
+    {% set ns.label = 'Unfiled' %}
+  {% else %}
     {% for type, locations in grouped_locations.items() %}
-    <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
-    {% for location in locations %}
-    <button type="button" @click="{{id or name}} = false; document.getElementById('{{id or name}}').value = {{location.id}}; {{onchange}}" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 {% if selected_location == location.id %}selected{% endif %}">{% if type=='box' %}<i class="fa-solid fa-box"></i>{% elif type=='binder' %}<i class="fa-solid fa-book-open"></i>{% else %}<i class="fa-solid fa-layer-group"></i>{% endif %} {{ location.label }}</button>
+      {% for location in locations %}
+        {% if location.id == selected_location %}
+          {% set ns.label = location.label %}
+        {% endif %}
+      {% endfor %}
     {% endfor %}
+  {% endif %}
+{% endif %}
+
+{% if selection_sets_label and selected_location!=False %}
+  {% if selected_location=='' %}
+    {% set ns.icon = 'fa-solid fa-bars-staggered' %}
+  {% else %}
+    {% for type, locations in grouped_locations.items() %}
+      {% for location in locations %}
+        {% if location.id == selected_location %}
+          {% if location.type=='box' %}{% set ns.icon = 'fa-solid fa-box' %}
+          {% elif location.type=='binder' %}{% set ns.icon = 'fa-solid fa-book-open' %}
+          {% else %}{% set ns.icon = 'fa-solid fa-layer-group' %}{% endif %}
+        {% endif %}
+      {% endfor %}
     {% endfor %}
+  {% endif %}
+{% elif icon %}
+{% set ns.icon = icon %}
+{% endif %}
+
+
+{% call select_field.render(
+  identifier=id or name,
+  field_name=name,
+  label=ns.label,
+  icon=ns.icon,
+  value=None,
+  selection_sets_label=selection_sets_label,
+  label_style=label_style,
+  title="Location Selector",
+  x_model=x_model,
+  on_change_callback=on_change_callback
+)%}
+
+  <button type="button" @click="
+    open = false; label_content = 'Unfiled'; icon = 'fa-solid fa-bars-staggered';
+    selected = '{%if use_scryfall_search_as_value%}unfiled{%endif%}';"
+    class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">
+    <i class="fa-solid fa-bars-staggered"></i> Unfiled
+  </button>
+  {% for type, locations in grouped_locations.items() %}
+  <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
+  {% for location in locations %}
+  {% set icon = 'fa-solid fa-box' if type=='box' else 'fa-solid fa-book-open' if type=='binder' else 'fa-solid fa-layer-group' %}
+  <button type="button" @click="
+    open = false; label_content = {{location.label | tojson | forceescape}}; icon = '{{icon}}';
+    selected = {%if use_scryfall_search_as_value%}{{ (type ~':'~ location.label) | tojson | forceescape}}{%else%}{{location.id}}{%endif%};"
+    class="block w-full text-left px-3 py-1.5 {% if selected_location == location.id %}bg-surface-2 {% endif %}hover:bg-surface-3 ">
+    <i class="{{icon}}"></i>
+    {{ location.label }}
+  </button>
+  {% endfor %}
+  {% if not read_only and allow_write_ins and type in ('box', 'binder') %}
+  {% set icon = 'fa-solid fa-box' if type=='box' else 'fa-solid fa-book-open' if type=='binder' else 'fa-solid fa-layer-group' %}
+  <div x-data="{new_{{type}}: false, locations:[]}">
+    <template x-for="location in locations" :key="location.id">
+      <button type="button" @click="
+        open = false; label_content = location.name; icon = '{{icon}}';
+        selected = {%if use_scryfall_search_as_value%}"{{ type }}:"+location.name{%else%}location.location_id{%endif%};"
+        class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">
+        <i class="{{icon}}"></i>
+        <span x-text="`${location.name}`"></span>
+      </button>
+    </template>
+    <button type="button" x-show="!new_{{type}}" @click="new_{{type}} = true"
+      class="block w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
+      <i class="fa-solid fa-plus"></i> New {{type}}...
+    </button>
+    <div class="px-3 py-1.5" x-show="new_{{type}}" x-cloak >
+      <input type="text" id="new_{{type}}"
+        class="flex-1 w-full rounded-full bg-bg border border-edge px-3 py-2 text-sm hover:border-accent"
+        hx-put="/{% if type == 'binder' %}binders{%else%}boxes{%endif%}"
+        hx-params="name"
+        hx-on::config-request="event.detail.parameters = { name: this.value }"
+        @htmx:after-request="
+          if ($event.detail.successful) {
+            $el.value = '';
+            locations.push(JSON.parse($event.detail.xhr.responseText));
+          }
+        "
+        @keydown.stop
+        hx-swap="none"
+        hx-trigger="keyup[key=='Enter']"
+        autocomplete="off"
+        autofocus
+      />
+    </div>
   </div>
-</div>
+  {% endif %}
+  {% endfor %}
+  
+{% endcall %}
+
 
 {% endmacro %}

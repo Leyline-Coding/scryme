@@ -2,7 +2,7 @@
 name = "scryme"
 version = "0.0.1"
 description = "Self-hostable, Scryfall-like search for your own Magic: The Gathering collection."
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -35,6 +35,6 @@ ignore = [
 ]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.13"
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]

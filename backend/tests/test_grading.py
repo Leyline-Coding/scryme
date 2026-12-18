@@ -76,8 +76,8 @@ async def test_is_graded_search(session):
     await _own(session, "Raw One")
     await set_grade(session, graded.id, company="CGC", grade="10", cert=None, value_override=None)
 
-    res = await run_search(session, "is:graded", scope=SearchScope.COLLECTION)
-    names = [c.name for c in res.cards]
+    result = await run_search(session, "is:graded", scope=SearchScope.COLLECTION)
+    names = [c.name for result in result.results for c,ccs in result]
     assert "Graded One" in names and "Raw One" not in names
 
 

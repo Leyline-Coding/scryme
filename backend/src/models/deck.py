@@ -12,20 +12,22 @@ import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db import Base
-from src.models.location import Location
+from src.models.concerns.location import LocationConcern
 from src.models.sleeve import Sleeve
 
 if TYPE_CHECKING:
     from src.models.deck_card import DeckCard
 
-class Deck(Base):
+class Deck(LocationConcern, Base):
     __tablename__ = "deck"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(256))
+    ## Inheritied from LocationConcern
+    #id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #name: Mapped[str] = mapped_column(String(256))
+    #location: ... LocationConcern @declared_attr
     description: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -49,13 +51,4 @@ class Deck(Base):
     )
     sleeves: Mapped[list[Sleeve]] = relationship(
         back_populates="deck", cascade="all, delete-orphan", lazy="selectin"
-    )
-    location: Mapped[Location] = relationship(
-        "Location",
-        primaryjoin=lambda: (
-            (Deck.id == foreign(Location.foreign_id)) &
-            (Location.type == "deck")
-        ),
-        uselist=False,
-        viewonly=True,
     )

@@ -147,7 +147,7 @@ integration test: `(cd node_modules/@embedded-postgres/<platform> && node script
 
 `build:backend` auto-selects one of two paths:
 
-- **Docker (preferred, default when Docker is running)** — freezes inside a `python:3.12-slim`
+- **Docker (preferred, default when Docker is running)** — freezes inside a `python:3.13-slim`
   container, so **no host Python, venv, or sudo** is needed and the Linux binary is portable
   (glibc ≥ 2.36). Set `SCRYME_BUILD_NO_DOCKER=1` to skip it.
 - **Local interpreter** — used when Docker isn't available. Needs a Python env with the backend

@@ -7,7 +7,7 @@
 # bundles into the app under resources/backend/.
 #
 # Built on Debian bookworm (glibc 2.36) so the binary runs on any Linux with glibc >= 2.36.
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.13-slim-bookworm AS build
 
 # binutils gives PyInstaller objdump/strip for dependency analysis.
 RUN apt-get update && apt-get install -y --no-install-recommends binutils \

@@ -43,6 +43,7 @@ class Preferences(Base):
     view: Mapped[str] = mapped_column(String(8), default="grid", server_default="grid")
     page_size: Mapped[int] = mapped_column(Integer, default=60, server_default=text("60"))
     infinite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    combined_by: Mapped[bool] = mapped_column(String(32), nullable=False, server_default="distinct")
     hist_currency: Mapped[str | None] = mapped_column(String(8))  # NULL = inherit `currency`
     show_sleeves: Mapped[bool] = mapped_column(Boolean, nullable=True, server_default=true())
 

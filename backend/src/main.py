@@ -12,6 +12,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from src import __version__, security
 from src.card import card_name_text_search_matcher
@@ -39,6 +40,7 @@ from src.routes import (
     prices,
     reusables,
     saved,
+    scan,
     search,
     sell,
     sets,
@@ -69,9 +71,12 @@ async def lifespan(app: FastAPI):
         start_scheduler(refresh_hours=max(1, settings.bulk_refresh_min_hours))
     # Check for outstanding migrations. The test schema is built from ORM metadata, not Alembic,
     # so there is no revision to compare and every page would show the "migrations pending" gate.
-    app.state.pending_migrations = (
-        settings.environment != "test" and await _check_has_pending_migrations()
-    )
+    if settings.environment == "test":
+        app.state.pending_migrations, app.state.migration_type = False, "up_to_date"
+    else:
+        app.state.pending_migrations, app.state.migration_type = (
+            await _check_has_pending_migrations()
+        )
     # A full text search engine for cards names is initialized if AI is setup
     async def initialize_matcher():
       app.state.card_name_text_search_matcher = await card_name_text_search_matcher()
@@ -185,30 +190,58 @@ def _install_prefs_loader(app: FastAPI) -> None:
         return await call_next(request)
 
 
-async def _check_has_pending_migrations() -> bool:
+async def _check_has_pending_migrations() -> tuple[bool, str]:
+    """
+    Check if migrations are pending and distinguish between:
+    1. No alembic_version table at all (completely empty database)
+    2. Stale alembic version (migrations applied but not up to date)
+
+    Returns:
+        tuple: (has_pending_migrations, migration_type)
+        - migration_type can be "empty_db", "stale_version", or "up_to_date"
+    """
     from alembic.runtime.migration import MigrationContext
     from alembic.script import ScriptDirectory
 
+    from src.db import SessionLocal
     from src.migrations import alembic_config
 
     script = ScriptDirectory.from_config(alembic_config())
     head_revs = set(script.get_heads())
 
-    from src.db import SessionLocal
-    def _check_revs(sync_conn) -> set[str]:
-        context = MigrationContext.configure(sync_conn)
-        return set(context.get_current_heads())
+    # First check if the alembic_version table exists at all
+    try:
+        async with SessionLocal() as session:
+            # Check if alembic_version table exists
+            result = await session.execute(
+                text("SELECT EXISTS (SELECT FROM pg_tables WHERE tablename = 'alembic_version')")
+            )
+            alembic_table_exists = result.scalar()
 
-    async with SessionLocal() as session:
-        conn = await session.connection()
-        current_revs = await conn.run_sync(_check_revs)
+            if not alembic_table_exists:
+                # Database is completely empty - no alembic table at all
+                log.warn("scryme.empty_database")
+                return True, "empty_db"
 
-    if(current_revs != head_revs):
-        log.warn("scryme.migrations_pending")
-        return True
-    else:
-        log.info("scryme.no_pending_migrations")
-        return False
+            # If table exists, check current revision
+            def _check_revs(sync_conn) -> set[str]:
+                context = MigrationContext.configure(sync_conn)
+                return set(context.get_current_heads())
+
+            conn = await session.connection()
+            current_revs = await conn.run_sync(_check_revs)
+
+            if(current_revs != head_revs):
+                log.warn("scryme.migrations_pending")
+                return True, "stale_version"
+            else:
+                log.info("scryme.no_pending_migrations")
+                return False, "up_to_date"
+
+    except Exception as exc:
+        # If we can't even connect to check the table, assume there's an issue
+        log.error("scryme.migration_check_failed", error=str(exc))
+        return True, "check_failed"
 
 
 # Postgres SQLSTATEs that mean "the request asked for something impossible", not "scryme broke".
@@ -232,15 +265,17 @@ def _install_db_error_handlers(app: FastAPI) -> None:
         # asyncpg rejects a malformed UUID/number while encoding, before Postgres sees it.
         encoding_error = "invalid input for query argument" in str(exc.orig)
         if state in _BAD_INPUT_STATES or encoding_error:
+            log.error("db.bad_input_states", state=state, error=exc.orig)
             return JSONResponse({"detail": "That request could not be understood."},
                                 status_code=400)
-        if state == _QUERY_CANCELED:
+        elif state == _QUERY_CANCELED:
             log.warning("db.statement_timeout", path=request.url.path)
             return JSONResponse(
                 {"detail": "That took too long and was stopped. Try a narrower search."},
                 status_code=503,
             )
-        log.error("db.error", path=request.url.path, error=str(exc.orig))
+        else:
+            log.error("db.error", path=request.url.path, error=str(exc.orig))
         return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 
@@ -293,6 +328,7 @@ def create_app() -> FastAPI:
     app.include_router(sleeves.router)
     app.include_router(reusables.router)
     app.include_router(boxes.router)
+    app.include_router(scan.router)
 
     # Cached card images are served from the data volume.
     settings.image_cache_dir.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,57 @@
+{% import "forms/select_field.html" as select_field %}
+{% macro render(
+  trade_pools,
+  name='trade',
+  id=None,
+  label='Trade...',
+  label_style='',
+  on_change_callback='',
+  max_quantity=99
+) %}
+
+
+{% call select_field.render(
+  identifier=id or name,
+  field_name=name,
+  label=label,
+  icon="fa-solid fa-handshake",
+  label_style=label_style,
+  title="Trade Selector",
+  on_change_callback=on_change_callback
+)%}
+  {# Staging needs a side as well as a pool (#331), so the pool is a picker and the two
+     buttons say which way the cards are moving. #}
+  {% if trade_pools %}
+  <div x-data="{quantity: 1}">
+    <div class="px-3 py-1">
+      <select name="pool_id" id="{{identifier}}-pool-id"
+          class="rounded-full bg-bg px-2 py-1 w-full border border-edge hover:border-accent">
+        {% for tp in trade_pools %}<option value="{{ tp.id }}">{{ tp.name }}</option>{% endfor %}
+      </select>
+      <input type="hidden" name="quantity" x-model="quantity">
+    </div>
+    <div class="px-3 py-1">
+      {% if max_quantity > 1 %}
+      <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0">
+        <button type="button" title="Remove one" class="px-2 py-1 hover:bg-surface-3" @click="quantity = Math.max(1, quantity - 1)" :disabled="quantity <= 1">−</button>
+        <span class="px-1 tabular-nums" x-text="quantity">1</span>
+        <button type="button" title="Add one" class="px-2 py-1 hover:bg-surface-3" @click="quantity = Math.min({{max_quantity}}, quantity + 1)" :disabled="quantity >= 99">+</button>
+      </span>
+      {% endif %}
+      <button type="button" @click="open = false; selected = 'trade_out';"
+        class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Give <span x-text="quantity">1</span>
+      </button>
+      <button type="button" @click="open = false; selected = 'trade_in';"
+        class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">
+        <i class="fa-solid fa-arrow-right-to-bracket"></i> Get <span x-text="quantity">1</span>
+      </button>
+    </div>
+  </div>
+  {% else %}
+  <div class="px-3 py-1">
+    No trades setup. <a href="/collection/trade" class="text-accent">Create one now</a> →
+  </div>
+  {% endif %}
+{% endcall %}
+{% endmacro %}

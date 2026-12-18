@@ -14,13 +14,14 @@ Strategies:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.importers.matching import MatchedRow
-from src.models import CollectionCard
+from src.models import Card, CollectionCard
 
 StackKey = tuple[str, str, str | None, str, str | None]  # (sid, finish, condition, lang, binder)
 
@@ -42,6 +43,7 @@ class Stack:
     purchase_price: float | None
     name: str  # for display only
     location: str | None = None
+    added_at: str | None = None  # Optional; Added to support import timestamps
 
     @property
     def key(self) -> StackKey:
@@ -76,6 +78,7 @@ def aggregate(matched: list[MatchedRow]) -> dict[StackKey, Stack]:
             purchase_price=r.purchase_price,
             name=r.name,
             location=r.location,
+            **({'added_at': r.added_at} if r.added_at else {}),
         )
         if stack.key in stacks:
             stacks[stack.key].quantity += r.quantity
@@ -120,6 +123,14 @@ class MergeSummary:
 def _insert(
     session: AsyncSession, stack: Stack, source_format: str | None, location: int | None = None
 ) -> None:
+    # Only populate purchase price if it's not already set in the import data
+    if stack.purchase_price is None:
+        card = session.get(Card, stack.scryfall_id)
+        if card:
+            from src.pricing import effective_prices
+            effective_price = (effective_prices(card) or {}).get("usd")
+            stack.purchase_price = float(effective_price) if effective_price else None
+
     session.add(
         CollectionCard(
             scryfall_id=stack.scryfall_id,
@@ -131,6 +142,7 @@ def _insert(
             source_location_name=stack.source_location_name,
             location=location,
             source_format=source_format,
+            **({'added_at': datetime.fromisoformat(stack.added_at)} if stack.added_at else {}),
         )
     )
 

@@ -169,6 +169,21 @@ async def _sync_market_prices(force: bool) -> None:
         print("  (Card Kingdom empty? run `backfill-mtgjson-ids` once first.)")
 
 
+async def _sync_scanner_assets(force: bool) -> None:
+    from src.scanner_assets import ScannerAssetError, status, sync_scanner_assets
+
+    try:
+        result = await sync_scanner_assets(force=force)
+    except ScannerAssetError as exc:
+        raise SystemExit(f"Scanner assets not synced: {exc}") from exc
+    state = status()
+    if result.get("skipped"):
+        print("Scanner assets are up to date (checked recently; use --force to check again).")
+    else:
+        print(f"Synced scanner assets: {result['downloaded']} file(s) downloaded.")
+    print(f"  catalog version {state['catalog_version']}, {state['catalog_rows']} cards.")
+
+
 async def _refresh_sets() -> None:
     from src.db import SessionLocal
     from src.set_calendar import refresh_sets
@@ -213,6 +228,67 @@ async def _restore(path: str, apply: bool, passphrase: str | None) -> None:
         print(f"  ({result.skipped_missing_cards} skipped — card not in the database)")
     if not apply:
         print("Dry run. Re-run with --apply to replace your current data.")
+
+
+async def _backfill_purchase_prices() -> None:
+    """Backfill missing purchase prices using the nearest
+    available market price based on added_at date.
+    """
+
+    from sqlalchemy import select
+
+    from src.db import SessionLocal
+    from src.models import CardPricePoint, CollectionCard, PriceSnapshot
+
+    async with SessionLocal() as session:
+        # Get collection cards that don't have a purchase price yet
+        stmt = select(CollectionCard).where(CollectionCard.purchase_price.is_(None))
+        unpriced_cards = (await session.execute(stmt)).scalars().all()
+
+        if not unpriced_cards:
+            print("No unpriced cards found.")
+            return
+
+        print(f"Found {len(unpriced_cards)} unpriced cards to backfill...")
+
+        # Get all price snapshots ordered by date
+        snapshots = (await session.execute(
+            select(PriceSnapshot).order_by(PriceSnapshot.captured_at)
+        )).scalars().all()
+
+        if not snapshots:
+            print("No price snapshots found. Cannot backfill prices.")
+            return
+
+        # Create a mapping of snapshot dates to snapshot IDs
+        snapshot_map = {snap.captured_at: snap.id for snap in snapshots}
+        sorted(snapshot_map.keys())
+
+        # Get all card prices from the latest snapshot for reference
+        latest_snapshot_id = snapshots[-1].id
+        snapshot_prices = {}
+        price_points = (await session.execute(
+            select(CardPricePoint.scryfall_id, CardPricePoint.usd)
+            .where(CardPricePoint.snapshot_id == latest_snapshot_id)
+        )).all()
+
+        for sid, usd in price_points:
+            snapshot_prices[str(sid)] = usd
+
+        # For each unpriced card, find the nearest available market price
+        updated_count = 0
+        for card in unpriced_cards:
+            # Get the card's current market price from the latest snapshot
+            market_price = snapshot_prices.get(str(card.scryfall_id))
+
+            if market_price is not None and market_price > 0:
+                # Update the purchase price with the market price
+                card.purchase_price = market_price
+                updated_count += 1
+
+        await session.commit()
+
+        print(f"Backfilled {updated_count} cards with market prices.")
 
 
 def main() -> None:
@@ -273,9 +349,16 @@ def main() -> None:
 
     sub.add_parser("backfill-mtgjson-ids",
                    help="Map cards to MTGJSON ids (one-time; needed for Card Kingdom prices)")
+
+    sub.add_parser("backfill-purchase-prices",
+                   help="Backfill missing purchase prices using nearest available market price")
     p_market = sub.add_parser("sync-market-prices",
                               help="Sync Card Kingdom (MTGJSON) + ManaPool prices (#231)")
     p_market.add_argument("--force", action="store_true", help="Ignore the daily cache guard")
+
+    p_scanner = sub.add_parser("sync-scanner-assets",
+                               help="Download or refresh the web scanner's models and catalog")
+    p_scanner.add_argument("--force", action="store_true", help="Check even if checked recently")
 
     p_backup = sub.add_parser("backup", help="Write a backup of your data to disk")
     p_backup.add_argument("--dir", help="Target directory (default: SCRYME_BACKUP_DIR)")
@@ -305,8 +388,10 @@ def main() -> None:
         "refresh-sets": _refresh_sets,
         "backfill-mtgjson-ids": _backfill_mtgjson_ids,
         "sync-market-prices": lambda: _sync_market_prices(args.force),
+        "sync-scanner-assets": lambda: _sync_scanner_assets(args.force),
         "backup": lambda: _backup(args.dir, args.passphrase),
         "restore": lambda: _restore(args.file, args.apply, args.passphrase),
+        "backfill-purchase-prices": _backfill_purchase_prices,
     }
     asyncio.run(handlers[args.command]())
 

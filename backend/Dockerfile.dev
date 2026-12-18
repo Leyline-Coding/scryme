@@ -1,5 +1,5 @@
 # Development image: hot reload, dev dependencies, runs migrations on start.
-FROM python:3.12-slim
+FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app

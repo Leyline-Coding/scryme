@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from fastapi import Request
 
-from src import fx
 from src.config import get_settings
+from src.fx import rate
 
 DEFAULT = "usd"
 
@@ -43,7 +43,7 @@ def normalize(value: str | None) -> str | None:
 def info(currency: str | None) -> dict:
     return {
         **CURRENCIES[normalize(currency) or DEFAULT],
-        'usd_to_cur_rate': fx.rate(currency or "usd") or 1.0
+        'usd_to_cur_rate': rate(currency or "usd") or 1.0
     }
 
 
@@ -63,7 +63,7 @@ def unit_price(prices: dict | None, finish: str, currency: str) -> float:
     except (TypeError, ValueError):
         return 0.0
     if c.get("convert"):
-        r = fx.rate(c["code"])
+        r = rate(c["code"])
         if r:
             value *= r
     return value

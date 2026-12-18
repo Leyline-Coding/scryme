@@ -69,8 +69,8 @@ async def test_create_binder_unique_and_summaries(session):
 
 @pytest.mark.asyncio
 async def test_new_binder_route_creates(client, session):
-    resp = await client.post("/binders/new", data={"name": "Cats"}, follow_redirects=False)
-    assert resp.status_code == 303
+    resp = await client.put("/binders", data={"name": "Cats"}, follow_redirects=False)
+    assert resp.status_code == 200
 
 
 @pytest.mark.asyncio

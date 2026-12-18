@@ -4,12 +4,12 @@
     {% if m.role == 'user' %}
       <div class="ml-auto max-w-[85%]">
         <div class="rounded-lg bg-accent px-3 py-2 text-sm whitespace-pre-line">{{ m.content }}</div>
-        <p class="text-xs text-muted">{{ time.humanize_dt(m.created_at, now) }}</p>
+        <p class="text-xs text-muted">{{ m.created_at | humanize }}</p>
       </div>
     {% else %}
       <div class="mr-auto max-w-[90%]">
         <div class="rounded-lg bg-surface-2 px-3 py-2 text-sm prose max-w-none [--tw-prose-body:inherit] [--tw-prose-headings:inherit] [--tw-prose-bold:inherit] [--tw-prose-counters:inherit] [--tw-prose-bullets:inherit] prose-a:text-accent"">{{ m.content | markdown }}</div>
-        <p class="text-xs text-muted">{{ time.humanize_dt(m.created_at, now) }}</p>
+        <p class="text-xs text-muted">{{ m.created_at | humanize }}</p>
       </div>
     {% endif %}
   {% endfor %}

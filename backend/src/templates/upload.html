@@ -38,14 +38,14 @@
       name="file"
       accept=".csv,text/csv"
       required
-      class="block w-full text-sm text-fg file:mr-4 file:rounded-lg file:border-0
-             file:bg-accent file:px-4 file:py-2 file:text-accent-fg hover:file:opacity-90"
+      class="block w-full text-sm text-fg file:mr-4 file:rounded-full file:border-0
+             file:bg-accent file:text-accent-fg file:px-4 file:py-2 hover:file:opacity-90"
     />
     <button type="submit" :disabled="busy"
-      class="rounded-lg bg-accent text-accent-fg px-5 py-2.5 font-medium hover:opacity-90
+      class="rounded-full bg-accent text-accent-fg px-5 py-2.5 font-medium hover:opacity-90
              disabled:opacity-60 disabled:cursor-wait">
-      <span x-show="!busy">Preview import</span>
-      <span x-show="busy" x-cloak>Reading &amp; matching…</span>
+      <span x-show="!busy"><i class="fa-solid fa-file-arrow-up"></i> Preview import</span>
+      <span x-show="busy" x-cloak><i class="fa-solid fa-spinner fa-spin"></i> Reading &amp; matching…</span>
     </button>
     {% include "_busy_bar.html" %}
   </form>

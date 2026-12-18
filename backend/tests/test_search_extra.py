@@ -27,7 +27,7 @@ async def seeded(session):
 
 async def _names(session, query):
     result = await run_search(session, query, scope=SearchScope.ALL, page_size=50)
-    return {c.name for c in result.cards}
+    return {c.name for result in result.results for c,ccs in result}
 
 
 @pytest.mark.asyncio

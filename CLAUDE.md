@@ -90,6 +90,9 @@ python -m src.cli backfill-fx-history       # historical daily FX rates (#233)
 python -m src.cli backfill-embeddings       # oracle-text embeddings for "cards like this"
 python -m src.cli backfill-rules            # chunk the comprehensive rules for rules Q&A
 
+# Web scanner
+python -m src.cli sync-scanner-assets [--force]   # download/refresh the scanner's models + catalog
+
 # Data
 python -m src.cli backup [--dir DIR]        # JSON backup of user data
 python -m src.cli restore FILE [--apply]    # restore (dry-run without --apply)
@@ -144,6 +147,7 @@ Where to look when working on an area. Each module's docstring names the issue i
 | AI (optional) | `/ai`, `/decks/{id}/{analyze,suggest,chat,upgrade}` | `llm.py`, `rules_rag.py`, `embeddings.py` |
 | Platform | `/api/v1`, `/admin`, `/settings`, `/prefs`, `/backup`, `/health` | `api.py`, `preferences.py`, `backup.py`, `cryptobackup.py`, `scheduler.py`, `perfcache.py`, `admin_stats.py`, `lan.py` |
 | Cross-app (scanner) | `POST /api/v1/scan`, `/pair` | `scan.py`, `routes/pair.py`, `client_tokens.py`, `lan.py` |
+| Web scanner | `/scan`, `/scan/rt/*`, `/scan/commit` | `routes/scan.py`, `scanner_assets.py`, `static/scan.js`, `static/vendor/collectorvision/` |
 
 **AI features are opt-in and grounded.** `src/llm.py` talks to any OpenAI-compatible
 `/chat/completions` endpoint (OpenAI, OpenRouter, local Ollama / LM Studio); config lives in the
@@ -162,6 +166,17 @@ security headers including the CSP. Front-end libraries are vendored under `stat
 (`onclick`, `x-data`, `hx-on`, `hx-vals`) never interpolate a value into code — use a `data-`
 attribute or `tojson|forceescape`. AI is disabled outright in read-only mode. Web-request sessions
 carry a statement timeout (`SCRYME_STATEMENT_TIMEOUT_MS`).
+
+**Web scanner (`/scan`).** Card recognition runs in the browser, in CollectorVision's scanner
+worker (AGPL-3.0, vendored under `static/vendor/collectorvision` at a pinned commit with the
+small changes in `scryme.patch`; regenerate with `tools/vendor_collectorvision.sh`, never by hand).
+The models, the ONNX Runtime `.wasm` and the card catalog are **not** in git: `scanner_assets.py`
+mirrors them into `<data_dir>/scanner/`, sha256-verified, on first use and then daily. `/scan/rt/`
+overlays the vendored directory and that mirror at one prefix so upstream's relative URLs resolve,
+and serves only an allowlist of file types. The page commits through `POST /scan/commit`, not
+`/api/v1/scan`, because the API ignores the browser session; both call `scan.ingest_idempotent`.
+A live camera needs a secure context, so plain-http LAN clients get photo mode. Bumping the
+embedder model means updating the pins in `scanner_assets.py` and the vendoring script together.
 
 **JSON API:** versioned at `/api/v1` (`src/routes/api.py`), OpenAPI at `/docs`, optional
 `SCRYME_API_TOKEN`.

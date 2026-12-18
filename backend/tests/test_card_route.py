@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from src.card import linkify_type_line
 from src.models import Card, CollectionCard
 from src.routes import card as card_route
 from src.scryfall.mapping import card_to_columns
@@ -167,3 +168,18 @@ async def test_rulings_missing_uri_degrades(client, session):
     resp = await client.get(f"/card/{card.scryfall_id}/rulings")
     assert resp.status_code == 200
     assert "couldn't be loaded" in resp.text
+
+
+@pytest.mark.asyncio
+async def test_linkify_type_line(client, session):
+    assert linkify_type_line("Legendary Creature — Gorgon Assassin") == ('<a'
+        ' href="/search?q=t%3Alegendary" class="hover:text-accent">Legendary</a> <a '
+        'href="/search?q=t%3Acreature" class="hover:text-accent">Creature</a> — <a '
+        'href="/search?q=t%3Agorgon" class="hover:text-accent">Gorgon</a> <a href='
+        '"/search?q=t%3Aassassin" class="hover:text-accent">Assassin</a>')
+    assert linkify_type_line("Creature — Giant Spider") == ('<a href="/search?q=t%3Acreature"'
+    ' class="hover:text-accent">Creature</a> — <a href="/search?q=t%3Agiant" class="hover:'
+    'text-accent">Giant</a> <a href="/search?q=t%3Aspider" class="hover:text-accent">Spider</a>')
+    assert linkify_type_line("Instant") == ('<a href="/search?q=t%3Ainstant"'
+    ' class="hover:text-accent">Instant</a>')
+    assert linkify_type_line("") == ''

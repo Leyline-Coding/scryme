@@ -222,18 +222,6 @@ def _cn(term: Term) -> ColumnElement:
         else Card.collector_number == term.value
 
 
-def _lang(term: Term) -> ColumnElement:
-    return or_(
-        Card.lang == term.value.lower(),
-        exists().where(
-            and_(
-                CollectionCard.scryfall_id == Card.scryfall_id,
-                CollectionCard.language == term.value.lower()
-            )
-        )
-    )
-
-
 def _layout(term: Term) -> ColumnElement:
     return Card.layout == term.value.lower()
 
@@ -243,42 +231,61 @@ def _keyword(term: Term) -> ColumnElement:
     return joined.like(f"%{_like_escape(term.value.lower())}%", escape="\\")
 
 
-def _tag(term: Term) -> ColumnElement:
+def _lang(term: Term, pair_mode: bool = False) -> ColumnElement:
+    condition = term.value.lower()
+
+    if pair_mode:
+        return or_(
+            Card.lang == condition,
+            CollectionCard.language == condition,
+        )
+    else:
+        return or_(
+            Card.lang == condition,
+            exists().where(
+                and_(
+                    CollectionCard.scryfall_id == Card.scryfall_id,
+                    CollectionCard.language == condition,
+                )
+            ).correlate(Card),
+        )
+
+
+def _tag(term: Term, pair_mode: bool = False) -> ColumnElement:
     # Tags live on collection_card (owned stacks); match printings with a stack carrying the tag.
-    tagged = select(CollectionCard.scryfall_id).where(
-        CollectionCard.tags.contains([term.value.lower()])
-    )
-    return Card.scryfall_id.in_(tagged)
+    condition = CollectionCard.tags.contains([term.value.lower()])
+
+    if(pair_mode):
+        return condition
+    else:
+        return Card.scryfall_id.in_(select(CollectionCard.scryfall_id).where(condition))
 
 
-def _location(term: Term) -> ColumnElement:
+
+def _location(term: Term, pair_mode: bool = False) -> ColumnElement:
     # Physical storage location lives on collection_card; match printings with a stack there
     # Handle explicit type prefixed searches like "box:Library" that filter by exact label
     location_value = term.value.lower()
 
     # Special case for "unfiled" - cards where CollectionCard.location is NULL
     if location_value == "unfiled":
-        return Card.scryfall_id.in_(
-            select(CollectionCard.scryfall_id).where(CollectionCard.location.is_(None))
-        )
+        condition = CollectionCard.location.is_(None)
 
-    if ":" in location_value:
+    elif ":" in location_value:
         # Extract type from format like "box:Library"
         loc_type, loc_name = location_value.split(":", 1)
         loc_name = loc_name.strip('"\'')
         # Join Location Search Statement
         # Use EXISTS to properly handle subqueries that might return multiple rows
-        located = select(CollectionCard.scryfall_id).where(
-            exists().where(
-                and_(
-                    CollectionCard.location == Location.id,
-                    Location.type == loc_type,
-                    Location.foreign_id.in_(
-                        select(Location.foreign_id)
-                        .where(
-                            Location.type == loc_type,
-                            Location.id.in_(_find_location(loc_type, loc_name))
-                        )
+        condition = exists().where(
+            and_(
+                CollectionCard.location == Location.id,
+                Location.type == loc_type,
+                Location.foreign_id.in_(
+                    select(Location.foreign_id)
+                    .where(
+                        Location.type == loc_type,
+                        Location.id.in_(_find_location(loc_type, loc_name))
                     )
                 )
             )
@@ -288,13 +295,14 @@ def _location(term: Term) -> ColumnElement:
         # This approach is here for legacy reasons but creates ambiguous results!
         loc_name = location_value.strip('"\'')
         # Join Location Search Statement
-        located = select(CollectionCard.scryfall_id).where(
-            CollectionCard.location.in_(union_all(
-                *(_find_location(type_name, loc_name) for type_name in LOCATION_TYPES.keys())
-            ))
-        )
+        condition = CollectionCard.location.in_(union_all(
+            *(_find_location(type_name, loc_name) for type_name in LOCATION_TYPES.keys())
+        ))
 
-    return Card.scryfall_id.in_(located)
+    if(pair_mode):
+        return condition
+    else:
+        return Card.scryfall_id.in_(select(CollectionCard.scryfall_id).where(condition))
 
 
 # Aliases mapping an ``is:`` keyword to the underlying boolean flag on the raw Scryfall object,
@@ -319,28 +327,31 @@ _IS_LAYOUTS = {
 }
 
 
-def _owned_finish(finishes: tuple[str, ...]) -> ColumnElement:
+def _finish(finishes: tuple[str, ...], pair_mode: bool = False) -> ColumnElement:
     """Printings owned in any of the given finishes (normal/foil/etched)."""
-    return Card.scryfall_id.in_(
-        select(CollectionCard.scryfall_id).where(func.lower(CollectionCard.finish).in_(finishes))
-    )
+    condition = func.lower(CollectionCard.finish).in_(finishes)
+    if(pair_mode):
+        return condition
+    else:
+        return Card.scryfall_id.in_(select(CollectionCard.scryfall_id).where(condition))
 
 
-def _is(term: Term) -> ColumnElement:
+def _is(term: Term, pair_mode: bool = False) -> ColumnElement:
     val = term.value.lower()
     if val in _IS_LAYOUTS:
         return Card.layout.in_(_IS_LAYOUTS[val])
     if val == "graded":
         # Owned copies with grading metadata (#179).
-        graded = select(CollectionCard.scryfall_id).where(
-            CollectionCard.grade_company.isnot(None)
-        )
-        return Card.scryfall_id.in_(graded)
+        condition = CollectionCard.grade_company.isnot(None)
+        if(pair_mode):
+            return condition
+        else:
+            return Card.scryfall_id.in_(select(CollectionCard.scryfall_id).where(condition))
     if val in ("foil", "etched"):
         # scryme is collection-first: is:foil / is:etched mean "you own a copy in that finish",
         # not merely "this printing can be foil/etched". Etched is a kind of foil, so is:foil
         # includes etched copies while is:etched stays strict.
-        return _owned_finish(("foil", "etched") if val == "foil" else ("etched",))
+        return _finish(("foil", "etched") if val == "foil" else ("etched",), pair_mode)
     # Fall back to a boolean flag on the raw card object (promo, reserved, reprint,
     # game_changer, ...); some keywords are aliased to Scryfall's underlying field name.
     return Card.raw[_IS_FLAG_ALIASES.get(val, val)].astext == "true"
@@ -389,10 +400,8 @@ _HANDLERS: dict[str, Callable[[Term], ColumnElement]] = {
     "rarity": _rarity,
     "set": _set,
     "cn": _cn,
-    "lang": _lang,
     "layout": _layout,
     "keyword": _keyword,
-    "is": _is,
     "format": _format,
     "usd": _price("usd"),
     "eur": _price("eur"),
@@ -405,23 +414,36 @@ _HANDLERS: dict[str, Callable[[Term], ColumnElement]] = {
     "set_type": _set_type,
     "stamp": _stamp,
     "game": _game,
+}
+
+# These functions are distinct from _HANDLERS because they support both Card
+# and CollectionCard-based filtering
+_PAIR_MODE_HANDLERS: dict[str, Callable[[Term, bool], ColumnElement]] = {
+    "is": _is,
     "tag": _tag,
+    "lang": _lang,
     "location": _location,
 }
 
 
-def compile_term(term: Term) -> ColumnElement:
+def compile_term(term: Term, pair_mode: bool = False) -> ColumnElement:
     handler = _HANDLERS.get(term.field)
-    if handler is None:  # pragma: no cover - parser already rejects unknown fields
+    pair_handler = _PAIR_MODE_HANDLERS.get(term.field)
+    # parser already rejects unknown fields
+    if handler is None and pair_handler is None:  # pragma: no cover
         raise SearchError(f"Unknown filter “{term.field}”.")
     if term.regex and term.field not in ("name", "oracle", "type", "artist", "watermark"):
         raise SearchError(f"Regex is not supported for “{term.field}”.")
-    return handler(term)
+    if handler is not None:
+        return handler(term)
+    elif pair_handler is not None:
+        return pair_handler(term, pair_mode)
+    raise SearchError("Impossible error.")
 
 
-def compile_node(node: Node) -> ColumnElement:
+def compile_node(node: Node, *args, **kwargs) -> ColumnElement:
     if isinstance(node, Term):
-        return compile_term(node)
+        return compile_term(node, *args, **kwargs)
     if isinstance(node, Not):
         return not_(compile_node(node.operand))
     if isinstance(node, And):

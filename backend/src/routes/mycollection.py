@@ -7,8 +7,6 @@ a ``_col_<tab>`` partial inside the shared shell. The old per-feature routes red
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
@@ -76,7 +74,7 @@ async def collection(
     ctx: dict = {
         "tabs": TABS, "tab": tab, "view": view, "keep": keep,
         "cur": info(currency), "read_only": get_settings().read_only,
-        "sort_by": sort_by, "sort_dir": sort_dir, 'now': datetime.now(UTC)
+        "sort_by": sort_by, "sort_dir": sort_dir
     }
 
     if tab == "stats":
@@ -200,8 +198,30 @@ async def collection(
 
 
     elif tab == "binders":
+        from src.binder_service import get_all_binder_cards
+        from src.fx import rate as fx_rate
+
         ctx["locations"] = await get_location_summaries_remapped(session)
         ctx["binders"] = await all_binders(session)
+
+        fx_rate = fx_rate(currency) or 1.0
+        # Calculate total value for each binder
+        for binder in ctx["binders"]:
+            cards = await get_all_binder_cards(session, binder.id)
+            total_val = 0.0
+            for card in cards:
+                # Get the card details to calculate its price
+                card_details = await session.get(Card, card.scryfall_id)
+                if card_details and card_details.prices:
+                    # Calculate the value of this stack of cards
+                    stack_value = (card.quantity or 0) * unit_price(
+                        resolve_prices(card_details.prices, card_details.market_prices, source),
+                        card.finish,
+                        currency
+                    )
+                    total_val += stack_value * fx_rate
+
+            binder.total_value = round(total_val, 2)
 
         # Apply sorting
         if sort_by == "updated_at":

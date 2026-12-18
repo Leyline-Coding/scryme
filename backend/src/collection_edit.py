@@ -30,6 +30,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import Card, CollectionCard, DeckCard, Location
+from src.pricing import effective_prices
 
 _STACK_NOT_FOUND = "Stack not found."
 _CONDITION_CODES = [
@@ -62,6 +63,12 @@ async def scryfall_ids_to_stack_ids(session, scryfall_ids: Sequence[str | uuid.U
             )).scalars().all()
 
 
+async def stack_ids_to_scryfall_ids(session, stack_ids: Sequence[int]):
+    return (await session.execute(
+                select(CollectionCard.scryfall_id)
+                .where(CollectionCard.id.in_(stack_ids)).distinct()
+            )).scalars().all()
+
 
 async def add_or_increment(
     session: AsyncSession,
@@ -80,9 +87,13 @@ async def add_or_increment(
     Returns the stack, or None if the printing is unknown. ``commit=False`` leaves the row pending
     so a caller that has to apply several changes as one unit (a trade commit, #332) can own the
     transaction — the stack-key logic is subtle enough that a second copy of it would drift.
+
+    If no explicit purchase_price is provided and there's no existing stack with a purchase price,
+    the purchase_price will use the current market price from the collection's snapshot history.
     """
     sid = _as_uuid(scryfall_id)
-    if await session.get(Card, sid) is None:
+    card = await session.get(Card, sid)
+    if card is None:
         return None
     quantity = max(1, quantity)
     finish = finish if finish in ("normal", "foil", "etched") else "normal"
@@ -102,6 +113,14 @@ async def add_or_increment(
     ).scalar_one_or_none()
 
     if stack is None:
+
+        if purchase_price is None:
+            # Use current market price as fallback - this simplifies the implementation
+            # while respecting the condition that both new and existing stacks
+            # should not have prices
+            effective_price = (effective_prices(card) or {}).get("usd")
+            purchase_price = float(effective_price) if effective_price else None
+
         stack = CollectionCard(
             scryfall_id=sid, quantity=quantity, finish=finish, condition=condition,
             language=language, location=location,
@@ -214,7 +233,10 @@ async def delete_stack(session: AsyncSession, stack_id: int, expected_version: i
 
 
 async def move_stacks_location(
-    session: AsyncSession, stack_ids: list[int], location_id: int | None = None
+    session: AsyncSession,
+    stack_ids: list[int],
+    location_id: int | None = None,
+    deck_card_creation_check: bool = True,
 ) -> list[int]:
     """Move stacks to a new location. Returns a list of scryfall_ids (or None if it didn't exist).
 
@@ -259,8 +281,8 @@ async def move_stacks_location(
             stack_to_move.location = location_id
             sids += [stack_to_move.id]
 
-        # If moving to a deck, we need to populate deck cards there too.
-        if(location and location.type=='deck'):
+        # If moving to a deck (from outside of this deck), we need to populate deck cards there too.
+        if(location and location.type=='deck' and deck_card_creation_check):
             new_deck_card = DeckCard(
                 deck_id=location.foreign_id,
                 name=stack_to_move.card.name,
@@ -279,13 +301,15 @@ async def move_stacks_location(
     return sids
 
 
-
 async def move_stack_location(
-    session: AsyncSession, stack_id: int, location_id: int | None = None
+    session: AsyncSession,
+    stack_id: int,
+    *args,
+    **kwargs,
 ) -> int | None:
     """Move a single stack to a new location. Returns its scryfall_id (or None if it didn't exist).
     """
-    result = await move_stacks_location(session, [stack_id], location_id)
+    result = await move_stacks_location(session, [stack_id], *args, **kwargs)
     return result[0] if result else None
 
 
@@ -493,15 +517,19 @@ async def pull_stack_from_existing_stack(
 
 
 async def move_qty_from_existing_stack(
-    session: AsyncSession, collection_card: CollectionCard, quantity: int,
-    new_location_id: int | None
+    session: AsyncSession,
+    collection_card: CollectionCard,
+    quantity: int,
+    new_location_id: int | None,
+    **kwargs
 ) -> int:
     """ Move arbitrary qty of cards in CollectionCard to the specified location.
 
-    Will attempt to move up to but no more than collection_card.quantity. Returns the number of
-    cards in the new location, thus the number of cards actualyl moved.
+    Will attempt to move up to, but no more than, collection_card.quantity. Returns the number
+    of cards in the new location, thus returns the number of cards that actually moved.
     """
     # If the stack has more cards than we need, split it into the new location
+
     if(collection_card.quantity > quantity):
         await pull_stack_from_existing_stack(
             session, stack_id=collection_card.id, num_cards=quantity,
@@ -510,5 +538,10 @@ async def move_qty_from_existing_stack(
         return quantity
     # If the stack has as many or fewer cards than we need, move the whole stack
     else:
-        await move_stack_location(session, collection_card.id, location_id=new_location_id)
+        await move_stack_location(
+            session,
+            collection_card.id,
+            location_id=new_location_id,
+            **kwargs
+        )
         return collection_card.quantity

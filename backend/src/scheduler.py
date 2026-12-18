@@ -99,12 +99,6 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
         id="scryfall_refresh",
         replace_existing=True,
     )
-    _scheduler.add_job(
-        _refresh_job_on_near_startup,
-        DateTrigger(run_date=datetime.now() + timedelta(minutes=10)),
-        id="refresh_run_on_near_startup",
-        replace_existing=True,
-    )
     if settings.scanner_enabled:
         _scheduler.add_job(
             _scanner_assets_job,
@@ -112,6 +106,12 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
             id="scanner_assets",
             replace_existing=True,
         )
+    _scheduler.add_job(
+        _refresh_job_on_near_startup,
+        DateTrigger(run_date=datetime.now() + timedelta(minutes=10)),
+        id="refresh_run_on_near_startup",
+        replace_existing=True,
+    )
     # Scheduled on-disk backups are opt-in: a backup directory + a positive interval.
     if settings.backup_dir and settings.backup_interval_hours > 0:
         _scheduler.add_job(

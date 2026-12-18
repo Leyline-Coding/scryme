@@ -7,8 +7,6 @@ a ``_col_<tab>`` partial inside the shared shell. The old per-feature routes red
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
@@ -76,7 +74,7 @@ async def collection(
     ctx: dict = {
         "tabs": TABS, "tab": tab, "view": view, "keep": keep,
         "cur": info(currency), "read_only": get_settings().read_only,
-        "sort_by": sort_by, "sort_dir": sort_dir, 'now': datetime.now(UTC)
+        "sort_by": sort_by, "sort_dir": sort_dir
     }
 
     if tab == "stats":

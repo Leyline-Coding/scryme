@@ -25,7 +25,7 @@
       <div class="text-xs text-muted">
         <span>{{ '{:,}'.format(n) }} cards</span>
         •
-        <span title="Updated {{ c.created_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ time.humanize_dt(c.created_at, now) }}</span>
+        <span title="Updated {{ c.created_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ c.created_at | humanize }}</span>
       </div>
     </a>
     {% if not read_only %}

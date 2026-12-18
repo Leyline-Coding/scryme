@@ -108,7 +108,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="language_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-             {{s.language}}
+             {{s.language | language_badge(show_system_language=True, text_size='text-xs')}}
           {% endset %}
           {% call select_field.render(
             identifier="language_"~s.id,
@@ -118,13 +118,13 @@
             title="Card Language",
             on_change_callback="document.querySelector('form[name=\"language_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
-          {% for l_code, language_name in languages %}
-            <button type="button" @click="open = false; selected = '{{l_code}}';" class="block w-full text-left px-3 py-1.5 {% if s.language==l_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">{{l_code}} — {{language_name}}</button>
+            {% for l_code, language_name in languages %}
+            <button type="button" @click="open = false; selected = '{{l_code}}';" class="block w-full text-left px-3 py-1.5 {% if s.language==l_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">{{l_code | language_badge(show_system_language=True, text_size='text-xs') }} — {{language_name}}</button>
             {% endfor %}
           {% endcall %}
         </form>
         {% else %}
-        <span class="px-2 py-0.5 capitalize">{{ s.language }}</span>
+        <span class="px-2 py-0.5 capitalize">{{ s.language | language_badge(show_system_language=True, text_size='text-xs') }}</span>
         {% endif %}
         {% if s.grade_company %}
         <span class="rounded-full bg-amber-500/15 text-amber-500 text-xs font-semibold px-1.5 py-0.5"
@@ -145,28 +145,25 @@
             selected_location=s.location,
             selection_sets_label=True,
             on_change_callback="document.querySelector('form[name=\"location_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));",
-            label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[6rem]"
+            label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[5rem]"
           ) }}
         </form>
         {% endif %}
         {% if trade_pools and not read_only %}
         {# Stage this exact copy for trade (#331) — the printing, finish and condition are what
           decide its value, so the stack itself is what gets staged. Nothing moves until commit. #}
-        <form hx-post="/collection/stack/{{ s.id }}/trade"
-              hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0 flex items-center">
-          {# The label wraps the control rather than pointing at it by id: there's one of these per
-            stack, so the id would have to be interpolated, and SonarHTML's InputWithoutLabelCheck
-            only matches literal id/for strings (see the jinjalabel note in sonar-project.properties).
-            Wrapping is a real association either way. #}
-          <label class="contents">
-            <span class="sr-only">Stage this copy for trade</span>
-            <select name="pool_id"
-                    onchange="this.form.requestSubmit()"
-                    class="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[9rem]">
-              <option value=""><i class="fa-solid fa-handshake"></i> trade…</option>
-              {% for tp in trade_pools %}<option value="{{ tp.id }}">→ {{ tp.name }}</option>{% endfor %}
-            </select>
-          </label>
+        <form hx-post="/collection/bulk"
+              class="shrink-0 flex items-center">
+          <input type="hidden" name="stack_ids" value="{{s.id}}">
+          <input type="hidden" name="scryfall_ids" value="{{s.scryfall_id}}">
+          <input type="hidden" name="refresh" value="true">
+          {{ trade_select.render(
+            trade_pools,
+            name="bulk_action",
+            label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[6rem]",
+            max_quantity=s.quantity,
+            on_change_callback="$el.closest('form')?.requestSubmit();"
+          ) }}
         </form>
         {% endif %}
         {% set location = grouped_locations.values() | sum(start=[]) | selectattr('id', 'equalto', s.location) | first | default(none) %}

@@ -293,9 +293,9 @@
   </div>
 
   {# Other printings #}
-  {% if printings %}
+  {% if printings | length > 1 %}
   <section class="mt-10">
-    <h2 class="text-lg font-semibold mb-3">Other printings ({{ printings|length }})</h2>
+    <h2 class="text-lg font-semibold mb-3">Other printings ({{ printings | length - 1 }})</h2>
     <div class="card-grid-sm">
       {% for p, img in printings %}
       {% if p.scryfall_id != card.scryfall_id %}

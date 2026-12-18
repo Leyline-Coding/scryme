@@ -55,6 +55,7 @@ SORT_OPTIONS = [
       'group': 'Card Attributes'},
     {'key': 'power', 'label': 'Power', 'group': 'Card Attributes'},
     {'key': 'toughness', 'label': 'Toughness', 'group': 'Card Attributes'},
+    {'key': 'color', 'label': 'Color', 'group': 'Card Attributes'},
     {'key': 'set', 'label': 'Set', 'col_label': "Set(s)", 'group': 'Card Attributes'},
     {'key': 'number', 'label': "Collector's number", 'col_label': "#",
       'group': 'Card Attributes'},
@@ -70,6 +71,10 @@ SORT_OPTIONS = [
     {'key': 'added', 'label': 'Added', 'group': 'Collection Attributes'},
     {'key': 'purchase_price', 'label': 'Purchase Price', 'group': 'Prices'},
     {'key': 'price', 'label': 'Price (USD)', 'col_label': "Market Price", 'group': 'Prices'},
+    {'key': 'price_normal', 'label': 'Price (USD Normal Only)', 'col_label':
+      "Market Price (Normal)", 'group': 'Prices'},
+    {'key': 'price_foil', 'label': 'Price (USD Foil Only)', 'col_label':
+      "Market Price (Foil)", 'group': 'Prices'},
     {'key': 'pl_value', 'label': 'Unrealized P/L', 'col_label': "P/L", 'group': 'Prices'},
     {'key': 'pl_pct', 'label': 'P/L %', 'group': 'Prices'}
 ]
@@ -142,6 +147,8 @@ class CardView:
     finishes: list[str] | None = None     # the specific finish of these printings in collection
     card_languages: list[str] | None = None # the specific language of these printings in collection
     prices: list[float] | None = None
+    prices_normal_only: list[float] | None = None
+    prices_foil_only: list[float] | None = None
     purchase_prices: list[float] | None = None
     pl_values: list[float] | None = None  # profit/loss value for these printings in collection
     pl_pcts: list[float] | None = None    # profit/loss percentage these printings in collection
@@ -186,6 +193,8 @@ async def _to_views(result, session) -> list[CardView]:
         # Calculate each price and P/L value for these stacks.
         # Keep order intact until views.append(CardView(...
         prices = []
+        prices_normal_only = []
+        prices_foil_only = []
         pl_values = []
         pl_pcts = []
         for card,ccs in _result:
@@ -193,12 +202,14 @@ async def _to_views(result, session) -> list[CardView]:
                 if('usd_foil' in card.prices.keys() and card.prices['usd_foil'] and (
                     len(ccs) == 0 or ccs == [None] or 'foil' in [x.finish for x in ccs])):
                     prices.append(float(card.prices['usd_foil']))
+                    prices_foil_only.append(float(card.prices['usd_foil']))
                 if('usd_etched' in card.prices.keys() and card.prices['usd_etched'] and (
                     len(ccs) == 0 or ccs == [None] or 'etched' in [x.finish for x in ccs])):
                     prices.append(float(card.prices['usd_etched']))
                 if('usd' in card.prices.keys() and card.prices['usd'] and (
                     len(ccs) == 0 or ccs == [None] or 'normal' in [x.finish for x in ccs])):
                     prices.append(float(card.prices['usd']))
+                    prices_normal_only.append(float(card.prices['usd']))
 
             for cc in [x for x in ccs if x is not None]:
                 if cc.finish == "foil":
@@ -225,7 +236,7 @@ async def _to_views(result, session) -> list[CardView]:
                 stack_ids=sorted(set([cc.id for _,ccs in _result for cc in ccs if cc])),
                 representative_card_ix=representative_card_ix,
                 scryfall_uri=cards[representative_card_ix].raw.get("scryfall_uri", "#"),
-                tags=sorted(set([tag for _,ccs in _result for cc in ccs 
+                tags=sorted(set([tag for _,ccs in _result for cc in ccs
                                  if cc and cc.tags for tag in cc.tags])),
                 locations=[None if x == -1 else x for x in sorted(set([cc.location if cc.location
                               is not None else -1 for _,ccs in _result for cc in ccs if cc]))],
@@ -233,6 +244,8 @@ async def _to_views(result, session) -> list[CardView]:
                 finishes=sorted(set([cc.finish for _,ccs in _result for cc in ccs if cc])),
                 card_languages=sorted(set([cc.language for _,ccs in _result for cc in ccs if cc])),
                 prices = sorted(set(prices)),
+                prices_normal_only = sorted(set(prices_normal_only)),
+                prices_foil_only = sorted(set(prices_foil_only)),
                 purchase_prices=sorted(set([cc.purchase_price
                     for _,ccs in _result for cc in ccs if cc and cc.purchase_price])),
                 added_ats=sorted(set([cc.added_at for _,ccs in _result for cc in ccs if cc])),

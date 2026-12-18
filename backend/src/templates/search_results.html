@@ -239,6 +239,13 @@
           <td class="px-2 py-1.5" x-show="columns.toughness">
             {{ v.card.toughness if v.card.toughness else '' }}
           </td>
+          <td class="px-2 py-1.5" x-show="columns.color">
+            {% if v.card.colors%}
+            {% for color in v.card.colors %}
+              {{ ('{'~color~'}') | mana }}
+            {% endfor %}
+            {% endif %}
+          </td>
           <td class="px-2 py-1.5 whitespace-nowrap" x-show="columns.set" x-data="{extra_items: false}">
             {% for card in v.cards[:4] %}
               {{ set_symbol(card.set_code, card.rarity, card.collector_number) }}
@@ -334,6 +341,22 @@
               {{ ((v.prices | first ) * rate) | currency_filter(currency) }} to {{ ((v.prices | last ) * rate) | currency_filter(currency)  }}
             {% elif (v.prices | length) == 1 %}
               {{ ((v.prices | first ) * rate) | currency_filter(currency) }}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.price_normal">
+            {% if (v.prices_normal_only | length) > 1 %}
+              from
+              {{ ((v.prices_normal_only | first ) * rate) | currency_filter(currency) }} to {{ ((v.prices_normal_only | last ) * rate) | currency_filter(currency)  }}
+            {% elif (v.prices_normal_only | length) == 1 %}
+              {{ ((v.prices_normal_only | first ) * rate) | currency_filter(currency) }}
+            {% endif %}
+          </td>
+          <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.price_foil">
+            {% if (v.prices_foil_only | length) > 1 %}
+              from
+              {{ ((v.prices_foil_only | first ) * rate) | currency_filter(currency) }} to {{ ((v.prices_foil_only | last ) * rate) | currency_filter(currency)  }}
+            {% elif (v.prices_foil_only | length) == 1 %}
+              {{ ((v.prices_foil_only | first ) * rate) | currency_filter(currency) }}
             {% endif %}
           </td>
           <td class="px-2 py-1.5 text-right tabular-nums" x-show="columns.pl_value">

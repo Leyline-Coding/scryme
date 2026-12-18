@@ -36,6 +36,7 @@ SORT_KEYS = (
     "mv",
     "power",
     "toughness",
+    "color",
     "set",
     "number",
     "rarity",
@@ -46,6 +47,8 @@ SORT_KEYS = (
     "added",
     "purchase_price",
     "price",
+    "price_normal",
+    "price_foil",
     "pl_value",
     "pl_pct"
 )
@@ -100,6 +103,8 @@ def _order_by(sort: str, descending: bool) -> list:
         cols = [Card.power]
     elif sort == "toughness":
         cols = [Card.toughness]
+    elif sort == "color":
+        cols = [Card.colors]
     elif sort == "rarity":
         cols = [_RARITY_RANK]
     elif sort == "released":
@@ -118,8 +123,13 @@ def _order_by(sort: str, descending: bool) -> list:
         # prices is JSONB; sort by the USD price as a number (missing prices sort last).
         cols = [case(
             (CollectionCard.finish == "foil", cast(Card.prices["usd_foil"].astext, Float)),
-            (CollectionCard.finish == "normal", cast(Card.prices["usd"].astext, Float)), else_=0
+            (CollectionCard.finish == "normal", cast(Card.prices["usd"].astext, Float)),
+            else_=cast(Card.prices["usd"].astext, Float)
         )]
+    elif sort == "price_normal":
+        cols = [cast(Card.prices["usd"].astext, Float)]
+    elif sort == "price_foil":
+        cols = [cast(Card.prices["usd_foil"].astext, Float)]
     elif sort == "purchase_price":
         # Sort by purchase price
         cols = [CollectionCard.purchase_price]
@@ -167,6 +177,8 @@ def _order_by_group_aggregate(sort, descending)-> tuple[list, list]:
         aggregate_funcs = [func.min(Card.power)]
     elif sort == "toughness":
         aggregate_funcs = [func.min(Card.toughness)]
+    elif sort == "color":
+        aggregate_funcs = [func.min(Card.colors)]
     elif sort == "rarity":
         aggregate_funcs = [func.min(_RARITY_RANK)]
     elif sort == "released":
@@ -188,8 +200,13 @@ def _order_by_group_aggregate(sort, descending)-> tuple[list, list]:
         # prices are JSONB; sort by the USD price as a number (missing prices sort last).
         aggregate_funcs = [func.min(case(
             (CollectionCard.finish == "foil", cast(Card.prices["usd_foil"].astext, Float)),
-            (CollectionCard.finish == "normal", cast(Card.prices["usd"].astext, Float)), else_=0
+            (CollectionCard.finish == "normal", cast(Card.prices["usd"].astext, Float)),
+            else_=cast(Card.prices["usd"].astext, Float)
         ))]
+    elif sort == "price_normal":
+        aggregate_funcs = [func.min(cast(Card.prices["usd"].astext, Float))]
+    elif sort == "price_foil":
+        aggregate_funcs = [func.min(cast(Card.prices["usd_foil"].astext, Float))]
     elif sort == "purchase_price":
         # Sort by purchase price
         aggregate_funcs = [func.min(CollectionCard.purchase_price)]
@@ -222,15 +239,21 @@ def _order_by_group_aggregate(sort, descending)-> tuple[list, list]:
         aggregate_funcs = [] # will get Card.name automatically
 
     return (
-        [aggregate_func.label("sort_value") for aggregate_func in aggregate_funcs]+
+        #selects
         [
+            aggregate_func.label("sort_value_{i}")
+            for i, aggregate_func in enumerate(aggregate_funcs)
+        ]+[
             func.min(Card.name).label("sort_name"),
             func.min(cast(Card.scryfall_id, String)).label("sort_fallback")
         ],
-        [(aggregate_func.desc() if descending else aggregate_func.asc()).nulls_last()
-          for aggregate_func in aggregate_funcs]+
+        #order_bys
         [
-            func.min(Card.name).label("sort_name"),
+            (aggregate_func.desc() if descending else aggregate_func.asc()).nulls_last()
+            for aggregate_func in aggregate_funcs
+        ]+[
+            (func.min(Card.name).desc()
+                if descending else func.min(Card.name).asc()).nulls_last(),
             func.min(cast(Card.scryfall_id, String)).asc()
         ]
     )

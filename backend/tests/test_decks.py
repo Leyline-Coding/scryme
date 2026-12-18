@@ -174,7 +174,7 @@ async def test_proxy_cards_sources_lands_and_expansion(session):
     cards = await _seed_cards(session)
 
     cov = DeckCoverage(
-        deck=None,
+        deck=None, # type: ignore
         main=[
             row(cards["Lightning BoltLEA"], 1, 0, 0, proxy=True),# flagged, unowned
             row(cards["Lightning BoltMH2"], 4, 1, 1),  # 3 missing

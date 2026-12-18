@@ -87,7 +87,9 @@ async def apply_pending_migrations(request: Request, response: Response) -> dict
     try:
         await asyncio.to_thread(execute_migrations)
         from src.main import _check_has_pending_migrations
-        request.app.state.pending_migrations, request.app.state.migration_type = await _check_has_pending_migrations()
+        pending, migration_type = await _check_has_pending_migrations()
+        request.app.state.pending_migrations = pending
+        request.app.state.migration_type = migration_type
         response.headers["HX-Refresh"] = "true"
         return {"status": "success", "message": "Database upgraded to head."}
     except Exception as exc:

@@ -26,10 +26,10 @@ async def index(request: Request, session: AsyncSession = Depends(get_session)) 
     pending_migrations = (hasattr(request.app.state, 'pending_migrations')
         and request.app.state.pending_migrations
     )
-    
+
     # Get migration type if available
     migration_type = getattr(request.app.state, 'migration_type', 'unknown')
-    
+
     if(pending_migrations):
         return templates.TemplateResponse(
             request, "index.html",

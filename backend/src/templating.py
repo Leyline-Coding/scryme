@@ -11,7 +11,7 @@ from src.card import linkify_type_line
 from src.config import get_settings
 from src.markdown import render_markdown
 from src.sanitize import css_color, http_url
-from src.symbols import condition_badge, finish_badge, language_badge, mana_symbols, set_symbol
+from src.symbols import finish_badge, language_badge, mana_symbols, set_symbol
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -75,7 +75,6 @@ templates.env.globals["set_symbol"] = set_symbol
 # Scryme reusable badges
 templates.env.filters["condition_badge"] = condition_badge
 templates.env.filters["finish_badge"] = finish_badge
-templates.env.filters["condition_badge"] = condition_badge
 templates.env.filters["language_badge"] = language_badge
 
 # True only in the desktop app (SCRYME_LAN_GUARD) — gates the "Share on LAN" affordance.

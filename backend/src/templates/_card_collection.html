@@ -40,19 +40,9 @@
         {% if not read_only %}
         <form hx-post="/collection/stack/{{s.id}}/edit" name="printing_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
-          {% set label %}
-            {{ set_symbol(card.set_code, card.rarity, card.collector_number, 'px-1 text-sm -my-1') }}
-          {% endset %}
-          {% call select_field.render(
-            identifier="printing_"~s.id,
-            field_name="printing",
-            label=label,
-            label_style="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
-            on_change_callback="document.querySelector('form[name=\"printing_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
-          )%}
-            {% for printing in printings %}
-            <button type="button" @click="open = false; selected = '{{printing[0].scryfall_id}}';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
-              <span>{{ printing[0].set_name }}</span> {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span> <span>#{{ printing[0].collector_number }}</span>
+          <div x-data="{ printing_select_{{s.id}}: false }" class="sm:relative action-scope-collection">
+            <button @click="printing_select_{{s.id}} = !printing_select_{{s.id}}" type="button" class="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap flex items-center gap-1"> 
+              {{ set_symbol(card.set_code, card.rarity) }} #{{ card.collector_number }} ▾
             </button>
             {% endfor %}
           {% endcall %}

@@ -37,7 +37,7 @@
                 {{ set_symbol(sibling_scryfall_card.set_code, sibling_scryfall_card.rarity, sibling_scryfall_card.collector_number) }}
                 {% endfor %}
                 {% else %}
-                {{ set_symbol(r.scryfall_card.set_code, r.scryfall_card.rarity, r.scryfall_card.collector_number) }}
+                {{ set_symbol(r.scryfall_card.set_code, r.scryfall_card.rarity) }} {{ r.language | language_badge }}
                 {% endif %}
           </span>
           {% endif %}

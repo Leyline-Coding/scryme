@@ -75,6 +75,7 @@ templates.env.globals["set_symbol"] = set_symbol
 # Scryme reusable badges
 templates.env.filters["condition_badge"] = condition_badge
 templates.env.filters["finish_badge"] = finish_badge
+templates.env.filters["condition_badge"] = condition_badge
 templates.env.filters["language_badge"] = language_badge
 
 # True only in the desktop app (SCRYME_LAN_GUARD) — gates the "Share on LAN" affordance.

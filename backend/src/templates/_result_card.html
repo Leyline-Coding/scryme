@@ -84,11 +84,11 @@
         </span>
       </div>
       <div class="flex flex-col items-end absolute bottom-1 left-1">
-        <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak>
+        <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak @click.stop.prevent>
           {% for location_id in v.locations %}
             {% if location_id == None %}
-              <button onclick="window.location.href = '/search?q=loc%3A%22unfiled%22&scope=collection'" 
-                  class="text-muted hover:text-accent group/location relative">
+              <button x-data="{url: '/search?q=loc%3A%22unfiled%22&scope=collection'}" @click="window.location.href = url" 
+                  class="text-muted hover:text-accent group/location relative" type="button">
                 <i class="fa-solid fa-bars-staggered" aria-describedby="{{v.card.scryfall_id}}_location_none"></i>
                 <span id="{{v.card.scryfall_id}}_location_none" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">Unfiled</span>
               </button>
@@ -96,19 +96,19 @@
               {% set loc = locations | selectattr('id', 'equalto', location_id) | first %}
               {% if loc.type == 'box' %}
                 <button x-data="{url: '/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
-                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
                   <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>
               {% elif loc.type == 'binder' %}
                 <button x-data="{url: '/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
-                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
                   <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>
               {% elif loc.type == 'deck' %}
                 <button x-data="{url: '/decks/{{ loc.foreign_id }}'}"
-                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative">
+                  @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
                   <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>

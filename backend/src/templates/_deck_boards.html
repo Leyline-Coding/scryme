@@ -127,13 +127,9 @@
          onchange="bulkCount()" title="Select for bulk edit"
          class="absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
       {% if r.scryfall_card %}
-      {% if cov.fmt and r.legality and r.legality != 'legal' and r.legality != 'restricted' %}
       <a href="/card/{{ r.scryfall_card.scryfall_id }}"
-         class="group block rounded-lg overflow-hidden ring-2 ring-rose-500 hover:ring-accent transition">
-      {% else %}
-      <a href="/card/{{ r.scryfall_card.scryfall_id }}"
-         class="group block rounded-lg overflow-hidden ring-1 ring-edge hover:ring-accent transition">
-      {% endif %}
+         class="group block rounded-lg overflow-hidden {% if cov.fmt and r.legality and r.legality != 'legal' and r.legality != 'restricted' %}ring-2 ring-rose-500{% else %}ring-1 ring-edge{% endif %} hover:ring-accent transition"
+         :class="{'{{ 'foil' if r.finish == 'foil' else 'etched' if r.finish == 'etched' else '' }}': grid_elements.finish === true}">
         <img src="{{ r.scryfall_card.front_face_image() }}" alt="{{ r.name }}" loading="lazy"
               class="w-full aspect-[5/7] object-cover grid-card-img" {% if r.scryfall_card.back_face_image() %}data-front="{{ r.scryfall_card.front_face_image() }}" data-back="{{ r.scryfall_card.back_face_image() }}" data-face="front"{% endif %} />
         {% if r.scryfall_card.back_face_image() %}

@@ -392,7 +392,7 @@ async def purchase_modal(
         from src.config import get_settings
         currency = get_settings().default_currency or "usd"
 
-    rate = fx_rate(currency)
+    rate = fx_rate(currency) or 1.0
 
     return templates.TemplateResponse(
         request,
@@ -429,7 +429,7 @@ async def update_purchase_info(
     # Convert the purchase price from localized currency back to USD
     converted_price = purchase_price
     if purchase_price is not None:
-        rate = fx_rate(currency.lower())
+        rate = fx_rate(currency.lower()) or 1.0
         converted_price = purchase_price / (rate if rate else 1.0)
 
     # Update the stack with new purchase information

@@ -14,12 +14,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import currency, fx
+from src import currency
 from src.card import _image
 from src.config import get_settings
 from src.currency import get_currency
 from src.db import get_session
 from src.embeddings import similar_to_oracle
+from src.fx import HIST_CODES, ensure_fx_history
+from src.fx import rate as fx_rate
 from src.llm import get_config
 from src.models import Card, CardEmbedding, CardPricePoint
 from src.price_watch import target_for
@@ -77,8 +79,8 @@ def _hist_currencies() -> list[dict]:
 
 
 # Scryfall-style price keys -> the finish label shown on a price chip.
-_FINISH_KEYS = (("usd", "normal"), ("usd_foil", "✦ foil"), ("usd_etched", "❖ etched"))
-_EUR_KEYS = (("eur", "normal"), ("eur_foil", "✦ foil"), ("eur_etched", "❖ etched"))
+_FINISH_KEYS = (("usd", "◆"), ("usd_foil", "✦ foil"), ("usd_etched", "❖ etched"))
+_EUR_KEYS = (("eur", "◆"), ("eur_foil", "✦ foil"), ("eur_etched", "❖ etched"))
 # The per-card history chart is built from snapshots of Scryfall's ``usd`` — TCGplayer's market
 # price for the non-foil printing — whatever source the visitor prefers (see ``snapshot_prices``).
 CHART_SOURCE = "tcgplayer"
@@ -115,7 +117,7 @@ def _price_rows(request: Request, card: Card) -> list[dict]:
     code = get_currency(request)
     preferred = get_price_source(request)
     convert = currency.info(code).get("convert")
-    rate = fx.rate(code) if convert else None
+    rate = fx_rate(code) if convert else None
     shown = code if rate else "usd"
 
     by_source = {"tcgplayer": card.prices or {}, **(card.market_prices or {})}
@@ -210,7 +212,6 @@ async def card_detail(
         and await session.get(CardEmbedding, card.oracle_id) is not None
     )
 
-
     price_rows = _price_rows(request, card)
 
     return templates.TemplateResponse(
@@ -252,12 +253,12 @@ async def fx_history(
     current rate. Not gated by read-only — FX history is shared reference data, not the collection.
     """
     code = currency.normalize(code) or "usd"
-    if code == "usd" or code not in fx.HIST_CODES:
+    if code == "usd" or code not in HIST_CODES:
         return JSONResponse({"ok": True, "approximate": False})
     start = await earliest_snapshot_date(session)
     if start is None:
         return JSONResponse({"ok": True, "approximate": False})  # no snapshots to convert
-    have = await fx.ensure_fx_history(session, code, start)
+    have = await ensure_fx_history(session, code, start)
     return JSONResponse({"ok": have, "approximate": not have})
 
 

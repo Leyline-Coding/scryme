@@ -11,7 +11,7 @@ from src.collection_edit import (
     bulk_add_to_collection,
     delete_stack,
 )
-from src.models import Card, CollectionCard, Location
+from src.models import Card, CollectionCard
 from src.scryfall.mapping import card_to_columns
 from src.tags import modify_stacks_tag
 
@@ -38,15 +38,13 @@ async def test_add_then_increment_same_stack(session):
     box = await create_box(session, "Box")
     await session.commit()
     assert box is not None
-    location_id = await session.scalar(
-        select(Location.id).where((Location.type == "box") & (Location.foreign_id == box.id))
-    )
+    await session.refresh(box, ["location"])
 
-    s1 = await add_or_increment(session, c.scryfall_id, 2, finish="foil", location=location_id)
+    s1 = await add_or_increment(session, c.scryfall_id, 2, finish="foil", location=box.location.id)
     assert s1 is not None
     assert s1.quantity == 2 and s1.source_format == "manual"
     # Same finish+binder -> increments the same stack, not a new one.
-    s2 = await add_or_increment(session, c.scryfall_id, 3, finish="foil", location=location_id)
+    s2 = await add_or_increment(session, c.scryfall_id, 3, finish="foil", location=box.location.id)
     assert s2 is not None
     assert s2.id == s1.id and s2.quantity == 5
     assert await session.scalar(

@@ -110,9 +110,7 @@
           </div>
 
           <div class="pl-10 mt-0.5 text-xs text-muted flex flex-wrap items-center gap-1.5">
-            {% if r.finish == 'foil' %}<span class="rounded-full foil-chip px-1.5 font-semibold">✦ foil</span>
-            {% elif r.finish == 'etched' %}<span class="rounded-full etched-chip px-1.5 font-semibold">❖ etched</span>
-            {% endif %}
+            {{ r.finish | finish_badge }} 
             {% if r.condition %}<span>{{ r.condition }}</span>{% endif %}
             <span class="uppercase">{{ r.language }}</span>
             {% if r.unit %}<span>· {{ r.unit | currency_filter(currency) }} ea.</span>{% endif %}

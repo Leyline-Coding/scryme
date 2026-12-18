@@ -1,7 +1,7 @@
 {# --- staged trades (#331): a chosen list per trading partner, unlike the derived binder below. #}
 <section class="mb-8">
   <summary class="list-none [&amp;::-webkit-details-marker]:hidden cursor-pointer select-none">
-    <p class="text-sm text-muted mb-6">
+    <p class="text-sm text-muted mb-4">
       <span>
         Stage what you're giving and getting, then settle up.
       </span>
@@ -13,7 +13,7 @@
     </div>
   
     {% if not read_only %}
-    <form method="post" action="/trade/pools" class="flex justify-start md:justify-end gap-2 mb-4">
+    <form method="post" action="/trade/pools" class="flex justify-start md:justify-end gap-2 mb-3">
       <input name="name" placeholder="Name, e.g. Friday night trade" required
               class="flex-1 min-w-0 rounded-full bg-bg border border-edge px-3 py-2 w-40 min-w-40 text-sm hover:border-accent" /></label>
       <input name="partner" placeholder="who (optional)"

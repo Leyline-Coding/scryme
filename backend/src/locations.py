@@ -68,10 +68,15 @@ async def find_or_create_locations(
         session.add_all(new_locations)
 
         # Combine existing and new
-        for loc in existing + new_locations:
-            loc.label = source_names[loc.foreign_id]
+        for loc in list(existing) + new_locations:
+            # Ensure label is properly set to the name of the actual binder/box/deck
+            if loc.foreign_id in source_names:
+                loc.set_label_ctx_temporarily(source_names[loc.foreign_id])
+            else:
+                # Fallback in case of missing data
+                loc.set_label_ctx_temporarily("Unnamed")
 
-        locations.extend(existing + new_locations)
+        locations.extend(list(existing) + new_locations)
 
     await session.flush()
     await session.commit()

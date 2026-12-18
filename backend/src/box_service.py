@@ -26,6 +26,9 @@ async def create_box(session: AsyncSession, name: str) -> Box | None:
         return None
     box = Box(name=name)
     session.add(box)
+    await session.flush()
+    loc = Location(type='box', foreign_id=box.id)
+    session.add(loc)
     await session.commit()
     return box
 

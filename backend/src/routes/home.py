@@ -23,6 +23,19 @@ router = APIRouter(tags=["home"])
 async def index(request: Request, session: AsyncSession = Depends(get_session)) -> HTMLResponse:
     from src.models import Card, CollectionCard
 
+    pending_migrations = (hasattr(request.app.state, 'pending_migrations')
+        and request.app.state.pending_migrations
+    )
+    
+    # Get migration type if available
+    migration_type = getattr(request.app.state, 'migration_type', 'unknown')
+    
+    if(pending_migrations):
+        return templates.TemplateResponse(
+            request, "index.html",
+            {"pending_migrations": True, "migration_type": migration_type},
+        )
+
     count = await session.scalar(select(func.count()).select_from(CollectionCard))
     settings = get_settings()
     currency = get_currency(request)
@@ -53,9 +66,6 @@ async def index(request: Request, session: AsyncSession = Depends(get_session)) 
             "cur": info(currency),
             "price_alerts": price_alerts,
             "digest": digest,
-            "pending_migrations": (
-                hasattr(request.app.state, 'pending_migrations')
-                and request.app.state.pending_migrations
-            ),
+            "pending_migrations": False,
         },
     )

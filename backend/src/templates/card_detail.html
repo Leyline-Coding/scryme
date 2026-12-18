@@ -36,8 +36,8 @@
       </div>
       {% if owned_foil or owned_etched %}
       <p class="text-center text-xs space-x-1">
-        {% if owned_foil %}<span class="rounded-full foil-chip px-2 py-0.5 font-semibold">✦ Foil</span>{% endif %}
-        {% if owned_etched %}<span class="rounded-full etched-chip px-2 py-0.5 font-semibold">❖ Etched</span>{% endif %}
+        {% if owned_foil %}{{'foil'|finish_badge}}{% endif %}
+        {% if owned_etched %}{{'etched'|finish_badge}}{% endif %}
         <span class="text-muted">in your collection</span>
       </p>
       {% endif %}
@@ -58,7 +58,7 @@
           <h1 class="font-title text-2xl font-bold tracking-wide">{{ card.name }}</h1>
           {% if card.mana_cost %}<span class="text-lg">{{ card.mana_cost | mana }}</span>{% endif %}
         </div>
-        <p class="font-card text-muted mt-1">{{ card.type_line }}</p>
+        <p class="font-card text-muted mt-1">{{ card.type_line | linkify_type_line }}</p>
       </div>
 
       {# Oracle text — render per-face for double-faced cards, otherwise the card's text. #}
@@ -70,7 +70,7 @@
             <p class="font-title font-semibold tracking-wide">{{ f.name }}</p>
             {% if f.mana_cost %}<span class="text-sm">{{ f.mana_cost | mana }}</span>{% endif %}
           </div>
-          {% if f.type_line %}<p class="font-card text-sm text-muted">{{ f.type_line }}</p>{% endif %}
+          {% if f.type_line %}<p class="font-card text-sm text-muted">{{ f.type_line | linkify_type_line }}</p>{% endif %}
           {% if f.oracle_text %}<p class="font-card mt-1 whitespace-pre-line text-[15px] leading-snug">{{ f.oracle_text | mana }}</p>{% endif %}
           {% if f.power %}<p class="mt-1 text-sm text-muted">{{ f.power }}/{{ f.toughness }}</p>{% endif %}
         </div>
@@ -239,14 +239,14 @@
         <div class="flex flex-wrap items-end gap-2 text-sm py-1.5">
           <form action="/watch/add" method="post" class="flex flex-wrap items-end gap-2">
             <input type="hidden" name="scryfall_id" value="{{ card.scryfall_id }}" />
-            <select name="direction" class="rounded-full bg-surface border border-edge px-2 py-1.5">
+            <select name="direction" class="rounded-full bg-bg border border-edge px-2 py-1.5">
               <option value="below">at or below</option>
               <option value="above">at or above</option>
             </select>
-            <div class="currency-wrapper currency-wrapper-usd">
+            <div class="currency-wrapper currency-wrapper-{{currency | lower}}">
               <input type="number" name="threshold" step="0.01" min="0.01" required
                 value="{{ '%.2f'|format(card_usd) if card_usd else '' }}" placeholder="5.00"
-                class="w-24 rounded-full bg-surface border border-edge px-2 py-1.5" />
+                class="w-32 rounded-full bg-bg border border-edge text-end px-4 py-1.5 pe-2" />
             </div>
             <button class="rounded-full bg-surface-2 border border-edge hover:border-accent px-3 py-1.5">Watch price</button>
           </form>
@@ -351,5 +351,7 @@
     </div>
   </section>
   {% endif %}
+  
+  <div id="purchase-modal"></div>
 </div>
 {% endblock %}

@@ -8,8 +8,20 @@
   </div>
   <ul id="{{ id }}-legend" class="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs"></ul>
   <script>
-    // Wrapped so that two charts on one page don't collide on their top-level names.
+    // Wrapped so that multiple charts on one page don't collide on their top-level names.
     (function () {
+
+      const mana_symbols = {
+        'W': {name: 'White', char: "\ue600"},
+        'U': {name: 'Blue', char: "\ue601"},
+        'B': {name: 'Black', char: "\ue602"},
+        'R': {name: 'Red', char: "\ue603"},
+        'G': {name: 'Green', char: "\ue604"},
+        'C': {name: 'Colorless', char: "\ue904"},
+        'M': {name: 'Multicolor', char: "\ue985"},
+        'P': {name: 'Phyrexian', char: "\ue618"},
+      }
+
       const el = document.getElementById({{ id | tojson }});
       const legend = document.getElementById({{ (id ~ "-legend") | tojson }});
 
@@ -22,7 +34,9 @@
 
       const theme = scrymeChartPalette.fromTheme(labels.length);
       const pinned = {{ colors | tojson }};
-      const colors = pinned ? labels.map((_, i) => pinned[i % pinned.length]) : theme.colors;
+      const use_mana_colors = !labels.some(item => !Object.keys(mana_symbols).includes(item));
+      const labels_full = use_mana_colors ? entries.map(e => mana_symbols[e[0]].name) : [];
+      const colors = use_mana_colors ? scrymeChartPalette.manaPalette(labels) : pinned ? labels.map((_, i) => pinned[i % pinned.length]) : theme.colors;
 
       labels.forEach((label, i) => {
         const item = document.createElement('li');
@@ -32,7 +46,14 @@
         swatch.style.backgroundColor = colors[i];
         const name = document.createElement('span');
         name.className = 'text-fg';
-        name.textContent = label;
+        if(use_mana_colors) {
+            const symbol = document.createElement('i');
+            const _label = label=='M' ? 'multicolor' : label;
+            symbol.className = 'ms ms-cost ms-'+_label.toLowerCase()+' mr-0.5';
+            name.append(symbol)
+        }else{
+            name.textContent = label;
+        }
         const count = document.createElement('span');
         count.className = 'text-muted tabular-nums';
         count.textContent = values[i].toLocaleString();
@@ -44,7 +65,7 @@
         type: 'pie',
         plugins: [ChartDataLabels],
         data: {
-          labels: labels,
+          labels: use_mana_colors ? labels.map(key => mana_symbols[key].char) : labels,
           datasets: [{
             data: values,
             backgroundColor: colors,
@@ -60,13 +81,18 @@
             legend: {
               display: false
             },
+            ...(use_mana_colors ? {
+              tooltip: {
+                callbacks: {
+                  // Overrides the tooltip header with your normal text array
+                  title: (ctx) => labels_full[ctx[0].dataIndex]
+                }
+              }
+            } : {}),
             datalabels: {
               // Black or white, whichever reads on that slice.
               color: (ctx) => scrymeChartPalette.inkOn(colors[ctx.dataIndex]),
-              font: {
-                weight: 'bold',
-                size: 11
-              },
+              font: use_mana_colors ? {family: 'Mana', size: 20} : {weight: 'bold', size: 11},
               // Formatter outputs the Category Name directly onto the slice
               formatter: (value, ctx) => {
                 return ctx.chart.data.labels[ctx.dataIndex];
@@ -75,7 +101,7 @@
               display: (ctx) => {
                 const value = ctx.dataset.data[ctx.dataIndex];
                 const percentage = (value / totalSum) * 100;
-                return percentage >= 15; // Hides tiny slices to prevent text overlapping
+                return percentage >= (use_mana_colors ? 10 : 15); // Hides tiny slices to prevent text overlapping
               }
             }
           }

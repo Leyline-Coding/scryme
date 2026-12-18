@@ -24,11 +24,13 @@ from src.scryfall.mapping import card_to_columns
 
 
 def _raw(name, *, oracle=None, set_code="tst", cn="1", usd="1.00", legal=None,
-         type_line="Instant", cmc=1, ci=None, layout="normal", released="2020-01-01"):
+         type_line="Instant", cmc=1, mana_cost="{R}", ci=None, layout="normal",
+         released="2020-01-01"):
     return {"id": str(uuid.uuid4()), "oracle_id": oracle or str(uuid.uuid4()), "name": name,
             "set": set_code, "collector_number": str(cn), "rarity": "common", "cmc": cmc,
             "type_line": type_line, "colors": ci or [], "color_identity": ci or [],
             "layout": layout, "released_at": released, "prices": {"usd": usd},
+            "oracle_text": "", "mana_cost": mana_cost,
             "legalities": legal or {"commander": "legal", "modern": "legal"}}
 
 
@@ -169,8 +171,9 @@ async def test_legalities_by_oracle_empty(session):
 @pytest.mark.asyncio
 async def test_deck_coverage_and_stats_and_missing(session):
     oracle_bolt = str(uuid.uuid4())
-    bolt = await _add(session, _raw("Lightning Bolt", oracle=oracle_bolt, cn="1", usd="5.00",
-                                    type_line="Instant", ci=["R"], cmc=1), owned=1)
+    bolt = await _add(session,
+                      _raw("Lightning Bolt",oracle=oracle_bolt, cn="1", usd="5.00",
+                          mana_cost="{R}", type_line="Instant", ci=["R"], cmc=1), owned=1)
     await _add(session, _raw("Forest", cn="2", usd="0.10",
                              type_line="Basic Land — Forest", cmc=0, ci=[]))
     deck = await create_deck(session, "Burn", "4 Lightning Bolt\n10 Forest\n1 Mystery")

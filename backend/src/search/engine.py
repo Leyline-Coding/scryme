@@ -16,9 +16,11 @@ from sqlalchemy import (
     Integer,
     Select,
     String,
+    and_,
     case,
     cast,
     func,
+    or_,
     select,
     true,
 )
@@ -384,6 +386,7 @@ async def run_search(
         descending=descending,
         combined_by=combined_by,
     )
+
     page_stmt = page_stmt.limit(page_size).offset(offset)
     result = await session.execute(page_stmt)
     page_result = (result.scalars() if
@@ -405,26 +408,36 @@ async def run_search(
             .order_by(*_order_by(sort, descending))
         )
     else:
-        # For 'distinct' mode, we need to get the exact CollectionCard entries from our
-        # filtered results Extract the CollectionCard.id values that were matched in
-        # the first query
-        cc_ids = [
-            getattr(r, 'id', None)
-            for r in page_result
-            if getattr(r, 'id', None) is not None
+        #Example: /search?q=&nl=&scope=all&dir=asc&sort=name&combined_by=distinct
+        page_pairs = [
+            (row.scryfall_id, row.id)
+            for row in page_result
         ]
 
-        # Build conditions based on those specific CollectionCard IDs
-        if cc_ids:
-            stmt = stmt.where(CollectionCard.id.in_(cc_ids))
-        else:
-            # If there are no CollectionCard IDs (meaning these cards have no CollectionCard
-            # entries), we want to show only those that match the filters but don't have
-            # CollectionCard entries
-            stmt = stmt.where(CollectionCard.id.is_(None))
+        page_sids = {scryfall_id for scryfall_id, _ in page_pairs}
+
+        cc_ids = {
+            cc_id
+            for _, cc_id in page_pairs
+            if cc_id is not None
+        }
+
+        stmt = (
+            select(Card, CollectionCard)
+            .outerjoin(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
+            .where(
+                or_(
+                    and_(
+                        Card.scryfall_id.in_(page_sids),
+                        CollectionCard.id.is_(None),
+                    ),
+                    CollectionCard.id.in_(cc_ids) if cc_ids else False,
+                )
+            )
+        )
 
         stmt = stmt.order_by(*_order_by(sort, descending))
-
+    #/search?q=&nl=&scope=all&dir=asc&sort=name
     rows = list((await session.execute(stmt)).all())
 
     ## Build universal query result

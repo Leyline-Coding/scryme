@@ -399,6 +399,7 @@ async def search(
     nl: str = "",
     append: int = 0,
     ai_error: str = "",
+    combined_by: str = "",
     session: AsyncSession = Depends(get_session),
 ) -> HTMLResponse:
     # If nl is passed one of two things happens
@@ -441,7 +442,7 @@ async def search(
                   "read_only": get_settings().read_only, "view": dp.view, "nl": nl,
                   "nl_from_cache_and_preloaded": nl_from_cache_and_preloaded,
                   "universal": universal, "page_sizes": PAGE_SIZES, "page_size": dp.page_size,
-                  "infinite": dp.infinite, "combined_by": dp.combined_by,
+                  "infinite": dp.infinite, "combined_by": combined_by or dp.combined_by,
                   "prefs": dp, "ai_error": ai_error}
 
     ctx["sort_options"] = SORT_OPTIONS
@@ -449,7 +450,7 @@ async def search(
     try:
         await _run_into_ctx(
             ctx, session, effective_q, scope_enum, page, sort, descending,
-            with_facets=True, page_size=dp.page_size, combined_by=dp.combined_by,
+            with_facets=True, page_size=dp.page_size, combined_by=combined_by or dp.combined_by,
             facet_row_cap=ctx["prefs"].facet_row_cap
         )
     except SearchError as exc:
@@ -459,8 +460,8 @@ async def search(
             try:
                 await _run_into_ctx(
                     ctx, session, q, scope_enum, page, sort, descending,
-                    with_facets=False, page_size=dp.page_size, combined_by=dp.combined_by,
-                    facet_row_cap=ctx["prefs"].facet_row_cap
+                    with_facets=False, page_size=dp.page_size, combined_by=combined_by or
+                    dp.combined_by, facet_row_cap=ctx["prefs"].facet_row_cap
                 )
                 ctx["universal_error"] = True
             except SearchError:

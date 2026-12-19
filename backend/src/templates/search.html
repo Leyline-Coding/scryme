@@ -9,6 +9,7 @@
   dir: {{ dir | tojson | forceescape }},
   scope: {{ scope | tojson | forceescape }},
   sidebarOpen: false, 
+  combined_by: {{ combined_by | tojson | forceescape }},
   columns: JSON.parse(localStorage.getItem('search_columns')) || {
     name: true,
     mv: false,
@@ -156,9 +157,10 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
             selection_sets_label=True,
             label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
             title="Combined by",
+            x_model="combined_by"
           )%}
             {% for option in comb_options %}
-            <button type="button" @click="open = false; label_content = {{ option.label | tojson | forceescape}}, setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
+            <button type="button" @click="open = false; selected={{option.key | tojson | forceescape}}; label_content = {{ option.label | tojson | forceescape}}; setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
               document.querySelector('#live-search').requestSubmit()"
               class="block w-full text-left px-3 py-1.5 {%if combined_by==option.key%}bg-surface-2 {%endif%}hover:bg-surface-3">
               {{ option.label }}

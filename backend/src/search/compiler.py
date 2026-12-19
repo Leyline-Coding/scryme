@@ -253,7 +253,10 @@ def _lang(term: Term, pair_mode: bool = False) -> ColumnElement:
 
 def _tag(term: Term, pair_mode: bool = False) -> ColumnElement:
     # Tags live on collection_card (owned stacks); match printings with a stack carrying the tag.
-    condition = CollectionCard.tags.contains([term.value.lower()])
+    condition = func.coalesce(
+        CollectionCard.tags.contains([term.value.lower()]),
+        False
+    )
 
     if(pair_mode):
         return condition
@@ -445,9 +448,9 @@ def compile_node(node: Node, *args, **kwargs) -> ColumnElement:
     if isinstance(node, Term):
         return compile_term(node, *args, **kwargs)
     if isinstance(node, Not):
-        return not_(compile_node(node.operand))
+        return not_(compile_node(node.operand, *args, **kwargs))
     if isinstance(node, And):
-        return and_(*[compile_node(n) for n in node.operands])
+        return and_(*[compile_node(n, *args, **kwargs) for n in node.operands])
     if isinstance(node, Or):
-        return or_(*[compile_node(n) for n in node.operands])
+        return or_(*[compile_node(n, *args, **kwargs) for n in node.operands])
     raise SearchError("Malformed query.")  # pragma: no cover

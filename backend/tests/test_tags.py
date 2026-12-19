@@ -82,6 +82,7 @@ async def test_tag_search_finds_and_excludes(session):
     assert tags == ["trade"]
 
     result = await run_search(session, "-tag:trade", scope=SearchScope.COLLECTION)
+
     assert [c.name for result in result.results for c,_ in result] == ["Bbb"]
 
 

@@ -68,6 +68,12 @@ class SearchScope(str, Enum):
     ALL = "all"
 
 
+class SearchCombination(str, Enum):
+    ORACLE = "combined_oracle"
+    PRINTING = "combined_printing"
+    DISTINCT = "distinct"
+
+
 @dataclass
 class SearchResult:
     results: list[list[tuple[Card, list[CollectionCard | None]]]]
@@ -363,16 +369,18 @@ async def run_search(
     page_size: int = DEFAULT_PAGE_SIZE,
     sort: str = DEFAULT_SORT,
     descending: bool = False,
-    combined_by: str = 'combined_printing'
+    combined_by: SearchCombination = SearchCombination.PRINTING
 ) -> SearchResult:
     """Execute a search and return the requested page plus owned quantities."""
 
     ## Prepare query attributes
     node = parse(query)
     if node is not None:
-        filters = compile_node(node, pair_mode=(combined_by=='distinct'))
+        filters = compile_node(node, pair_mode=(combined_by==SearchCombination.DISTINCT))
+        post_page_cc_filters = compile_node(node, pair_mode=True)
     else:
         filters = true()
+        post_page_cc_filters = true()
     if sort not in SORT_KEYS:
         sort = DEFAULT_SORT
     page = max(1, page)
@@ -389,22 +397,31 @@ async def run_search(
 
     page_stmt = page_stmt.limit(page_size).offset(offset)
     result = await session.execute(page_stmt)
-    page_result = (result.scalars() if
-        combined_by in ("combined_oracle", "combined_printing")
-     else result).all()
 
+    page_result = (
+        result.scalars()
+        if combined_by in (SearchCombination.ORACLE, SearchCombination.PRINTING)
+        else result
+    ).all()
 
     # Grab data for that page
-    stmt = (select(Card, CollectionCard)
+    stmt = (
+        select(Card, CollectionCard)
         .outerjoin(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
     )
 
-    if combined_by == "combined_oracle":
-        stmt = (stmt.where(Card.oracle_id.in_(page_result))
+    if combined_by == SearchCombination.ORACLE:
+        stmt = (
+            stmt
+            .where(Card.oracle_id.in_(page_result))
+            .where(post_page_cc_filters)
             .order_by(*_order_by(sort, descending))
         )
-    elif combined_by == "combined_printing":
-        stmt = (stmt.where(Card.scryfall_id.in_(page_result))
+    elif combined_by == SearchCombination.PRINTING:
+        stmt = (
+            stmt
+            .where(Card.scryfall_id.in_(page_result))
+            .where(post_page_cc_filters)
             .order_by(*_order_by(sort, descending))
         )
     else:
@@ -456,7 +473,7 @@ async def run_search(
             for c, ccs in results.values()
         ]
 
-    if combined_by == "combined_oracle":
+    if combined_by == SearchCombination.ORACLE:
         groups = OrderedDict()
 
         for c, ccs in assemble(rows):
@@ -464,7 +481,7 @@ async def run_search(
 
         results = list(groups.values())
 
-    elif combined_by == "combined_printing":
+    elif combined_by == SearchCombination.PRINTING:
         results = [[item] for item in assemble(rows)]
     else:
         results = [
@@ -473,9 +490,9 @@ async def run_search(
         ]
 
     ## Get counts
-    if combined_by == "combined_oracle":
+    if combined_by == SearchCombination.ORACLE:
         row_count_stmt = select(func.count(func.distinct(Card.oracle_id)))
-    elif combined_by == "combined_printing":
+    elif combined_by == SearchCombination.PRINTING:
         row_count_stmt = select(func.count(func.distinct(Card.scryfall_id)))
     else:
         row_count_stmt = select(func.count())
@@ -492,7 +509,7 @@ async def run_search(
         card_count = await session.scalar(
             card_count_stmt
             .join(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
-            .where(filters)
+            .where(post_page_cc_filters)
         )
     else:
         row_count = await session.scalar(
@@ -503,7 +520,7 @@ async def run_search(
         card_count = await session.scalar(
             card_count_stmt
             .outerjoin(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
-            .where(filters)
+            .where(post_page_cc_filters)
         )
 
 

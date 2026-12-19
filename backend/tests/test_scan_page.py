@@ -158,10 +158,17 @@ async def test_runtime_serves_nothing_else(client, mirror, path):
 
 @pytest.mark.asyncio
 async def test_runtime_will_not_follow_a_link_out_of_the_data_directory(client, mirror, tmp_path):
-    secret = tmp_path / "outside.json"
-    secret.write_text('{"secret": true}')
-    (mirror / "assets" / "leak.json").symlink_to(secret)
-    assert (await client.get("/scan/rt/assets/leak.json")).status_code == 404
+    # This test needs to be run on a system that allows symlinks or we need to skip this
+    try:
+        secret = tmp_path / "outside.json"
+        secret.write_text('{"secret": true}')
+        (mirror / "assets" / "leak.json").symlink_to(secret)
+        assert (await client.get("/scan/rt/assets/leak.json")).status_code == 404
+    except OSError as e:
+        # Skip test if symlinks are not supported on this platform (like Windows)
+        if e.winerror == 1314:  # A required privilege is not held by the client
+            pytest.skip("Symlinks not supported on this platform")
+        raise
 
 
 # --- the first-run download ----------------------------------------------------------------------

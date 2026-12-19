@@ -35,9 +35,14 @@
 {% elif result and result.row_count > 0 %}
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-3">
   <p class="text-sm text-muted">
-    {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
-    {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
-    {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
+    <span id="search-spinner" class="htmx-indicator peer">
+      <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
+    </span>
+    <span class="peer-[.htmx-request]:hidden">
+      {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
+      {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
+      {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
+    </span>
   </p>
   {% if views %}
   <div class="flex flex-wrap justify-end items-center md:col-span-2 gap-2 shrink-0 text-xs">

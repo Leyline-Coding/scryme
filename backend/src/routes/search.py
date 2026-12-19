@@ -32,7 +32,7 @@ from src.perfcache import memoize
 from src.prices import biggest_movers
 from src.routes.saved import list_saved
 from src.scryfall.images import ImageCache
-from src.search import SearchError, SearchScope
+from src.search import SearchCombination, SearchError, SearchScope
 from src.search.engine import (
     DEFAULT_PAGE_SIZE,
     DEFAULT_SORT,
@@ -363,7 +363,7 @@ async def _run_into_ctx(
     *,
     with_facets: bool,
     page_size: int = DEFAULT_PAGE_SIZE,
-    combined_by: str = "",
+    combined_by: SearchCombination = SearchCombination.PRINTING,
     facet_row_cap: int
 ) -> None:
     """Run the search and populate ctx with result/views, plus facets or name suggestions."""
@@ -431,6 +431,14 @@ async def search(
     sort = sort if sort in SORT_KEYS else DEFAULT_SORT
     descending = dir == "desc"
     dp = _display_prefs(request)
+    combined_by = combined_by or dp.combined_by
+    combined_by = (
+        SearchCombination.ORACLE
+        if combined_by == SearchCombination.ORACLE.value
+        else SearchCombination.PRINTING
+        if combined_by == SearchCombination.PRINTING.value
+        else SearchCombination.DISTINCT
+    )
     # Universal search filter (#143): extra Scryfall syntax the user always wants applied
     # (e.g. -is:ub, legal:commander), ANDed into every query.
     universal = dp.search_filter.strip()
@@ -442,7 +450,7 @@ async def search(
                   "read_only": get_settings().read_only, "view": dp.view, "nl": nl,
                   "nl_from_cache_and_preloaded": nl_from_cache_and_preloaded,
                   "universal": universal, "page_sizes": PAGE_SIZES, "page_size": dp.page_size,
-                  "infinite": dp.infinite, "combined_by": combined_by or dp.combined_by,
+                  "infinite": dp.infinite, "combined_by": combined_by,
                   "prefs": dp, "ai_error": ai_error}
 
     ctx["sort_options"] = SORT_OPTIONS
@@ -450,7 +458,7 @@ async def search(
     try:
         await _run_into_ctx(
             ctx, session, effective_q, scope_enum, page, sort, descending,
-            with_facets=True, page_size=dp.page_size, combined_by=combined_by or dp.combined_by,
+            with_facets=True, page_size=dp.page_size, combined_by=combined_by,
             facet_row_cap=ctx["prefs"].facet_row_cap
         )
     except SearchError as exc:
@@ -460,8 +468,8 @@ async def search(
             try:
                 await _run_into_ctx(
                     ctx, session, q, scope_enum, page, sort, descending,
-                    with_facets=False, page_size=dp.page_size, combined_by=combined_by or
-                    dp.combined_by, facet_row_cap=ctx["prefs"].facet_row_cap
+                    with_facets=False, page_size=dp.page_size, combined_by=combined_by,
+                    facet_row_cap=ctx["prefs"].facet_row_cap
                 )
                 ctx["universal_error"] = True
             except SearchError:

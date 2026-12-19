@@ -170,10 +170,22 @@ async def compute_facets(
 ) -> list[FacetGroup]:
     """Facet groups for the result set of (query, scope). Raises SearchError on a bad query."""
     base = build_search(query, scope, combined_by=combined_by)
+    if combined_by=='combined_oracle':
+        where = Card.oracle_id.in_(
+            base.with_only_columns(Card.oracle_id).order_by(None)
+        )
+    elif combined_by=='combined_printing':
+        where = Card.scryfall_id.in_(
+            base.with_only_columns(Card.scryfall_id).order_by(None)
+        )
+    else:
+        where = Card.scryfall_id.in_(
+            base.with_only_columns(Card.scryfall_id).order_by(None).distinct()
+        )
     rows = (
         await session.execute(
             select(Card)
-            .where(Card.scryfall_id.in_(base.with_only_columns(Card.scryfall_id).order_by(None)))
+            .where(where)
             .options(
                 load_only(
                     Card.rarity, Card.colors, Card.type_line, Card.set_code, Card.set_name,

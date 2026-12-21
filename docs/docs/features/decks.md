@@ -84,28 +84,38 @@ Commander, Pauper, Brawl, Historic, Oathbreaker). scryme reports:
 ## Commander bracket estimate
 
 For **Commander** decks (any deck that runs a legendary creature that can be your commander), the
-deck page shows an estimated **bracket** on WotC's 1–5 scale — **1 Exhibition · 2 Core · 3 Upgraded ·
-4 Optimized · 5 cEDH** — so you can sanity-check "is my precon a 2 or a 3?".
+deck page shows an estimated **bracket** on WotC's 1–5 scale — **1 Exhibition · 2 Battlecruiser ·
+3 Clash · 4 High-Power · 5 Unlimited** — so you can sanity-check "is my precon a 2 or a 3?". The
+names and rules are those of the Commander Brackets beta update of 14 December 2026, which merged
+the old Optimized and cEDH brackets into Unlimited and added High-Power below it.
 
-It's a transparent **heuristic**, not an official rating: every signal that raised the estimate is
-listed underneath, drawn from data scryme already has:
+It's a transparent **heuristic**, not an official rating. Each bracket is defined by what it does
+not allow, so the estimate is the lowest bracket whose limits the deck stays inside, and every
+signal that raised it is listed underneath:
 
-- **Game Changers** — cards on Scryfall's official Game Changers list. Any raises the deck to at
-  least Upgraded (3); several push it to Optimized (4).
-- **Mass land denial**, **extra-turn chaining** (two or more), and **known two-card infinite combos**
-  each push the deck to at least Optimized (4).
-- **Fast mana** (Mana Crypt, Mana Vault, Jeweled Lotus, rituals…) and **unconditional tutors** are
-  density signals that nudge a baseline deck up to Upgraded (3). Sol Ring is legal at every bracket,
-  so it doesn't count.
+- **Game Changers** — cards on Scryfall's official Game Changers list. Brackets 1 and 2 allow none.
+  Clash (3) allows up to three, none of them fast mana. High-Power (4) allows up to six, at most
+  three of them fast mana. More than that is Unlimited (5).
+- **Fast-mana Game Changers** — the list's twelve "Permanent Fast Mana" cards (Ancient Tomb, Chrome
+  Mox, Gaea's Cradle, Gemstone Caverns, Grim Monolith, Lion's Eye Diamond, Mana Vault, Mishra's
+  Workshop, Mox Amber, Mox Diamond, Mox Opal, Serra's Sanctum). One is enough for High-Power (4).
+- **Known two-card combos** and **more than one extra-turn card** each mean at least High-Power (4).
+  A single extra-turn card is fine in any bracket.
+- **Mass land denial** is not allowed below Unlimited (5).
+- **Other fast mana** (rituals, Lotus Petal…) and **unconditional tutors** are not restricted by the
+  rules; they are density signals that nudge a baseline deck up to Clash (3). Sol Ring belongs in
+  every Commander deck, so it doesn't count.
 
-The estimate is capped at **4** — separating Optimized (4) from cEDH (5) reliably needs human
-judgement, so a 4 is labelled "may be cEDH (5)". You can also search your collection for these cards
-with **`is:gamechanger`**.
+The rules cannot see intent. A deck inside High-Power's limits may still be built to win at any
+cost, so a 4 is shown as "4+"; and telling Exhibition (1) from Battlecruiser (2) is a matter of
+theme, so the estimate never goes below 2. You can also search your collection for Game Changers
+with **`is:gamechanger`**. The list itself comes from Scryfall, so it updates with your card data.
 
 **Set it yourself.** If you disagree with the estimate, pick a bracket (1–5) from the **Set**
-dropdown on the panel — including cEDH (5), which the estimate never assigns on its own. A manual
-bracket is badged **manual** and still shows the computed estimate underneath for reference; choose
-*— use estimate —* to clear it.
+dropdown on the panel. A manual bracket is badged **manual** and still shows the computed estimate
+underneath for reference; choose *— use estimate —* to clear it. A bracket you set before this
+update keeps its number: an old 4 (Optimized) or 5 (cEDH) both correspond to Unlimited (5) now, so
+review decks you had set to 4.
 
 Legality is judged by the **card**, not the specific printing shown. Some printings — art-series
 cards, tokens, gold-bordered World Championship / Collector's Edition cards, oversized and acorn

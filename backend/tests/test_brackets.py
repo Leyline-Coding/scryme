@@ -39,33 +39,62 @@ def test_vanilla_precon_is_bracket_2():
 
 def test_game_changers_set_the_floor():
     one = score_bracket(_commander([_ci("Rhystic Study", game_changer=True)]))
-    assert one.bracket == 3  # >=1 game changer -> Upgraded
-    several = score_bracket(_commander([_ci(f"GC {i}", game_changer=True) for i in range(4)]))
-    assert several.bracket == 4  # >=4 game changers -> Optimized
-    labels = [s.label for s in several.signals]
-    assert "Game Changers" in labels
+    assert one.bracket == 3  # Clash allows up to three
+    three = score_bracket(_commander([_ci(f"GC {i}", game_changer=True) for i in range(3)]))
+    assert three.bracket == 3
+    four = score_bracket(_commander([_ci(f"GC {i}", game_changer=True) for i in range(4)]))
+    assert four.bracket == 4  # more than three needs High-Power
+    six = score_bracket(_commander([_ci(f"GC {i}", game_changer=True) for i in range(6)]))
+    assert six.bracket == 4  # High-Power allows up to six
+    seven = score_bracket(_commander([_ci(f"GC {i}", game_changer=True) for i in range(7)]))
+    assert seven.bracket == 5  # beyond six only Unlimited is left
+    assert "Game Changers" in [s.label for s in seven.signals]
 
 
-def test_mass_land_denial_forces_four():
-    est = score_bracket(_commander([_ci("Armageddon", "Sorcery", "Destroy all lands.")]))
+def test_a_fast_mana_game_changer_is_not_allowed_in_clash():
+    est = score_bracket(_commander([_ci("Mana Vault", "Artifact", game_changer=True)]))
     assert est.bracket == 4
+    fast = next(s for s in est.signals if s.label == "Fast-mana Game Changers")
+    assert fast.detail == "1: Mana Vault"
+    # The category is known by name, so it counts even if the card data predates its listing.
+    stale = score_bracket(_commander([_ci("Mox Opal", "Artifact")]))
+    assert stale.bracket == 4
+    assert any(s.label == "Game Changers" and "Mox Opal" in s.detail for s in stale.signals)
+
+
+def test_high_power_allows_three_fast_mana_game_changers():
+    names = ["Mana Vault", "Chrome Mox", "Mox Diamond", "Ancient Tomb"]
+    three = score_bracket(_commander([_ci(n, game_changer=True) for n in names[:3]]))
+    assert three.bracket == 4
+    four = score_bracket(_commander([_ci(n, game_changer=True) for n in names]))
+    assert four.bracket == 5
+    # Three fast plus three others is exactly High-Power's limit.
+    full = score_bracket(_commander(
+        [_ci(n, game_changer=True) for n in names[:3]]
+        + [_ci(f"GC {i}", game_changer=True) for i in range(3)]))
+    assert full.bracket == 4
+
+
+def test_mass_land_denial_means_unlimited():
+    est = score_bracket(_commander([_ci("Armageddon", "Sorcery", "Destroy all lands.")]))
+    assert est.bracket == 5  # no bracket below Unlimited allows it
     assert any(s.label == "Mass land denial" for s in est.signals)
     # Text signal alone also trips it (unknown name, MLD wording).
     text_only = score_bracket(_commander([_ci("Homebrew Wrath", "Sorcery", "Destroy all lands.")]))
-    assert text_only.bracket == 4
+    assert text_only.bracket == 5
 
 
-def test_extra_turn_chaining_needs_two():
+def test_more_than_one_extra_turn_card_means_high_power():
     single = score_bracket(_commander([_ci("Time Warp", "Sorcery",
                                             "Take an extra turn after this one.")]))
-    assert single.bracket == 2  # one extra-turn spell is fine at Core
+    assert single.bracket == 2  # one extra-turn card is fine in any bracket
     assert any(s.label == "Extra turns" for s in single.signals)
     chain = score_bracket(_commander([
         _ci("Time Warp", "Sorcery", "Take an extra turn after this one."),
         _ci("Temporal Manipulation", "Sorcery", "Take an extra turn after this one."),
     ]))
     assert chain.bracket == 4
-    assert any(s.label == "Extra-turn chaining" for s in chain.signals)
+    assert any(s.label == "Multiple extra turns" for s in chain.signals)
 
 
 def test_combo_pair_needs_both_halves():
@@ -73,14 +102,15 @@ def test_combo_pair_needs_both_halves():
     assert one.bracket == 2  # only one combo piece present
     both = score_bracket(_commander([_ci("Thassa's Oracle"),
                                      _ci("Demonic Consultation", oracle_text="")]))
-    assert both.bracket == 4
-    combo_sig = next(s for s in both.signals if s.label == "Possible infinite combo")
+    assert both.bracket == 4  # two-card combos are not allowed in brackets 1-3
+    combo_sig = next(s for s in both.signals if s.label == "Possible two-card combo")
     assert "Thassa's Oracle + Demonic Consultation" in combo_sig.detail
 
 
-def test_fast_mana_and_tutors_bump_to_three():
-    fast = score_bracket(_commander([_ci("Mana Crypt"), _ci("Mana Vault")]))
-    assert fast.bracket == 3  # >=2 fast mana nudges a baseline deck up
+def test_other_fast_mana_and_tutors_bump_to_three():
+    fast = score_bracket(_commander([_ci("Dark Ritual"), _ci("Lotus Petal")]))
+    assert fast.bracket == 3  # >=2 unlisted fast-mana cards nudge a baseline deck up
+    assert any(s.label == "Other fast mana" for s in fast.signals)
     tutors = score_bracket(_commander([
         _ci(f"Tutor {i}", "Sorcery", "Search your library for a card, then shuffle.")
         for i in range(3)
@@ -117,13 +147,19 @@ def test_planeswalker_commander_detected_via_text():
     assert est.is_commander is True
 
 
-def test_bracket_capped_at_four():
+def test_the_strictest_signal_wins():
     loaded = score_bracket(_commander(
-        [_ci(f"GC {i}", game_changer=True) for i in range(6)]
+        [_ci(f"GC {i}", game_changer=True) for i in range(2)]
         + [_ci("Armageddon", "Sorcery", "Destroy all lands.")]
-        + [_ci("Mana Crypt")]
+        + [_ci("Dark Ritual")]
     ))
-    assert loaded.bracket == 4  # never exceeds the heuristic cap
+    assert loaded.bracket == 5
+    assert loaded.label == "Unlimited"
+
+
+def test_bracket_names_follow_the_december_2026_update():
+    assert BRACKET_LABELS == {1: "Exhibition", 2: "Battlecruiser", 3: "Clash",
+                              4: "High-Power", 5: "Unlimited"}
 
 
 def test_signal_is_a_dataclass_with_weight():
@@ -204,11 +240,11 @@ def test_normalize_bracket():
 
 
 def test_estimate_effective_and_labels():
-    est = BracketEstimate(bracket=2, label="Core")
-    assert est.effective == 2 and est.effective_label == "Core"
+    est = BracketEstimate(bracket=2, label="Battlecruiser")
+    assert est.effective == 2 and est.effective_label == "Battlecruiser"
     assert est.is_overridden is False
     est.override = 5
-    assert est.effective == 5 and est.effective_label == "cEDH"
+    assert est.effective == 5 and est.effective_label == "Unlimited"
     assert est.is_overridden is True
 
 
@@ -230,7 +266,7 @@ async def test_set_bracket_route_override_and_clear(client, session):
     # Set a manual bracket -> panel shows it, marks it manual, and keeps the estimate for reference.
     resp = await client.post(f"/decks/{deck.id}/bracket", data={"bracket": "5"})
     assert resp.status_code == 200
-    assert "cEDH" in resp.text and ">manual</span>" in resp.text and "Estimated 2" in resp.text
+    assert "Unlimited" in resp.text and ">manual</span>" in resp.text and "Estimated 2" in resp.text
     await session.refresh(deck)
     assert deck.bracket_override == 5
 

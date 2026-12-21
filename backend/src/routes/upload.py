@@ -16,6 +16,7 @@ from src.importers.mapping import MAP_FIELDS, csv_headers, guess_mapping
 from src.importers.merge import MergeStrategy
 from src.importers.service import confirm_upload, stage_mapped_upload, stage_upload
 from src.locations import find_or_create_grouped_locations
+from src.scryfall.images import start_owned_backfill
 from src.templating import templates
 
 router = APIRouter(tags=["upload"])
@@ -156,5 +157,6 @@ async def upload_confirm(
         await confirm_upload(session, token, strat, decisions, location=selected_location)
     except UnknownFormatError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    start_owned_backfill()  # cache the new cards' images in the background (#461)
 
     return RedirectResponse(url="/search", status_code=303)

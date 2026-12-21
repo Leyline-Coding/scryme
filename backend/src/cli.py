@@ -41,19 +41,12 @@ async def _queue_backfill_images(size: str = "normal", limit: int | None = None)
     """Queue image downloads for owned cards using a background queue system."""
     from src.background_service import queue_service
     from src.db import SessionLocal
-    from src.models import Card, CollectionCard
 
-    # Get list of card IDs to download
+    # Owned cards whose image file is missing, going by the disk rather than image_status (#461).
     async with SessionLocal() as session:
-        stmt = (
-            select(Card)
-            .join(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
-            .where(Card.image_status != "cached")
-            .distinct()
-        )
-        if limit:
-            stmt = stmt.limit(limit)
-        cards = (await session.execute(stmt)).scalars().all()
+        cards = await ImageCache().reconcile_owned(session, size)
+    if limit:
+        cards = cards[:limit]
 
     card_ids = [str(card.scryfall_id) for card in cards]
 
@@ -235,7 +228,6 @@ async def _backfill_purchase_prices() -> None:
     available market price based on added_at date.
     """
 
-    from sqlalchemy import select
 
     from src.db import SessionLocal
     from src.models import CardPricePoint, CollectionCard, PriceSnapshot

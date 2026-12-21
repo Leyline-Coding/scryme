@@ -70,6 +70,17 @@ async def _scanner_assets_job() -> None:
         log.error("scanner.assets.refresh.failed", error=str(exc))
 
 
+async def _image_cache_job() -> None:
+    """Cache images for owned cards that have none on disk, and repair a cache that lost files
+    (#461). Cheap when there is nothing to do: one query and a stat per owned printing."""
+    try:
+        from src.scryfall.images import ImageCache
+
+        await ImageCache().backfill_owned()
+    except Exception as exc:  # noqa: BLE001 - never let a scheduled job crash the loop
+        log.error("scryfall.images.scheduled.failed", error=str(exc))
+
+
 async def _backup_job() -> None:
     settings = get_settings()
     if not settings.backup_dir:
@@ -111,6 +122,13 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
         DateTrigger(run_date=datetime.now() + timedelta(minutes=10)),
         id="refresh_run_on_near_startup",
         replace_existing=True,
+    )
+    _scheduler.add_job(
+        _image_cache_job,
+        IntervalTrigger(hours=refresh_hours),
+        id="image_cache",
+        replace_existing=True,
+        next_run_time=datetime.now() + timedelta(minutes=5),
     )
     # Scheduled on-disk backups are opt-in: a backup directory + a positive interval.
     if settings.backup_dir and settings.backup_interval_hours > 0:

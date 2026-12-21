@@ -10,8 +10,14 @@ import html
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
-from sqlalchemy import and_, select
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.brackets import BRACKET_LABELS, estimate_bracket, normalize_bracket
@@ -182,10 +188,64 @@ async def import_profile(
             request, _DECK_NEW_TMPL,
             {"supported": SUPPORTED, "error": str(exc), "providers": PROFILE_PROVIDERS},
         )
+    sources = [normalize_deck_url(d.url) for d in decks]
+    already = set(await session.scalars(
+        select(Deck.source_url).where(Deck.source_url.in_([u for u in sources if u]))))
     return templates.TemplateResponse(
         request, "deck_profile_select.html",
-        {"decks": decks, "provider": provider, "username": username, "ownership": ownership},
+        {"decks": decks, "provider": provider, "username": username, "ownership": ownership,
+         "already": {d.url for d, source in zip(decks, sources, strict=True)
+                     if source in already}},
     )
+
+
+async def _import_profile_deck(
+    session: AsyncSession, url: str, ownership: str
+) -> tuple[str, Deck | None, str]:
+    """Import one deck of a profile, once. Returns (status, deck, detail), where status is
+    ``imported``, ``exists`` (a deck from this URL is already here) or ``failed``.
+
+    A profile import is identified by the deck's source URL, so asking twice — a second click, a
+    retry, the same profile fetched again — cannot make a second copy, nor add a fully-owned
+    deck's cards to the collection twice.
+    """
+    source = normalize_deck_url(url)
+    if source is None:
+        return "failed", None, "That is not a supported deck link."
+    by_source = select(Deck).where(Deck.source_url == source).order_by(Deck.id).limit(1)
+    existing = await session.scalar(by_source)
+    if existing is not None:
+        return "exists", existing, ""
+    try:
+        name, decklist = await fetch_deck_from_url(source)
+    except DeckImportError as exc:
+        return "failed", None, str(exc)
+    # Two requests for the same deck can both get this far (the fetch takes seconds). Take a
+    # lock on the URL for the rest of the transaction and look again; create_deck's commit
+    # releases it.
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(source))))
+    if await session.scalar(by_source) is not None:
+        await session.rollback()  # release the lock; the rollback expires what was loaded
+        return "exists", await session.scalar(by_source), ""
+    deck = await create_deck(session, name, decklist, source_url=source)
+    if ownership == "full":
+        await _mark_all_owned(session, decklist)
+    return "imported", deck, ""
+
+
+@router.post("/decks/import-profile/one")
+async def import_profile_one(
+    url: str = Form(""),
+    ownership: str = Form("unowned"),
+    session: AsyncSession = Depends(get_session),
+) -> JSONResponse:
+    """Import a single profile deck. The selection page calls this once per ticked deck, so it
+    can show how far along a multi-deck import is."""
+    _guard_writable()
+    status, deck, detail = await _import_profile_deck(session, url.strip(), ownership)
+    return JSONResponse({"status": status, "detail": detail,
+                         "deck_id": deck.id if deck else None,
+                         "name": deck.name if deck else ""})
 
 
 @router.post("/decks/import-profile/confirm")
@@ -194,16 +254,14 @@ async def import_profile_confirm(
     ownership: str = Form("unowned"),
     session: AsyncSession = Depends(get_session),
 ) -> RedirectResponse:
-    """Bulk-import the ticked profile decks; a deck that fails is skipped, not fatal (#299)."""
+    """Bulk-import the ticked profile decks; a deck that fails is skipped, not fatal (#299).
+
+    The selection page normally imports through ``/decks/import-profile/one`` so it can show
+    progress; this is what the form does without JavaScript.
+    """
     _guard_writable()
     for url in urls:
-        try:
-            name, decklist = await fetch_deck_from_url(url)
-        except DeckImportError:
-            continue  # skip this deck, keep importing the rest
-        await create_deck(session, name, decklist)
-        if ownership == "full":
-            await _mark_all_owned(session, decklist)
+        await _import_profile_deck(session, url, ownership)  # failed or already here: move on
     return RedirectResponse(url="/collection/decks", status_code=303)
 
 

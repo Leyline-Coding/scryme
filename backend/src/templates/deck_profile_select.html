@@ -15,7 +15,10 @@
     collection){% else %}(not added to your collection){% endif %}.
   </p>
 
-  <form method="post" action="/decks/import-profile/confirm">
+  {# static/profile-import.js takes over this form: it imports the ticked decks one at a time
+     through data-one-url and shows progress. Without JavaScript the form posts as written. #}
+  <form method="post" action="/decks/import-profile/confirm" id="profile-import"
+        data-one-url="/decks/import-profile/one" data-done-url="/collection/decks">
     <input type="hidden" name="ownership" value="{{ ownership }}" />
 
     <div class="mb-3 flex items-center gap-3 text-xs">
@@ -29,8 +32,10 @@
       {% for d in decks %}
       <li class="px-3 py-2 text-sm">
         <label class="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" name="urls" value="{{ d.url }}" class="shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{{ d.name }}</span>
+          <input type="checkbox" name="urls" value="{{ d.url }}" class="shrink-0"
+                 {% if d.url in already %}disabled{% endif %} />
+          <span class="min-w-0 flex-1 truncate" data-deck-name>{{ d.name }}</span>
+          <span class="shrink-0 text-xs text-muted" data-deck-status>{% if d.url in already %}already imported{% endif %}</span>
           {% if d.format %}
           <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">{{ d.format }}</span>
           {% endif %}
@@ -41,13 +46,21 @@
     </ul>
 
     <div class="mt-4 flex gap-3">
-      <button type="submit" class="rounded-lg bg-accent text-accent-fg px-5 py-2.5 font-medium hover:opacity-90">
+      <button type="submit" class="rounded-lg bg-accent text-accent-fg px-5 py-2.5 font-medium hover:opacity-90 disabled:opacity-60 disabled:cursor-wait">
         Import selected
       </button>
-      <a href="/decks/new" class="rounded-lg px-5 py-2.5 text-muted hover:text-fg">Cancel</a>
+      <a href="/decks/new" class="rounded-lg px-5 py-2.5 text-muted hover:text-fg" data-cancel>Cancel</a>
     </div>
-    <p class="mt-2 text-xs text-muted">Importing several decks fetches each one, so it can take a
-      moment. Any deck that can't be fetched is skipped.</p>
+    <div class="mt-4 hidden" data-progress>
+      <label for="profile-import-bar" class="block text-sm mb-1" data-progress-text aria-live="polite"></label>
+      <progress id="profile-import-bar" class="w-full h-2" value="0" max="1"></progress>
+    </div>
+    <p class="mt-3 hidden text-sm" data-summary role="status"></p>
+    <a href="/collection/decks" class="mt-2 hidden rounded-lg bg-accent text-accent-fg px-5 py-2.5 font-medium hover:opacity-90" data-done-link>Go to your decks</a>
+    <p class="mt-2 text-xs text-muted">Each deck is fetched in turn, so several can take a moment.
+      A deck that can't be fetched is skipped, and one you have already imported is not imported
+      again.</p>
   </form>
 </div>
+<script src="/static/profile-import.js?v={{ app_version }}"></script>
 {% endblock %}

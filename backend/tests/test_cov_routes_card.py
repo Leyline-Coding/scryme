@@ -37,7 +37,7 @@ async def test_card_detail_full(client, session):
     resp = await client.get(f"/card/{c.scryfall_id}")
     assert resp.status_code == 200
     assert "Lightning Bolt" in resp.text
-    assert "Other printings" in resp.text
+    assert "All printings" in resp.text
 
 
 @pytest.mark.asyncio

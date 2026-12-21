@@ -87,7 +87,7 @@ async def test_edit_stack_printing_change_redirects(client, session):
                              data={"card_id": str(p1.scryfall_id),
                                    "printing": str(p2.scryfall_id)},
                              follow_redirects=False)
-    assert "Owned Other printings" in resp.text
+    assert "Other Owned Cards Named" in resp.text
 
 
 # --- remove modal -------------------------------------------------------------------------------

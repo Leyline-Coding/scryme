@@ -10,18 +10,18 @@
   </p>
   {% endif %}
 
-  {% if owned %}
+  {% if owned_this_printing %}
   <ul class="text-sm">
     <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide flex flex-wrap items-center gap-2">This printing
       {% if owned_total %}
-      <span class="ml-1 text-xs normal-case font-normal"> {{ owned_total }} of {{owned_total+owned_other_printing_total+owned_equivalent_oracle_id_total}} total</span>
+      <span class="ml-1 text-xs normal-case font-normal">{{ owned_total }} of {{[owned_total,all_owned_oracle_printings_quantity] | max}} total cards</span>
       {% endif %}
-      {% if owned and not read_only %}
+      {% if owned_this_printing and not read_only %}
       <button type="button" class="ml-auto rounded-full bg-accent text-accent-fg text-xs px-3 py-1 font-medium"
               hx-get="/card/{{ card_id }}/remove-modal" hx-target="#remove-modal" hx-swap="innerHTML" title="Bulk Edit"><i class="fa-solid fa-file-pen"></i><span class="hidden md:inline"> Bulk Edit</span></button>
       {% endif %}
     </h2>
-    {% for s in owned %}
+    {% for s in owned_this_printing %}
     <li class="py-1.5 text-xs" x-data="{ g: false, tags: {%if s.tags %}true{%else%}false{%endif%} }">
       <div class="flex flex-wrap items-center gap-2">
         {% if not read_only %}
@@ -50,9 +50,9 @@
             label_style="capitalize rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap",
             on_change_callback="document.querySelector('form[name=\"printing_select_"~s.id~"\"]').dispatchEvent(new Event('hiddenChange'));"
           )%}
-            {% for printing in printings %}
-            <button type="button" @click="open = false; selected = '{{printing[0].scryfall_id}}';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing[0].set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
-              <span>{{ printing[0].set_name }}</span> {{ set_symbol(printing[0].set_code, printing[0].rarity) }} <span class="uppercase">{{printing[0].set_code}}</span> <span>#{{ printing[0].collector_number }}</span>
+            {% for printing in all_oracle_printings %}
+            <button type="button" @click="open = false; selected = '{{printing.scryfall_id}}';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 {% if card.set_code==printing.set_code %}bg-surface-2 {%endif%}hover:bg-surface-2 capitalize">
+              <span class="truncate">{{ printing.set_name }}</span> {{ set_symbol(printing.set_code, printing.rarity) }} <span class="uppercase">{{printing.set_code}}</span> <span>#{{ printing.collector_number }}</span>
             </button>
             {% endfor %}
           {% endcall %}
@@ -275,15 +275,18 @@
   </ul>
   {% endif %}
 
-    {% for owned_cards, owned_count, mode in [[owned_other_printing,owned_other_printing_total,"other_printings"],[owned_equivalent_oracle_id,owned_equivalent_oracle_id_total,"equivalent_oracle_id"]] %}
-  {% if owned_cards %}
+
+  {% if all_owned_oracle_printing_stacks %}
   <ul class="text-sm mt-2 pt-2 border-t border-edge" x-data="{ expanded_{{mode}}: false }" >
-    <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide">{%if mode=="other_printings" %}Owned Other printings{%else%}Other Cards Named "{{card.name}}"{%endif%}
+    <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide">
+      Other Owned Cards Named "{{card.name}}"
       {% if owned_total %}
-      <span class="ml-1 text-xs normal-case font-normal"> {{ owned_count }} of {{owned_total+owned_other_printing_total+owned_equivalent_oracle_id_total}} total</span>
+      <span class="ml-1 text-xs normal-case font-normal">
+        {{ all_owned_oracle_printings_quantity - owned_total }} of {{[owned_total,all_owned_oracle_printings_quantity] | max}} total cards
+      </span>
       {% endif %}
     </h2>
-    {% for s in owned_cards %}
+    {% for s_card, s in all_owned_oracle_printing_stacks %}
     <li class="py-1.5" x-show="expanded_{{mode}} || $el.dataset.index < 5" data-index="{{loop.index0}}" 
       x-transition:enter="transition ease-out duration-200"
       x-transition:enter-start="opacity-0 -translate-y-2"
@@ -299,11 +302,11 @@
       <span class="rounded-full bg-accent text-accent-fg text-xs font-semibold px-2 py-0.5">×{{ s.quantity }}</span>
       {% endif %}
       <a href="/card/{{s.scryfall_id}}" class="ml-1 text-xs normal-case font-normal">
-        {{ s.card.set_name }} #{{ s.card.collector_number }} {{ set_symbol(s.card.set_code, s.card.rarity) }} {{ s.language|upper }} {{s.finish | finish_badge}} →
+        {{ s_card.set_name }} #{{ s_card.collector_number }} {{ set_symbol(s_card.set_code, s_card.rarity) }} {{ s.language|upper }} {{s.finish | finish_badge}} →
       </a>
     </li>
     {% endfor %}
-    {% if owned_cards|length > 5 %}
+    {% if all_owned_oracle_printing_stacks|length > 5 %}
     <button 
       @click="expanded_{{mode}} = !expanded_{{mode}}"
       class="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:text-fg transition-colors focus:outline-none"
@@ -314,7 +317,6 @@
     {% endif %}
   </ul>
   {% endif %}
-  {% endfor %}
 
   {# Remove-from-collection modal loads here (HTMX). #}
   <div id="remove-modal"></div>

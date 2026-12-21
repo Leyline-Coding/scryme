@@ -61,7 +61,7 @@ async def test_card_page_renders(client, session):
     assert "Christopher Rush" in body
     assert "This printing" in body
     assert "3 of 3 total" in body  # owned quantity (now shown with the inline +/- controls)
-    assert "Other printings" in body  # the LEA printing shares the oracle_id
+    assert "All printings" in body  # the LEA printing shares the oracle_id
     assert "Legalities" in body
 
 

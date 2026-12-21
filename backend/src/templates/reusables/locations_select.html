@@ -71,7 +71,7 @@
   </button>
   {% for type, locations in grouped_locations.items() %}
   <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
-  {% for location in locations %}
+  {% for location in locations | sort(attribute='label') %}
   {% set icon = 'fa-solid fa-box' if type=='box' else 'fa-solid fa-book-open' if type=='binder' else 'fa-solid fa-layer-group' %}
   <button type="button" @click="
     open = false; label_content = {{location.label | tojson | forceescape}}; icon = '{{icon}}';

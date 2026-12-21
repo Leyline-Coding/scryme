@@ -83,9 +83,9 @@
         {% endfor %}
         </span>
       </div>
-      <div class="flex flex-col items-end absolute bottom-1 left-1">
-        <span class="mb-1 rounded-full bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow" x-show="grid_elements.location" x-cloak @click.stop.prevent>
-          {% for location_id in v.locations %}
+      <div class="flex flex-col absolute bottom-1 left-1 min-w-0">
+        <span class="mb-1 rounded-xl bg-surface text-fg-fg text-xs font-semibold px-2 py-0.5 shadow max-w-24" x-show="grid_elements.location" x-cloak @click.stop.prevent>
+          {% for location_id in v.locations[:8] %}
             {% if location_id == None %}
               <button x-data="{url: '/search?q=loc%3A%22unfiled%22&scope=collection'}" @click="window.location.href = url" 
                   class="text-muted hover:text-accent group/location relative" type="button">
@@ -115,13 +115,23 @@
               {% endif %}
             {% endif %}
           {% endfor %}
+          {% if v.locations | length > 8 %}
+            ...
+          {% endif %}
         </span>
       </div>
     </div>
     <div class="px-2 py-1 text-xs text-fg flex flex-1 items-center gap-x-1">
       <span class="truncate">{{ v.card.name }}</span>
-      {{ set_symbol(v.card.set_code, v.card.rarity, v.card.collector_number) }}
-      <span class="text-muted uppercase">{{ v.card.set_code }}</span>
+      <span class="ml-auto whitespace-nowrap">
+        {% if v.cards | length > 3%}
+        {{ set_symbol(v.card.set_code, v.card.rarity, v.card.collector_number) }} + {{ v.cards | length -1}}
+        {% else %}
+        {% for card in v.cards %}
+        {{ set_symbol(v.card.set_code, v.card.rarity, v.card.collector_number) }}
+        {% endfor %}
+        {% endif %}
+      </span>
     </div>
     {% if v.tags %}
     <div class="px-2 pb-1.5 flex flex-wrap gap-1">

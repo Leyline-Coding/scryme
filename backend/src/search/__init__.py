@@ -9,7 +9,7 @@ The implemented filter set is a faithful subset of https://scryfall.com/docs/syn
 keywords raise :class:`~src.search.errors.SearchError` rather than failing silently.
 """
 
-from src.search.engine import SearchScope, build_search
+from src.search.engine import SearchCombination, SearchScope, build_search
 from src.search.errors import SearchError
 
-__all__ = ["SearchError", "SearchScope", "build_search"]
+__all__ = ["SearchError", "SearchCombination", "SearchScope", "build_search"]

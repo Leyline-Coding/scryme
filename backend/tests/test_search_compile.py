@@ -4,49 +4,94 @@ import uuid
 
 import pytest
 import pytest_asyncio
-from src.models import Card, CollectionCard
+from src.models import Box, Card, CollectionCard, Location
 from src.scryfall.mapping import card_to_columns
-from src.search import SearchError, SearchScope
+from src.search import SearchCombination, SearchError, SearchScope
 from src.search.engine import run_search
 
 # Minimal but diverse card set covering colors, types, rarity, mv, p/t, keywords, sets, prices.
+# +Select CollectionCards
+_ORACLES = {"Black Lotus": str(uuid.uuid4()), "Lightning Bolt": str(uuid.uuid4())}
 _RAW = [
-    {"id": str(uuid.uuid4()), "name": "Black Lotus", "set": "LEA", "collector_number": "232",
+    ({"id": str(uuid.uuid4()), "name": "Black Lotus", "set": "LEA", "collector_number": "232",
      "rarity": "rare", "cmc": 0, "type_line": "Artifact", "colors": [], "color_identity": [],
      "oracle_text": "Add three mana of any one color.", "released_at": "1993-08-05",
-     "prices": {"usd": "9999.99"}, "legalities": {"vintage": "restricted"}},
-    {"id": str(uuid.uuid4()), "name": "Lightning Bolt", "set": "MH2", "collector_number": "122",
+     "prices": {"usd": "9999.99"}, "legalities": {"vintage": "restricted"},
+     "oracle_id": _ORACLES["Black Lotus"]},
+      [
+        {"quantity":2, "finish":"normal", "location":None},
+        {"quantity":3, "finish":"normal", "location":1},
+        {"quantity":1, "finish":"foil", "location":1},
+      ]
+    ),
+    ({"id": str(uuid.uuid4()), "name": "Lightning Bolt", "set": "MH2", "collector_number": "122",
      "rarity": "uncommon", "cmc": 1, "type_line": "Instant", "colors": ["R"],
      "color_identity": ["R"], "oracle_text": "Lightning Bolt deals 3 damage to any target.",
-     "released_at": "2021-06-18", "prices": {"usd": "2.50"},
-     "legalities": {"modern": "legal", "commander": "legal"}},
-    {"id": str(uuid.uuid4()), "name": "Llanowar Elves", "set": "M19", "collector_number": "314",
+     "released_at": "2021-06-18", "prices": {"usd": "2.50"}, "oracle_id":
+     _ORACLES["Lightning Bolt"], "legalities": {"modern": "legal", "commander": "legal"}},
+      [
+        {"quantity":1, "finish":"normal", "location":None},
+        {"quantity":1, "finish":"normal", "location":1},
+      ]
+    ),
+    ({"id": str(uuid.uuid4()), "name": "Llanowar Elves", "set": "M19", "collector_number": "314",
      "rarity": "common", "cmc": 1, "type_line": "Creature — Elf Druid", "colors": ["G"],
      "color_identity": ["G"], "power": "1", "toughness": "1", "keywords": [],
-     "oracle_text": "{T}: Add {G}.", "released_at": "2018-07-13", "prices": {"usd": "0.20"}},
-    {"id": str(uuid.uuid4()), "name": "Niv-Mizzet, Parun", "set": "GRN",
+     "oracle_text": "{T}: Add {G}.", "released_at": "2018-07-13", "prices": {"usd": "0.20"}}, []),
+    ({"id": str(uuid.uuid4()), "name": "Niv-Mizzet, Parun", "set": "GRN",
      "collector_number": "192", "rarity": "mythic", "cmc": 6,
      "type_line": "Legendary Creature — Dragon Wizard",
      "colors": ["U", "R"], "color_identity": ["U", "R"], "power": "5", "toughness": "5",
      "keywords": ["Flying"], "oracle_text": "Whenever a player draws a card...",
      "released_at": "2018-10-05", "prices": {"usd": "5.00"},
-     "legalities": {"modern": "legal", "commander": "legal"}},
-    {"id": str(uuid.uuid4()), "name": "Goblin Guide", "set": "ZEN", "collector_number": "145",
+     "legalities": {"modern": "legal", "commander": "legal"}}, []),
+    ({"id": str(uuid.uuid4()), "name": "Goblin Guide", "set": "ZEN", "collector_number": "145",
      "rarity": "rare", "cmc": 1, "type_line": "Creature — Goblin Scout", "colors": ["R"],
      "color_identity": ["R"], "power": "2", "toughness": "2", "keywords": ["Haste"],
      "oracle_text": "Haste. Whenever Goblin Guide attacks...", "released_at": "2010-04-23",
-     "prices": {"usd": "8.00"}, "legalities": {"modern": "legal"}},
-    {"id": str(uuid.uuid4()), "name": "Island", "set": "MH2", "collector_number": "492",
+     "prices": {"usd": "8.00"}, "legalities": {"modern": "legal"}}, []),
+    ({"id": str(uuid.uuid4()), "name": "Island", "set": "MH2", "collector_number": "492",
      "rarity": "common", "cmc": 0, "type_line": "Basic Land — Island", "colors": [],
      "color_identity": ["U"], "oracle_text": "({T}: Add {U}.)", "released_at": "2021-06-18",
-     "prices": {"usd": "0.10"}},
+     "prices": {"usd": "0.10"}}, []),
+    ({"id": str(uuid.uuid4()), "name": "Lightning Bolt", "set": "MH1", "collector_number": "1",
+     "rarity": "uncommon", "cmc": 1, "type_line": "Instant", "colors": ["R"],
+     "color_identity": ["R"], "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+     "released_at": "2020-01-01", "prices": {"usd": "1.50"}, "oracle_id":
+     _ORACLES["Lightning Bolt"], "legalities": {"modern": "legal", "commander": "legal"}},
+      [
+        {"quantity":1, "finish":"normal", "location":None},
+        {"quantity":1, "finish":"normal", "location":1},
+      ]
+    ),
+    ({"id": str(uuid.uuid4()), "name": "Black Lotus", "set": "AAA", "collector_number": "1",
+     "rarity": "rare", "cmc": 0, "type_line": "Artifact", "colors": [], "color_identity": [],
+     "oracle_text": "Add three mana of any one color.", "released_at": "2000-01-01",
+     "prices": {"usd": "9999.99"}, "legalities": {"vintage": "restricted"},
+     "oracle_id": _ORACLES["Black Lotus"]},
+      []
+    ),
 ]
+_BOXES = [
+    {"name":"One"} ## Location 1
+]
+
 
 
 @pytest_asyncio.fixture
 async def seeded(session):
-    for raw in _RAW:
-        session.add(Card(**card_to_columns(raw)))
+    for _box in _BOXES:
+        box = Box(**_box)
+        session.add(box)
+        await session.flush()
+        location = Location(type="box", foreign_id=box.id)
+        session.add(location)
+
+    for c,ccs in _RAW:
+        session.add(Card(**card_to_columns(c)))
+        for cc in ccs:
+            session.add(CollectionCard(scryfall_id=c['id'], **cc))
+
     await session.commit()
     return _RAW
 
@@ -134,12 +179,11 @@ async def test_boolean_combination(seeded, session):
 async def test_collection_scope_and_quantities(seeded, session):
     result = await run_search(session, "Lightning Bolt", scope=SearchScope.ALL)
     bolt = result.results[0][0][0]
-    session.add(CollectionCard(scryfall_id=bolt.scryfall_id, quantity=3))
-    await session.commit()
 
     # Default scope only returns owned cards.
     result = await run_search(session, "", scope=SearchScope.COLLECTION)
     assert {c.name for result in result.results for c,ccs in result}
+
     quantities = [
         cc.quantity
         for result in result.results
@@ -148,7 +192,7 @@ async def test_collection_scope_and_quantities(seeded, session):
         for cc in ccs
         if cc
     ]
-    assert quantities == [3]
+    assert quantities == [1,1]
 
 
 @pytest.mark.asyncio
@@ -156,10 +200,94 @@ async def test_pagination(seeded, session):
     result = await run_search(session, "", scope=SearchScope.ALL, page=1, page_size=2)
     assert len(result.results) == 2
     assert result.row_count == len(_RAW)
-    assert result.total_pages == 3
+    assert result.total_pages == 4
 
 
 @pytest.mark.asyncio
 async def test_bad_number_raises(seeded, session):
     with pytest.raises(SearchError):
         await run_search(session, "mv>=abc", scope=SearchScope.ALL)
+
+
+@pytest.mark.asyncio
+async def test_combined_oracle(seeded, session):
+    result = await run_search(session, 'Lightning Bolt loc:"unfiled"', scope=SearchScope.COLLECTION,
+                              page_size=30, combined_by=SearchCombination.ORACLE)
+    assert [result[0][0].name for result in result.results] == ['Lightning Bolt']
+    assert 1 not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+    result = await run_search(session, 'loc:"unfiled"', scope=SearchScope.ALL,
+                              page_size=30, combined_by=SearchCombination.ORACLE)
+    assert [result[0][0].name for result in result.results] == [
+        'Black Lotus', 'Lightning Bolt']
+    assert 1 not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+    result = await run_search(session, 'Lightning Bolt loc:"box:One"', scope=SearchScope.ALL,
+                              page_size=30, combined_by=SearchCombination.ORACLE)
+    assert [result[0][0].name for result in result.results] == ['Lightning Bolt']
+    assert None not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+
+
+@pytest.mark.asyncio
+async def test_combined_printing(seeded, session):
+    result = await run_search(session, 'Black Lotus loc:"unfiled"', scope=SearchScope.COLLECTION,
+                              page_size=30, combined_by=SearchCombination.PRINTING)
+    assert [result[0][0].name for result in result.results] == ['Black Lotus']
+    assert 1 not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+    result = await run_search(session, 'loc:"unfiled"', scope=SearchScope.ALL,
+                              page_size=30, combined_by=SearchCombination.PRINTING)
+    assert [result[0][0].name for result in result.results] == [
+        'Black Lotus', 'Lightning Bolt', 'Lightning Bolt']
+    assert 1 not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+    result = await run_search(session, 'Black Lotus loc:"box:One"', scope=SearchScope.ALL,
+                              page_size=30, combined_by=SearchCombination.PRINTING)
+    assert [result[0][0].name for result in result.results] == ['Black Lotus']
+    assert None not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]
+
+@pytest.mark.asyncio
+async def test_distinct(seeded, session):
+    result = await run_search(session, 'Black Lotus loc:"box:One"', scope=SearchScope.COLLECTION,
+                              page_size=30, combined_by=SearchCombination.DISTINCT)
+    assert [result[0][0].name for result in result.results] == [
+        'Black Lotus', 'Black Lotus']
+    assert None not in [
+        cc.location
+        for result in result.results
+        for c,ccs in result
+        for cc in ccs
+        if cc is not None
+    ]

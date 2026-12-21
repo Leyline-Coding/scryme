@@ -142,7 +142,7 @@ id:wubrg       five-color identity
 | `binder:...` | `loc:"binder:1"` | any binder named "1" |
 | `box:...` | `loc:"box:Bulk Box"` | any box named "Bulk Box" |
 | `deck:...` | `loc:"deck:Explosive Goblins"` | any deck named "Explosive Goblins" |
-| any other content |`loc:"Library"` | will attempt to load cards in any lcoation type wh's name matches the entered content |
+| any other content |`loc:"Library"` | will attempt to load cards in any location type wh's name matches the entered content |
 
 
 ## Examples

@@ -324,3 +324,22 @@ class Card(Base):
                     else:
                         counts[part] = counts.get(part, 0) + 1
         return counts
+
+
+    @classmethod
+    def get_representative_printing(cls, cards: list[Card]) -> Card | None:
+        """ Standardized way of picking, amongst Cards with the same
+        scryfall_id, the card that most "represents" that oracle
+
+        What is oracle "representation"? In this developper's humble opinion,
+        to keep "special" cards actually special, an oracle "representation"
+        should be the most plain, common printing of this card possible:
+        skip foils, full arts, promos, limited releases etc.
+
+        """
+        assert len(list(set([c.scryfall_id for c in cards]))) <= 1
+
+        if len(cards) == 0:
+            return None
+        #TODO
+        return [cards][0]

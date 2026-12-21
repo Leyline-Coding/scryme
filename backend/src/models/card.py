@@ -103,26 +103,26 @@ class Card(Base):
         )
 
 
-    def front_face_image(self, cache=None) -> str | None:
+    def front_face_image(self, cache=None, size: str = "normal") -> str | None:
         """Return front-face image URL."""
         sid = str(self.scryfall_id)
         # If a cache is provided and the image is cached in it, use that path
-        if cache is not None and cache.is_cached(sid):
-            return cache.url_path(sid)
-        # When no explicit cache is passed (as in templates), check if the default cache has it
-        # Import ImageCache locally to avoid circular imports
-        try:
-            from src.scryfall.images import ImageCache
-            default_cache = ImageCache()
-            if default_cache.is_cached(sid):
-                return default_cache.url_path(sid)
-        except Exception:
-            pass  # If we can't access cache, fall back to CDN
+        if size == "normal":
+            if cache is not None and cache.is_cached(sid):
+                return cache.url_path(sid)
+            # When no explicit cache is passed (as in templates), check if the default cache has it
+            # Import ImageCache locally to avoid circular imports
+            try:
+                from src.scryfall.images import ImageCache
+                default_cache = ImageCache()
+                if default_cache.is_cached(sid):
+                    return default_cache.url_path(sid)
+            except Exception:
+                pass  # If we can't access cache, fall back to CDN
 
         # If we don't have a cached image, and this is the first time accessing it,
         # trigger background download of the image
-
-        return cdn_image_url(self.raw)
+        return cdn_image_url(self.raw, size) or cdn_image_url(self.raw) or ""
 
 
     def back_face_image(self) -> str | None:

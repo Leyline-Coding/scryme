@@ -292,16 +292,19 @@
     </div>
   </div>
 
-  {# Other printings #}
-  {% if printings | length > 1 %}
+  {#All (Other) printings #}
+  {% if all_oracle_printings | length > 1 %}
   <section class="mt-10">
     <div class="flex items-baseline justify-between gap-3 flex-wrap mb-3">
-      <h2 class="text-lg font-semibold uppercase tracking-wide">Other printings ({{ printings | length - 1 }})</h2>
-      <a href="/search?q={{card.name | forceescape}}&nl=&scope=all&dir=asc&sort=set&combined_by=combined_printing" class="text-xs text-muted hover:text-fg"><i class="fa-solid fa-magnifying-glass"></i> Detailed comparison →</a>
+      <h2 class="text-lg font-semibold uppercase tracking-wide">All printings ({{ all_oracle_printings | length }})</h2>
+      <a href="/search?q={{card.name | forceescape}}&nl=&scope=all&dir=asc&sort=set&combined_by=combined_printing" class="text-xs text-muted hover:text-fg">
+        <i class="fa-solid fa-magnifying-glass"></i> Detailed comparison →
+      </a>
     </div>
     <div class="card-grid-sm">
-      {% for p, img in printings %}
+      {% for p in all_oracle_printings[:24] %}
       {% if p.scryfall_id != card.scryfall_id %}
+      {% set img = p.front_face_image(size='small') %}
       <a href="/card/{{ p.scryfall_id }}" class="block rounded-lg overflow-hidden border border-edge hover:ring-accent transition"
          title="{{ p.set_name }} #{{ p.collector_number }}">
         {% if img %}
@@ -315,6 +318,14 @@
       {% endif %}
       {% endfor %}
     </div>
+    {% if all_oracle_printings | length > 24 %}
+    <p class="mt-4">
+      ... and {{ all_oracle_printings | length -24 }} more.
+      <a href="/search?q={{card.name | forceescape}}&nl=&scope=all&dir=asc&sort=set&combined_by=combined_printing" class="text-accent hover:text-fg">
+        Explore all printings →
+      </a>
+    </p>
+    {% endif %}
   </section>
   {% endif %}
 

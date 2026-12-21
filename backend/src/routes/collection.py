@@ -16,7 +16,6 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.card import _image
 from src.collection_edit import (
     _CONDITION_CODES,
     _STACK_NOT_FOUND,
@@ -74,66 +73,43 @@ async def _collection_partial_generator(
         .all()
     )
 
-    printings: list[Card] = []
-    owned_other_printing: list[CollectionCard] = []
-    owned_equivalent_oracle_id: list[CollectionCard] = []
     if card.oracle_id is not None:
-        printings = list(
+        all_oracle_printings = list(
             (
                 await session.execute(
-                    select(Card)
+                    select(Card, CollectionCard)
+                    .outerjoin(CollectionCard, CollectionCard.scryfall_id==Card.scryfall_id)
                     .where(Card.oracle_id == card.oracle_id)
-                    .order_by(Card.released_at.desc().nulls_last())
-                    .limit(24)
+                    .order_by(Card.released_at.desc(), Card.collector_number.asc())
                 )
             )
-            .scalars()
+            .tuples()
             .all()
         )
-
-        owned_other_printing = list(
-            (
-                await session.execute(
-                    select(CollectionCard)
-                    .where(CollectionCard.scryfall_id != card.scryfall_id)
-                    .where(CollectionCard.scryfall_id.in_([x.scryfall_id for x in printings]))
-                    .order_by(CollectionCard.finish, CollectionCard.language)
-                )
-            )
-            .scalars()
-            .all()
-        )
-
-        # Get cards with same oracle_id but exclude those already shown in owned_other_printing
-        owned_equivalent_oracle_id = list(
-            (
-                await session.execute(
-                    select(CollectionCard)
-                    .join(Card, CollectionCard.scryfall_id==Card.scryfall_id)
-                    .where(CollectionCard.scryfall_id != card.scryfall_id)
-                    .where(Card.oracle_id == card.oracle_id)
-                    .where(CollectionCard.scryfall_id.not_in(
-                        [c.scryfall_id for c in owned_other_printing]
-                    ))
-                    .order_by(CollectionCard.finish, CollectionCard.language)
-                )
-            )
-            .scalars()
-            .all()
-        )
+    else:
+        all_oracle_printings = []
 
     return {
             "card":card,
-            "owned": owned,
+            "owned_this_printing": owned,
             "owned_total": sum(s.quantity for s in owned),
             "owned_foil": any((s.finish or "").lower() == "foil" for s in owned),
             "owned_etched": any((s.finish or "").lower() == "etched" for s in owned),
-            "owned_other_printing": owned_other_printing,
-            "owned_other_printing_total": sum(s.quantity for s in owned_other_printing),
-            "owned_equivalent_oracle_id": owned_equivalent_oracle_id,
-            "owned_equivalent_oracle_id_total": sum(s.quantity for s in owned_equivalent_oracle_id),
             "read_only": get_settings().read_only,
-            "printings": [(p, _image(p, "small")) for p in printings],
+            "all_oracle_printings": [
+                c
+                for c, _ in all_oracle_printings
+            ],
+            "all_owned_oracle_printing_stacks": [
+                (c,ccs)
+                for c, ccs in all_oracle_printings
+                if ccs is not None
+            ],
+            "all_owned_oracle_printings_quantity": sum([
+                cc.quantity
+                for _, cc in all_oracle_printings
+                if cc is not None
+            ]),
             "conflict": conflict,
             "grouped_locations": await find_or_create_grouped_locations(session),
             "trade_pools": await open_pools(session),

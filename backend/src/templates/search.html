@@ -289,6 +289,11 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         <input name="tag" placeholder="tag" class="rounded-full bg-surface px-2 py-1 w-28 border border-edge hover:border-accent" :class="scope=='all' ? 'hidden' : ''" />
         <button type="button" onclick="bulkSubmit('tag')" :class="scope=='all' ? 'hidden' : ''"
           class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Add tag</button>
+        {# Sends the ticked boxes of #bulkform; the dialog lands outside the form (no nesting). #}
+        <button type="button" id="bulk-combine-btn" :class="scope=='all' ? 'hidden' : ''"
+          hx-post="/collection/combine/preview" hx-target="#combine-modal" hx-swap="innerHTML"
+          title="Re-file the selected copies of a card under one printing"
+          class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-solid fa-object-group"></i> Combine</button>
         <span :class="scope=='all' ? 'hidden' : ''">
           {% if grouped_locations %}
           {{ locations_select.render(
@@ -326,6 +331,8 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
       {% include "search_results.html" %}
     </div>
   </form>
+  <div id="combine-modal"></div>
+  <script src="/static/combine.js?v={{ app_version }}"></script>
   {% else %}
   <div id="results">
     {% include "search_results.html" %}

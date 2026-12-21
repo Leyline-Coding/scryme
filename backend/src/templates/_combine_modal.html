@@ -1,0 +1,90 @@
+{# Combine dialog: re-file copies of one card under a single printing (src/combine.py). Loaded
+   into #combine-modal by the results grid's "Combine" button; static/combine.js keeps the finish
+   columns in step with the chosen printing. All values reach the script through data attributes. #}
+{% call modal.render(title="Combine printings") %}
+  {% if problem %}
+  <p class="mb-3 rounded-lg bg-rose-500/15 text-rose-500 px-3 py-2 text-sm" role="alert">{{ problem }}</p>
+  {% endif %}
+  {% if choice %}
+  <form id="combine-form" hx-post="/collection/combine" hx-target="#combine-modal" hx-swap="innerHTML">
+    <input type="hidden" name="whole_card" value="{{ '1' if whole_card else '0' }}" />
+    <p class="text-sm text-muted mb-3">
+      <span class="text-fg font-medium">{{ choice.name }}</span> — choose the printing these copies
+      really are, then say how many of each row are non-foil, foil or etched. Copies you leave at
+      zero stay as they are. Only the printing and finish change; each copy keeps its place,
+      condition, language and tags.
+    </p>
+
+    <div class="flex gap-3 items-start mb-4">
+      <img data-combine-image alt="" class="w-24 rounded-lg ring-1 ring-edge shrink-0 hidden" />
+      <div class="min-w-0 flex-1">
+        <label for="combine-target" class="block text-sm font-medium mb-1">Printing to keep</label>
+        <select id="combine-target" name="target"
+                class="w-full rounded-lg bg-surface-2 border border-edge px-2 py-1.5 text-sm">
+          {% for group_label, owned in [("Printings you own", true), ("Other printings", false)] %}
+          <optgroup label="{{ group_label }}">
+            {% for p in choice.printings if (p.scryfall_id in choice.owned_printing_ids) == owned %}
+            {% set made = printing_finishes[p.scryfall_id] %}
+            <option value="{{ p.scryfall_id }}" data-finishes="{{ made | sort | join(' ') }}"
+                    data-image="{{ p.front_face_image() or '' }}"
+                    {% if p.scryfall_id == choice.default_target %}selected{% endif %}>
+              {{ p.set_name or p.set_code | upper }} ({{ p.set_code | upper }}) #{{ p.collector_number }}{% if p.released_at %} · {{ p.released_at.year }}{% endif %}{% if made %} · {{ made | sort | join(', ') | replace('normal', 'non-foil') }}{% endif %}
+            </option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+        <p class="mt-1 text-xs text-muted" data-combine-finish-note></p>
+      </div>
+    </div>
+
+    <div class="max-h-72 overflow-y-auto pr-1">
+      <table class="w-full text-sm">
+        <thead class="text-xs text-muted">
+          <tr>
+            <th scope="col" class="text-left font-normal pb-1">Copies you own</th>
+            <th scope="col" class="font-normal pb-1 w-16">Non-foil</th>
+            <th scope="col" class="font-normal pb-1 w-16">Foil</th>
+            <th scope="col" class="font-normal pb-1 w-16">Etched</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in choice.rows %}
+          {% set s = row.stack %}
+          <tr class="border-t border-edge" data-combine-row data-max="{{ s.quantity }}">
+            <th scope="row" class="py-1.5 pr-2 text-left font-normal">
+              <input type="hidden" name="stack_id" value="{{ s.id }}" />
+              <input type="hidden" name="version_{{ s.id }}" value="{{ s.version }}" />
+              <span class="uppercase text-xs text-muted">{{ set_symbol(row.card.set_code, row.card.rarity, row.card.collector_number) }} {{ row.card.set_code }}</span> #{{ row.card.collector_number }}
+              {{ s.finish | finish_badge(return_default_value=True, show_label='always') }}
+              <span class="text-muted">× {{ s.quantity }}</span>
+              <span class="block text-xs text-muted">
+                {{ row.place or "Unfiled" }}{% if s.condition %} · {{ s.condition | replace('_', ' ') }}{% endif %}{% if s.language != 'en' %} · {{ s.language | upper }}{% endif %}
+              </span>
+              <span class="hidden text-xs text-rose-500" data-combine-row-note>More than the {{ s.quantity }} in this row.</span>
+            </th>
+            {% for f in finishes %}
+            <td class="py-1.5 text-center">
+              <input type="number" name="{{ f }}_{{ s.id }}" min="0" max="{{ s.quantity }}" step="1" inputmode="numeric"
+                     value="{{ s.quantity if row.selected and s.finish == f else 0 }}"
+                     data-finish="{{ f }}"
+                     aria-label="{{ 'Non-foil' if f == 'normal' else f | capitalize }} copies from {{ row.card.set_code | upper }} #{{ row.card.collector_number }}"
+                     class="w-14 rounded-full bg-surface-2 border border-edge px-2 py-1 text-right disabled:opacity-40" />
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 mt-4">
+      <span class="mr-auto text-sm text-muted" data-combine-summary aria-live="polite"></span>
+      <button type="button" data-combine-cancel
+              class="rounded-full bg-surface-2 hover:bg-surface-3 px-3 py-1.5 text-sm">Cancel</button>
+      <button type="submit"
+              class="rounded-full bg-accent text-accent-fg px-3 py-1.5 text-sm font-medium disabled:opacity-50">Combine</button>
+    </div>
+  </form>
+  {% endif %}
+{% endcall %}

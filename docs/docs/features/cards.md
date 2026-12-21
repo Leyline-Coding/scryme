@@ -65,6 +65,26 @@ In the results grid, tick the checkbox on any cards to reveal a **bulk bar**:
 
 All editing is disabled on the read-only public demo.
 
+### Combine printings
+
+A scan or an import sometimes files copies of the same printing under several different ones.
+To fix that in one step, tick the copies of the card in your collection's results grid and press
+**Combine** in the bulk bar.
+
+1. **Printing to keep** — choose the printing the copies really are. Printings you already own
+   are listed first, and a picture of the chosen one is shown.
+2. For each row (one stack you own), enter how many of its copies are **non-foil**, **foil** or
+   **etched**. The ticked rows start filled in; rows left at zero are not touched. A finish the
+   chosen printing was never made in is greyed out.
+3. Press **Combine**.
+
+Only the printing and finish change: each copy keeps its place, condition, language and tags, so
+nothing moves out of its binder or box. Copies that end up identical to a stack you already have
+are merged into it. Combine works on one card at a time, and deck lists are not changed.
+
+In the **Oracles** view a tile stands for every printing of the card, so ticking it selects them
+all.
+
 ## Tags
 
 On a card you own, the detail page has a **Tags** editor: add free-form labels like `for-trade`,

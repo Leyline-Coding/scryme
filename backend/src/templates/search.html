@@ -198,9 +198,10 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
               <code>{{ universal }}</code>
               <a type="button" title="Edit" href="/settings#Search Options"
                       class="text-muted hover:text-fg tap"><i class="fa-solid fa-pen"></i></a>
-              <button type="button" class="text-muted hover:text-rose-500 tap" @click='
-                      document.cookie = "scryme_search_filter=;path=/;max-age=0;samesite=lax";
-                      globalThis.location.reload();' title="Clear universal filter">
+              <button type="button" class="text-muted hover:text-rose-500 tap"
+                      data-writable="{{ '1' if prefs_writable else '0' }}"
+                      onclick="clearUniversalFilter(this)" title="Clear universal filter"
+                      aria-label="Clear universal filter">
                 <i class="fa-solid fa-xmark"></i>
               </button>
             </span>
@@ -341,6 +342,17 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
 </div>
 
 <script>
+  // The universal filter lives in the saved preferences on a writable instance and in a cookie
+  // otherwise. Clearing only the cookie left the saved one in force, so the button did nothing.
+  function clearUniversalFilter(button) {
+    document.cookie = "scryme_search_filter=;path=/;max-age=0;samesite=lax";
+    var saved = button.dataset.writable === "1"
+      ? fetch("/prefs", { method: "PATCH", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ search_filter: "" }) }).catch(function () {})
+      : Promise.resolve();
+    button.disabled = true;
+    saved.then(function () { globalThis.location.reload(); });
+  }
   function bulkChecked() {
     return document.querySelectorAll('#results input[name="scryfall_ids"]:checked, #results input[name="stack_ids"]:checked');
   }

@@ -374,14 +374,17 @@ async def _run_into_ctx(
     ctx["result"] = result
     ctx["views"] = await _to_views(result, session)
     if result.row_count and with_facets:
+        # `query` may carry the universal filter; facets are switched in what was typed (#469).
+        typed = ctx.get("q", query)
         ctx["facets"] = await memoize(
-            ("facets", query, scope_enum.value),
+            ("facets", query, typed, scope_enum.value, str(combined_by), facet_row_cap),
             lambda: compute_facets(
                 session,
                 query,
                 scope_enum,
                 facet_row_cap,
-                combined_by=combined_by
+                combined_by=combined_by,
+                toggle_query=typed,
             ),
         )
     elif not result.row_count:

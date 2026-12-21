@@ -36,7 +36,7 @@ def _inject_prefs(request) -> dict:
     prefs = getattr(state, "prefs", None)
     if prefs is None:
         return {"theme_prefs": None, "prefs_writable": False, "theme_authoritative": False,
-                 'currency': 'USD'}
+                 'currency': 'USD', "universal_filter": None}
     appearance = {
         "mode": prefs.mode, "palette": prefs.palette, "accent": prefs.accent,
         "foil_speed": prefs.foil_speed, "spin": prefs.spin, "spin_speed": prefs.spin_speed,
@@ -47,7 +47,10 @@ def _inject_prefs(request) -> dict:
     # so a fresh instance's defaults never overwrite an upgrading user's existing device theme.
     authoritative = writable and getattr(state, "prefs_saved", False)
     return {"theme_prefs": appearance, "prefs_writable": writable,
-            "theme_authoritative": authoritative, 'currency': prefs.currency.upper()}
+            "theme_authoritative": authoritative, 'currency': prefs.currency.upper(),
+            # The filter in force for this request, wherever it came from (saved row or cookie),
+            # so the settings field shows what /search applies (#469).
+            "universal_filter": prefs.search_filter}
 
 
 def currency_filter(value:float, currency="USD", locale="en_US", digits_only=False) -> str:

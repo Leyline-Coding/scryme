@@ -167,8 +167,16 @@ async def compute_facets(
     scope: SearchScope,
     facet_row_cap: int = 4000,
     combined_by: str = 'combined_printing',
+    toggle_query: str | None = None,
 ) -> list[FacetGroup]:
-    """Facet groups for the result set of (query, scope). Raises SearchError on a bad query."""
+    """Facet groups for the result set of (query, scope). Raises SearchError on a bad query.
+
+    ``toggle_query`` is the query a facet is switched on and off in, and against which a facet
+    counts as active; it defaults to ``query``. The two differ when something is ANDed into every
+    search (the universal filter, #469): the counts must reflect it, but a facet link must change
+    only what the person typed, or the filter is copied into the search box on every click.
+    """
+    typed = query if toggle_query is None else toggle_query
     base = build_search(query, scope, combined_by=combined_by)
     if combined_by=='combined_oracle':
         where = Card.oracle_id.in_(
@@ -214,6 +222,6 @@ async def compute_facets(
     foil_count = await session.scalar(_finish_count("foil")) or 0
     etched_count = await session.scalar(_finish_count("etched")) or 0
 
-    groups = _color_rarity_type_groups(query, tally)
-    groups += _set_year_legal_finish_groups(query, tally, foil_count, etched_count)
+    groups = _color_rarity_type_groups(typed, tally)
+    groups += _set_year_legal_finish_groups(typed, tally, foil_count, etched_count)
     return groups

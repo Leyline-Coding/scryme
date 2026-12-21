@@ -168,9 +168,13 @@ class ChatClient:
             resp.raise_for_status()
             choice = resp.json()["choices"][0]
             self.last_finish_reason = choice.get("finish_reason")
-            # A reasoning model that runs out of budget while thinking answers with `content`
-            # null or missing. That is an empty answer, not a malformed one.
-            return (choice["message"].get("content") or "").strip()
+            content = choice["message"]["content"]
+            # A reasoning model that runs out of budget while thinking answers with null
+            # `content` and says it stopped for length. That is an empty answer. Null content
+            # for any other reason is still a malformed reply, and fails as one below.
+            if content is None and self.last_finish_reason == "length":
+                content = ""
+            return content.strip()
 
 
 async def test_connection(cfg: LLMConfig, client: ChatClient | None = None) -> tuple[bool, str]:

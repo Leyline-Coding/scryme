@@ -215,3 +215,23 @@ In flight:
   `/settings` page and per-device API tokens have shipped, as has the optimistic-concurrency half
   of #207 (a `version` guard on `collection_card`, HTTP 409 on mismatch). #207 stays open for its
   live-sync half, which should share the SSE stream with #166.
+
+## PM2 Services
+
+Optional native alternative to the compose `backend` service (same port — run one or the other).
+Postgres stays in compose: `docker compose -f docker-compose.dev.yml up -d postgres`.
+
+| Port | Name | Type |
+|------|------|------|
+| 8000 | scryme-8000 | FastAPI (uvicorn `--reload`, `backend/venv`) |
+
+**Terminal Commands:**
+```bash
+pm2 start ecosystem.config.cjs   # First time
+pm2 start all                    # After first time
+pm2 stop all / pm2 restart all
+pm2 start scryme-8000 / pm2 stop scryme-8000
+pm2 logs / pm2 status / pm2 monit
+pm2 save                         # Save process list
+pm2 resurrect                    # Restore saved list
+```

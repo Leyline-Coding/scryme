@@ -4,6 +4,10 @@ Match priority: exact Scryfall ID → (set code, collector number) → card name
 multi-faced card. Rows that resolve to none are reported as unmatched. Lookups are batched so a
 6000-row import issues a handful of queries, not thousands.
 
+A set + number match also looks at the row's finish: where a foil is catalogued as its own
+``<number>★`` printing (Warhammer 40,000 Surge Foils, older core-set foils) and the export gives
+the plain number, the row goes to the ★ printing (see ``src.printings``).
+
 Name matching is **case-insensitive**, and falls back to the front face of split / double-faced
 cards: Scryfall names those ``"Front // Back"``, but most exports write only ``"Front"``. This
 mirrors ``src.decks._resolve_names``, which already did the same for decklists and check lists —
@@ -22,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.importers.base import ImportRow
 from src.models import Card
+from src.printings import star_finish_overrides
 
 FACE_SEP = " // "
 
@@ -123,7 +128,16 @@ async def match_rows(session: AsyncSession, rows: list[ImportRow]) -> list[Match
     existing_ids = await _match_ids(session, rows)
     pair_map = await _match_pairs(session, rows)
     name_map = await _match_names(session, rows)
-    return [_match_one(r, existing_ids, pair_map, name_map) for r in rows]
+    matched = [_match_one(r, existing_ids, pair_map, name_map) for r in rows]
+
+    by_number = [m for m in matched if m.method == "set_number"]
+    stars = await star_finish_overrides(
+        session, {(m.row.set_code, m.row.collector_number) for m in by_number})
+    for m in by_number:
+        hit = stars.get((m.row.set_code.lower(), m.row.collector_number, m.row.finish))
+        if hit is not None:
+            m.scryfall_id = hit[1]
+    return matched
 
 
 def _match_one(

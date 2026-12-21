@@ -22,7 +22,7 @@ _QTY = re.compile(r"^\s*\d+\s*[xX]?\s+")
 # Possessive quantifiers keep these suffix-strippers linear (disjoint char classes, so no
 # legitimate backtracking is lost) — a plain `(\s*\*[^*]*\*)+\s*$` backtracks polynomially.
 _MARKER = re.compile(r"\s*+(?:\*[^*]*+\*\s*+)++$")
-_SET_SUFFIX = re.compile(r"\s*+\([A-Za-z0-9]{2,6}\)\s*+[A-Za-z0-9-]*+\s*+$")
+_SET_SUFFIX = re.compile(r"\s*+\([A-Za-z0-9]{2,6}\)\s*+[A-Za-z0-9★†Φ_-]*+\s*+$")
 
 
 def _distinct_names(text: str | None) -> list[str]:

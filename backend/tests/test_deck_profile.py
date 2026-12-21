@@ -235,3 +235,129 @@ async def test_profile_routes_read_only(client, monkeypatch):
                               data={"provider": "moxfield", "who": "x"})).status_code == 403
     assert (await client.post("/decks/import-profile/confirm",
                               data={"urls": ["x"]})).status_code == 403
+
+
+# --- one-at-a-time import and duplicate protection -------------------------------------------
+
+def _fetcher(calls=None):
+    async def fake_fetch(url, **kw):
+        if calls is not None:
+            calls.append(url)
+        if "bad" in url:
+            raise DeckImportError("That deck is private.")
+        return f"Deck {url[-1]}", "1 Sol Ring"
+    return fake_fetch
+
+
+@pytest.mark.asyncio
+async def test_import_one_reports_what_happened_and_records_the_source(client, session,
+                                                                       monkeypatch):
+    monkeypatch.setattr("src.routes.decks.fetch_deck_from_url", _fetcher())
+    resp = await client.post("/decks/import-profile/one",
+                             data={"url": "https://moxfield.com/decks/1"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["status"], body["name"]) == ("imported", "Deck 1")
+    deck = await session.get(Deck, body["deck_id"])
+    assert deck.source_url == "https://moxfield.com/decks/1"
+
+    failed = (await client.post("/decks/import-profile/one",
+                                data={"url": "https://moxfield.com/decks/bad"})).json()
+    assert (failed["status"], failed["detail"], failed["deck_id"]) == (
+        "failed", "That deck is private.", None)
+
+    unsupported = (await client.post("/decks/import-profile/one",
+                                     data={"url": "https://example.com/decks/1"})).json()
+    assert unsupported["status"] == "failed"
+    assert await session.scalar(select(func.count()).select_from(Deck)) == 1
+
+
+@pytest.mark.asyncio
+async def test_importing_the_same_deck_again_does_not_duplicate_it(client, session, monkeypatch):
+    calls = []
+    monkeypatch.setattr("src.routes.decks.fetch_deck_from_url", _fetcher(calls))
+    first = (await client.post("/decks/import-profile/one",
+                               data={"url": "https://moxfield.com/decks/1"})).json()
+    again = (await client.post("/decks/import-profile/one",
+                               data={"url": "moxfield.com/decks/1"})).json()
+    assert again["status"] == "exists"
+    assert again["deck_id"] == first["deck_id"]
+    assert len(calls) == 1          # the second ask did not even fetch
+    assert await session.scalar(select(func.count()).select_from(Deck)) == 1
+
+
+@pytest.mark.asyncio
+async def test_two_imports_of_one_deck_at_the_same_moment_make_one_deck(client, session,
+                                                                        monkeypatch):
+    """The double click: both requests pass the first check before either has created a deck."""
+    import asyncio
+    import uuid
+
+    from src.models import Card, CollectionCard
+    from src.scryfall.mapping import card_to_columns
+    card = Card(**card_to_columns({"id": str(uuid.uuid4()), "oracle_id": str(uuid.uuid4()),
+                                   "name": "Sol Ring", "set": "tst", "collector_number": "1"}))
+    session.add(card)
+    await session.commit()
+
+    both_fetching = asyncio.Event()
+    waiting = 0
+
+    async def slow_fetch(url, **kw):
+        nonlocal waiting
+        waiting += 1
+        if waiting == 2:
+            both_fetching.set()
+        await asyncio.wait_for(both_fetching.wait(), timeout=10)
+        return "Doubled", "2 Sol Ring"
+
+    monkeypatch.setattr("src.routes.decks.fetch_deck_from_url", slow_fetch)
+    data = {"url": "https://moxfield.com/decks/1", "ownership": "full"}
+    one, two = await asyncio.gather(client.post("/decks/import-profile/one", data=data),
+                                    client.post("/decks/import-profile/one", data=data))
+    assert sorted([one.json()["status"], two.json()["status"]]) == ["exists", "imported"]
+    assert await session.scalar(select(func.count()).select_from(Deck)) == 1
+    # Fully owned: the cards went into the collection once, not twice.
+    owned = await session.scalar(
+        select(func.coalesce(func.sum(CollectionCard.quantity), 0))
+        .where(CollectionCard.scryfall_id == card.scryfall_id))
+    assert owned == 2
+
+
+@pytest.mark.asyncio
+async def test_confirm_twice_imports_each_deck_once(client, session, monkeypatch):
+    monkeypatch.setattr("src.routes.decks.fetch_deck_from_url", _fetcher())
+    data = {"urls": ["https://moxfield.com/decks/1", "https://moxfield.com/decks/2"]}
+    for _ in range(2):
+        resp = await client.post("/decks/import-profile/confirm", data=data,
+                                 follow_redirects=False)
+        assert resp.status_code == 303
+    assert await session.scalar(select(func.count()).select_from(Deck)) == 2
+
+
+@pytest.mark.asyncio
+async def test_selection_page_marks_decks_already_imported(client, session, monkeypatch):
+    async def fake_profile(provider, username, **kw):
+        return [ProfileDeck(name="Old Deck", url="https://moxfield.com/decks/1",
+                            format="commander", count=100),
+                ProfileDeck(name="New Deck", url="https://moxfield.com/decks/2",
+                            format="commander", count=100)]
+
+    monkeypatch.setattr("src.routes.decks.fetch_profile_decks", fake_profile)
+    monkeypatch.setattr("src.routes.decks.fetch_deck_from_url", _fetcher())
+    await client.post("/decks/import-profile/one", data={"url": "https://moxfield.com/decks/1"})
+
+    page = (await client.post("/decks/import-profile",
+                              data={"provider": "moxfield", "who": "someone"})).text
+    assert page.count("already imported</span>") == 1
+    assert 'id="profile-import"' in page and "/static/profile-import.js" in page
+    old_row = page[page.index("https://moxfield.com/decks/1"):page.index("Old Deck")]
+    assert "disabled" in old_row
+
+
+@pytest.mark.asyncio
+async def test_import_one_is_refused_read_only(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "read_only", True)
+    resp = await client.post("/decks/import-profile/one",
+                             data={"url": "https://moxfield.com/decks/1"})
+    assert resp.status_code == 403

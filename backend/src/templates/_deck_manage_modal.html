@@ -1,0 +1,183 @@
+{# Deck settings (#441): what used to be the collapsed "Manage Deck" section, as a modal with one
+   tab per subsection. It lives in the page and is shown and hidden, so a tab keeps what was typed
+   or fetched into it. Expects ``manage`` and ``manage_tab`` in the enclosing Alpine scope. #}
+{% call modal.render(title="Manage deck", layout="tight", x_show="manage") %}
+  <div role="tablist" aria-label="Deck settings" class="flex gap-1 overflow-x-auto px-3 pt-2 border-b border-edge text-sm">
+    {% if not read_only %}
+    <button type="button" role="tab" id="manage-tab-source" aria-controls="manage-panel-source"
+            :aria-selected="(manage_tab === 'source').toString()" @click="manage_tab = 'source'"
+            :class="manage_tab === 'source' ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'"
+            class="shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium"><i class="fa-solid fa-link"></i> Source</button>
+    {% endif %}
+    <button type="button" role="tab" id="manage-tab-export" aria-controls="manage-panel-export"
+            :aria-selected="(manage_tab === 'export').toString()" @click="manage_tab = 'export'"
+            :class="manage_tab === 'export' ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'"
+            class="shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium"><i class="fa-solid fa-file-export"></i> Export</button>
+    <button type="button" role="tab" id="manage-tab-proxies" aria-controls="manage-panel-proxies"
+            :aria-selected="(manage_tab === 'proxies').toString()" @click="manage_tab = 'proxies'"
+            :class="manage_tab === 'proxies' ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'"
+            class="shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium"><i class="fa-solid fa-print"></i> Proxies</button>
+    <button type="button" role="tab" id="manage-tab-upgrade" aria-controls="manage-panel-upgrade"
+            :aria-selected="(manage_tab === 'upgrade').toString()" @click="manage_tab = 'upgrade'"
+            :class="manage_tab === 'upgrade' ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'"
+            class="shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium"><i class="fa-solid fa-arrow-up-right-dots"></i> Upgrade</button>
+    <button type="button" role="tab" id="manage-tab-versions" aria-controls="manage-panel-versions"
+            :aria-selected="(manage_tab === 'versions').toString()" @click="manage_tab = 'versions'"
+            :class="manage_tab === 'versions' ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'"
+            class="shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium"><i class="fa-solid fa-clock"></i> Versions</button>
+  </div>
+  <div class="p-4 min-h-[12rem]">
+    <div role="tabpanel" id="manage-panel-source" aria-labelledby="manage-tab-source" x-show="manage_tab === 'source'" x-cloak>
+
+
+      {% if not read_only %}
+      <div class="text-sm">
+        {# Only an http(s) source is ever linked; anything else falls through to the re-link form. #}
+        {% if deck.source_url | http_url %}
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-muted">Source:</span>
+          <a href="{{ deck.source_url | http_url }}" target="_blank" rel="noopener noreferrer"
+            class="text-xs text-muted hover:text-accent truncate max-w-[18rem]">{{ deck.source_url }}</a>
+          <form method="post" action="/decks/{{ cov.deck.id }}/resync" class="ml-auto">
+            <button type="submit" title="Re-fetch the source and correct each line's printing + finish"
+                    class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+              <i class="fa-solid fa-arrow-rotate-left"></i> Re-sync printings
+            </button>
+          </form>
+        </div>
+        {% else %}
+          <form method="post" action="/decks/{{ cov.deck.id }}/replace-list" class="mb-4">
+            <label class="text-muted block mb-1">Replace list:</label>
+            <textarea name="decklist_text" rows="5" class="w-full rounded bg-surface-2 border border-edge px-2 py-1 text-xs" placeholder="Enter card list (e.g. 4 Lightning Bolt)"></textarea>
+            <button type="submit" class="mt-2 rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+              <i class="fa-solid fa-repeat"></i> Replace list
+            </button>
+            <input name="backup_before_import" type="checkbox" class="w-4 h-4 accent-[color:var(--c-accent)]">
+            <span class="text-xs">Backup current cardlist before importing</span>
+          </form>
+          <form method="post" action="/decks/{{ cov.deck.id }}/resync" class="flex items-center gap-2 flex-wrap">
+
+          <label class="text-muted shrink-0" for="resync-url">Re-sync printings from</label>
+          <input id="resync-url" type="url" name="url" required placeholder="https://moxfield.com/decks/… or archidekt.com/decks/…"
+                class="flex-1 min-w-[12rem] rounded bg-surface-2 border border-edge hover:border-accent  px-2 py-1 text-xs" />
+          <button type="submit" title="Fetch this source and correct each line's printing + finish"
+                  class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+            <i class="fa-solid fa-arrow-rotate-left"></i> Re-sync
+          </button>
+        </form>
+        <p class="mt-1 text-[11px] text-muted">Link a deck imported before printings were tracked to
+          its source to correct each line's printing and foil/etched finish.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div role="tabpanel" id="manage-panel-export" aria-labelledby="manage-tab-export" x-show="manage_tab === 'export'" x-cloak>
+      {# Export #}
+      <div class="flex items-center gap-2 flex-wrap text-sm">
+        <span class="text-muted">Export:</span>
+        {% for fmt, meta in export_formats.items() %}
+        <a href="/decks/{{ cov.deck.id }}/export?fmt={{ fmt }}"
+          class="rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs">{{ meta[2] }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div role="tabpanel" id="manage-panel-proxies" aria-labelledby="manage-tab-proxies" x-show="manage_tab === 'proxies'" x-cloak>
+      {# Print proxies (#161): print-and-cut proxy sheets at true card size, in a new tab #}
+      <div class="flex items-center gap-2 flex-wrap text-sm">
+        <span class="text-muted">Print proxies:</span>
+        <a href="/decks/{{ cov.deck.id }}/proxies?source=proxy" target="_blank" rel="noopener"
+          class="rounded-full bg-surface-2 border border-edge hover:border-accent px-2.5 py-1 text-xs">
+          <i class="fa-solid fa-flag"></i> Flagged proxies
+        </a>
+        <a href="/decks/{{ cov.deck.id }}/proxies?source=not in deck" target="_blank" rel="noopener"
+          class="rounded-full bg-surface-2 border border-edge hover:border-accent px-2.5 py-1 text-xs">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> Not constructed
+        </a>
+        <a href="/decks/{{ cov.deck.id }}/proxies?source=not in collection" target="_blank" rel="noopener"
+          class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+          <i class="fa-solid fa-person-circle-xmark"></i> Not owned
+        </a>
+        <a href="/decks/{{ cov.deck.id }}/proxies?source=all" target="_blank" rel="noopener"
+          class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-1 text-xs">
+          <i class="fa-solid fa-layer-group"></i> Whole deck
+        </a>
+      </div>
+    </div>
+    <div role="tabpanel" id="manage-panel-upgrade" aria-labelledby="manage-tab-upgrade" x-show="manage_tab === 'upgrade'" x-cloak>
+      {# Upgrade from your collection — heuristic owned-card swaps (#181), no AI required #}
+      <div class="flex items-center gap-2 flex-wrap text-sm">
+        <span class="text-muted"><i class="fa-solid fa-layer-group"></i> Upgrade from your collection:</span>
+        <button hx-post="/decks/{{ cov.deck.id }}/suggest-owned" hx-target="#owned-out"
+                hx-swap="innerHTML" hx-indicator="#owned-spin"
+                class="rounded-lg bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-xs">Suggest owned cards</button>
+        <span id="owned-spin" class="htmx-indicator text-xs text-muted">finding…</span>
+      </div>
+      <div id="owned-out" class="mt-2"></div>
+      <p class="mt-1 text-[11px] text-muted">
+        Owned, in-colour, Commander-legal cards that fill this deck's thin roles — deterministic, no AI.
+      </p>
+    </div>
+    <div role="tabpanel" id="manage-panel-versions" aria-labelledby="manage-tab-versions" x-show="manage_tab === 'versions'" x-cloak>
+      {# Versions & diff (#100) #}
+      <div class="flex items-center gap-2 flex-wrap text-sm mb-2">
+        <span class="text-muted"><i class="fa-solid fa-clock"></i> Versions</span>
+        {% if not read_only %}
+        <form method="post" action="/decks/{{ cov.deck.id }}/versions" class="flex items-center gap-1 ml-auto">
+          <label class="sr-only" for="ver-label">Version label</label>
+          <input id="ver-label" type="text" name="label" maxlength="128" placeholder="label (optional)"
+                class="w-40 rounded-full bg-bg border border-edge hover:border-accent  px-2 py-1 text-xs" />
+          <button type="submit" class="rounded-full bg-accent hover:bg-surface-3 px-2.5 py-1 text-xs">
+            <i class="fa-solid fa-floppy-disk"></i> Save version
+          </button>
+        </form>
+        {% endif %}
+      </div>
+      {% if versions %}
+      <ul class="divide-y divide-edge rounded-lg bg-surface-2 mb-3">
+        {% for v in versions %}
+        <li class="flex items-center gap-2 px-3 py-1.5 text-sm">
+          <span class="font-medium truncate">{{ v.label }}</span>
+          <span class="text-xs text-muted">{{ v.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ v.cards|length }} cards</span>
+          <span class="flex-1"></span>
+          <a href="/decks/{{ cov.deck.id }}/diff?a={{ v.id }}&b=current"
+            class="shrink-0 rounded-full bg-surface-3 border border-edge hover:border-accent  px-2 py-0.5 text-xs">
+            <i class="fa-solid fa-code-compare"></i> Diff vs current
+          </a>
+          {% if not read_only %}
+          <form method="post" action="/decks/{{ cov.deck.id }}/versions/{{ v.id }}/restore" class="shrink-0">
+            <button type="submit" title="Restore this version" class="text-xs text-muted hover:text-accent" 
+                    onclick="return confirm('Are you sure you want to restore this deck version? This will replace the current deck contents with the saved version.{% if cov.total_in_deck > 0%} The deck will also first be deconstructed to unfiled location. If you want your cards to be moved to a specific location, manually deconstruct the deck to the desired location first.{% endif%}')">
+              <i class="fa-solid fa-code-pull-request"></i>
+            </button>
+          </form>
+          <form method="post" action="/decks/{{ cov.deck.id }}/versions/{{ v.id }}/delete" class="shrink-0">
+            <button type="submit" title="Delete version" class="text-xs text-muted hover:text-rose-500 tap">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <form method="get" action="/decks/{{ cov.deck.id }}/diff" class="flex items-center gap-1.5 flex-wrap text-xs">
+        <span class="text-muted">Compare</span>
+        {% for side in ['a', 'b'] %}
+        <label class="sr-only" for="cmp-{{ side }}">Compare {{ side|upper }}</label>
+        <select id="cmp-{{ side }}" name="{{ side }}" class="rounded-full bg-bg border border-edge hover:border-accent px-1.5 py-0.5">
+          <option value="current">current</option>
+          {% for v in versions %}
+          <option value="{{ v.id }}" {% if side == 'a' and loop.first %}selected{% endif %}>{{ v.label }}</option>
+          {% endfor %}
+        </select>
+        {% if side == 'a' %}<span class="text-muted"><i class="fa-solid fa-arrow-right-long"></i></span>{% endif %}
+        {% endfor %}
+        <button type="submit" class="rounded-full bg-surface-2 border border-edge hover:border-accent  px-2.5 py-0.5">
+          <i class="fa-solid fa-code-compare"></i> Diff
+        </button>
+      </form>
+      {% else %}
+      <p class="text-xs text-muted">No saved versions yet. Save one to track changes over time.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endcall %}

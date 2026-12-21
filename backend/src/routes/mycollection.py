@@ -20,7 +20,11 @@ from src.config import get_settings
 from src.currency import get_currency, info, unit_price
 from src.db import get_session
 from src.decks import all_decks
-from src.locations import find_or_create_grouped_locations, get_location_summaries_remapped
+from src.locations import (
+    find_or_create_grouped_locations,
+    get_location_summaries_remapped,
+    location_values,
+)
 from src.models import Card, CollectionCard, Deck, DeckCard, Location, PriceSnapshot
 from src.perfcache import memoize
 from src.prices import CHART_RANGES, DEFAULT_RANGE, build_value_chart, range_days, value_series
@@ -155,6 +159,7 @@ async def collection(
             .group_by(Deck.id).order_by(Deck.name)
         )
         ctx["locations"] = await get_location_summaries_remapped(session)
+        ctx["location_values"] = await location_values(session, currency, source)
         ctx["binders"] = await all_binders(session)
         ctx["boxes"] = await all_boxes(session)
 
@@ -198,30 +203,14 @@ async def collection(
 
 
     elif tab == "binders":
-        from src.binder_service import get_all_binder_cards
-        from src.fx import rate as fx_rate
-
         ctx["locations"] = await get_location_summaries_remapped(session)
         ctx["binders"] = await all_binders(session)
 
-        fx_rate = fx_rate(currency) or 1.0
-        # Calculate total value for each binder
+        # Priced in one query, and converted once: this tab used to multiply an already
+        # converted price by the exchange rate again, overstating every non-USD binder (#441).
+        binder_values = (await location_values(session, currency, source)).get("binder", {})
         for binder in ctx["binders"]:
-            cards = await get_all_binder_cards(session, binder.id)
-            total_val = 0.0
-            for card in cards:
-                # Get the card details to calculate its price
-                card_details = await session.get(Card, card.scryfall_id)
-                if card_details and card_details.prices:
-                    # Calculate the value of this stack of cards
-                    stack_value = (card.quantity or 0) * unit_price(
-                        resolve_prices(card_details.prices, card_details.market_prices, source),
-                        card.finish,
-                        currency
-                    )
-                    total_val += stack_value * fx_rate
-
-            binder.total_value = round(total_val, 2)
+            binder.total_value = binder_values.get(binder.id, 0.0)
 
         # Apply sorting
         if sort_by == "updated_at":

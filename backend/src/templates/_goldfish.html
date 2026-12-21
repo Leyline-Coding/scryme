@@ -12,13 +12,18 @@
     <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">Playtest</h2>
     <button type="button" @click="start()"
             class="rounded-full bg-accent text-accent-fg px-2.5 py-1 text-xs font-medium"><i class="fa-solid fa-flask-vial"></i> Test hand</button>
-    <span x-show="open" class="text-xs text-muted" x-text="libCount + ' in library'"></span>
-    <span x-show="open && mulligans > 0" class="text-xs text-muted" x-text="'· ' + mulligans + ' mulligan' + (mulligans > 1 ? 's' : '')"></span>
-    <button type="button" x-show="open" @click="open = false"
-            class="ml-auto text-xs text-muted hover:text-fg">Close</button>
+    <span class="text-xs text-muted">Draw a sample hand, mulligan and scry — nothing is saved.</span>
   </div>
 
-  <div x-show="open" class="mt-3" x-cloak>
+  {# The table opens as a modal (#441) so the hand has the whole screen on a phone. It stays in
+     the page and is only hidden on close, so the hand in progress survives reopening. #}
+  {% set header_controls %}
+    <span class="mr-auto text-xs text-muted">
+      <span x-text="libCount + ' in library'"></span>
+      <span x-show="mulligans > 0" x-text="'· ' + mulligans + ' mulligan' + (mulligans > 1 ? 's' : '')"></span>
+    </span>
+  {% endset %}
+  {% call modal.render(title="Playtest", header_controls=header_controls, x_show="open", width="max-w-5xl") %}
     {# controls #}
     <div class="flex items-center gap-2 flex-wrap text-xs mb-3">
       <button type="button" @click="newHand()"
@@ -85,7 +90,7 @@
       </template>
     </div>
     <p x-show="hand.length === 0" class="text-xs text-muted">Library empty — draw back or start a new hand.</p>
-  </div>
+  {% endcall %}
 </section>
 
 <script>

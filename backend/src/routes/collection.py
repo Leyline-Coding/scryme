@@ -476,12 +476,14 @@ async def bulk(
     if len(scryfall_ids) == 0 and stack_ids:
         scryfall_ids += (await stack_ids_to_scryfall_ids(session, stack_ids))
     if scryfall_ids:
+        # The bar's − / + counter: its buttons read "+N to collection" and "+N Wishlist", and the
+        # count was sent but ignored, so every press added exactly one (#441).
+        copies = min(max(quantity, 1), 99)
         if bulk_action == "add":
-            await bulk_add_to_collection(session, scryfall_ids, 1)
+            await bulk_add_to_collection(session, scryfall_ids, copies)
         elif bulk_action == "wishlist":
-            # Add selected cards to wishlist with quantity = 1
             for sid in scryfall_ids:
-                await add_to_wishlist(session, sid, quantity=1)
+                await add_to_wishlist(session, sid, quantity=copies)
         elif bulk_action == "trade_in" and pool_id.strip().isdigit():
             await trade_pool_in(session, int(pool_id), scryfall_ids=scryfall_ids)
         if len(stack_ids) == 0:

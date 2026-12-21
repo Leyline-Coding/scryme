@@ -144,6 +144,8 @@ class ChatClient:
 
     def __init__(self, cfg: LLMConfig):
         self.cfg = cfg
+        # Why the last answer stopped ("stop", "length", ...), when the endpoint said.
+        self.last_finish_reason: str | None = None
 
     async def chat(self, messages: list[dict], temperature: float = 0.4,
                    max_tokens: int = 2000) -> str:
@@ -155,7 +157,8 @@ class ChatClient:
         if self.cfg.api_key:
             headers["Authorization"] = f"Bearer {self.cfg.api_key}"
         # Never follow redirects: the key and the deck data go to the configured host only.
-        async with httpx.AsyncClient(timeout=120, follow_redirects=False) as client:
+        timeout = max(10, get_settings().llm_timeout_seconds)
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             resp = await client.post(
                 f"{self.cfg.base_url.rstrip('/')}/chat/completions",
                 headers=headers,
@@ -163,7 +166,15 @@ class ChatClient:
                       "temperature": temperature, "max_tokens": max_tokens, "stream": False},
             )
             resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"].strip()
+            choice = resp.json()["choices"][0]
+            self.last_finish_reason = choice.get("finish_reason")
+            content = choice["message"]["content"]
+            # A reasoning model that runs out of budget while thinking answers with null
+            # `content` and says it stopped for length. That is an empty answer. Null content
+            # for any other reason is still a malformed reply, and fails as one below.
+            if content is None and self.last_finish_reason == "length":
+                content = ""
+            return content.strip()
 
 
 async def test_connection(cfg: LLMConfig, client: ChatClient | None = None) -> tuple[bool, str]:
@@ -221,6 +232,9 @@ _DECKBUILD_GUIDE = (
 
 
 
+_MAX_REPLY_TOKENS = 8000
+
+
 async def _chat_nonempty(client: ChatClient, messages: list[dict], retries: int = 2, **kw) -> str:
     """Call chat, retrying on an empty reply. Reasoning models sometimes spend the whole token
     budget on hidden reasoning and return empty ``content``; a retry usually succeeds."""
@@ -229,6 +243,10 @@ async def _chat_nonempty(client: ChatClient, messages: list[dict], retries: int 
         text = await client.chat(messages, **kw)
         if text.strip():
             break
+        # Cut off by the token limit with nothing said: the same budget would end the same way,
+        # so give the retry more room.
+        if getattr(client, "last_finish_reason", None) == "length" and "max_tokens" in kw:
+            kw["max_tokens"] = min(kw["max_tokens"] * 2, _MAX_REPLY_TOKENS)
     return text
 
 
@@ -624,7 +642,9 @@ async def _deck_chat_history(
 
     if deck_messages and hasattr(deck_messages[-1], "role") and deck_messages[-1].role=="user":
         last_user_message = deck_messages.pop()
-        return (last_user_message, deck_messages)
+        # A note about a failed attempt is for the person, not the model: sent back as history it
+        # reads as something the assistant said.
+        return (last_user_message, [m for m in deck_messages if not is_chat_failure_note(m)])
 
     return (None, deck_messages)
 
@@ -724,6 +744,55 @@ async def answer_card_question(
 
 
 
+# What the chat log shows when no answer could be had. Each says what went wrong and what can be
+# done about it; the technical detail goes to the server log (#470).
+_CHAT_NOTE_MARK = "(No answer: "
+_LEGACY_CHAT_NOTE = "(the AI endpoint didn't respond — try again)"
+
+
+def _chat_note(text: str) -> str:
+    return f"{_CHAT_NOTE_MARK}{text})"
+
+
+def is_chat_failure_note(message: DeckChatMessage) -> bool:
+    """True for an assistant entry that reports a failed attempt rather than an answer."""
+    return message.role == "assistant" and (
+        message.content.startswith(_CHAT_NOTE_MARK) or message.content == _LEGACY_CHAT_NOTE)
+
+
+def _chat_failure(exc: Exception) -> tuple[str, str]:
+    """(short reason for the log and job status, note for the chat) for a failed chat call."""
+    if isinstance(exc, httpx.TimeoutException):
+        seconds = max(10, get_settings().llm_timeout_seconds)
+        return (f"timed out after {seconds}s", _chat_note(
+            f"the model took longer than {seconds} seconds, so scryme stopped waiting. A local "
+            "model may need a smaller request — untick the collection or narrow its filter — or "
+            "a longer limit (SCRYME_LLM_TIMEOUT_SECONDS)."))
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return (f"endpoint answered HTTP {code}", _chat_note(
+            f"the AI endpoint answered with an error (HTTP {code}). Check the model name and the "
+            "endpoint under AI settings; a request too large for the model can also cause this."))
+    if isinstance(exc, httpx.HTTPError):
+        return (f"could not reach the endpoint ({type(exc).__name__})", _chat_note(
+            "scryme could not reach the AI endpoint. Check that it is running and that the "
+            "address under AI settings is right."))
+    if isinstance(exc, EndpointError):
+        return (f"endpoint refused ({exc.code})", _chat_note(exc.message))
+    return (f"unreadable reply ({type(exc).__name__})", _chat_note(
+        "the AI endpoint answered in a form scryme could not read. It may not be an "
+        "OpenAI-compatible chat endpoint."))
+
+
+_CHAT_EMPTY = ("model returned no text", _chat_note(
+    "the model answered with no text. Reasoning models can spend their whole budget thinking "
+    "before they write anything. Ask again, or ask something narrower."))
+
+
+class ChatAnswerFailed(RuntimeError):
+    """The chat job ended without an answer. The chat log already says why."""
+
+
 async def ai_deck_chat_response_worker(
     session: AsyncSession,
     deck_id: int,
@@ -752,8 +821,15 @@ async def ai_deck_chat_response_worker(
             collection_cards_filter=collection_cards_filter,
             interfaceContext='deck_building'
         )
-    except (httpx.HTTPError, KeyError, IndexError, ValueError):
-        reply = ""
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError) as exc:
+        reply, failure = "", _chat_failure(exc)
+        log.warning("Deck chat for deck %s got no answer from %r: %s (%r)",
+                    deck_id, cfg.base_url, failure[0], exc)
+    else:
+        failure = None if reply else _CHAT_EMPTY
+        if failure:
+            log.warning("Deck chat for deck %s: %r (%s) returned no text",
+                        deck_id, cfg.base_url, cfg.chat_model)
     # The chat may have been cleared while the model was answering. A reply to a message that is
     # no longer there would turn up in the log the user just emptied, so it is dropped.
     still_asked = await session.scalar(
@@ -762,9 +838,12 @@ async def ai_deck_chat_response_worker(
         return None
     # Immediately add the ai's message to the chat log
     deck_message = DeckChatMessage(deck_id=deck_id, role="assistant",
-                                content=reply or "(the AI endpoint didn't respond — try again)")
+                                   content=failure[1] if failure else reply)
     session.add(deck_message)
     await session.commit()
+    if failure:
+        # The note is in the log for the person; the job itself did not succeed, and says so.
+        raise ChatAnswerFailed(f"deck {deck_id}: {failure[0]}")
     return deck_message.id
 
 

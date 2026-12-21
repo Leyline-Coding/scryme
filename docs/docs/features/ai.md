@@ -71,6 +71,7 @@ Click **Test** to verify scryme can reach the endpoint, then **Save**. The API k
     | --- | --- | --- |
     | `SCRYME_LLM_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible API root (empty disables AI) |
     | `SCRYME_LLM_API_KEY` | `sk-…` | API key (optional for local servers) |
+    | `SCRYME_LLM_TIMEOUT_SECONDS` | `300` | How long to wait for one chat answer; raise it for a slow local model |
     | `SCRYME_LLM_CHAT_MODEL` | `llama3.1` | Chat/completions model |
     | `SCRYME_LLM_EMBED_MODEL` | `nomic-embed-text` | Embeddings model (for similarity + rules Q&A) |
 

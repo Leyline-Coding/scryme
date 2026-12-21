@@ -54,6 +54,7 @@ and the in-app **Settings → AI** page overrides these.
 | `SCRYME_LLM_API_KEY` | _(unset)_ | API key (optional for local servers); stored encrypted when set in-app |
 | `SCRYME_LLM_CHAT_MODEL` | `llama3.1` | Chat/completions model for analysis, chat, and suggestions |
 | `SCRYME_LLM_EMBED_MODEL` | `nomic-embed-text` | Embeddings model for *Similar cards* + rules Q&A |
+| `SCRYME_LLM_TIMEOUT_SECONDS` | `300` | How long to wait for one chat answer. Raise it for a slow local model. |
 
 ## Database variables
 

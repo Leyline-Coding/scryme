@@ -51,3 +51,8 @@ deploy/k8s/**/secret.yaml
 !.env.example
 backend/.env
 backend/.env-test
+
+# Local tooling: Claude Code project state and the optional PM2 process files.
+.claude/
+ecosystem.config.cjs
+backend/start.cjs

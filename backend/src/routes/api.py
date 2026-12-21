@@ -72,6 +72,7 @@ from src.routes.saved import delete_saved_by_id, upsert_saved
 from src.saved_alerts import clear_new
 from src.scan import MAX_ROWS as MAX_SCAN_ROWS
 from src.scan import ingest_idempotent, to_import_row
+from src.scryfall.images import start_owned_backfill
 from src.scryfall.mapping import image_url
 from src.search import SearchError, SearchScope
 from src.search.engine import DEFAULT_SORT, SORT_KEYS, run_search
@@ -1335,7 +1336,9 @@ async def api_scan(
         for r in body.rows
     ]
     key = request.headers.get("Idempotency-Key") or ""
-    return ScanOut(**await ingest_idempotent(session, rows, location=body.location, key=key))
+    outcome = await ingest_idempotent(session, rows, location=body.location, key=key)
+    start_owned_backfill()  # cache the scanned cards' images in the background (#461)
+    return ScanOut(**outcome)
 
 
 # --- Preferences (#203) — same data as the browser /prefs router, for external clients ----------

@@ -202,7 +202,10 @@
         { id: "cardkingdom", label: "Card Kingdom" },
         { id: "manapool", label: "ManaPool" },
       ],
-      searchFilter: decodeURIComponent(
+      // What the server applies to searches. It is the saved preference on a writable instance
+      // and this browser's cookie otherwise; reading only the cookie left the field empty on any
+      // other device (#469).
+      searchFilter: {{ universal_filter | tojson }} ?? decodeURIComponent(
         (document.cookie.match(/(?:^|; )scryme_search_filter=([^;]+)/) || [])[1] || ""
       ),
       facetRowCap: Number.parseInt(localStorage.getItem("scryme-facet-row-cap") || "6", 10),

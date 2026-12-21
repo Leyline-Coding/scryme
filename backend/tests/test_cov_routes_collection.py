@@ -215,6 +215,30 @@ async def test_bulk_add(client, session):
 
 
 @pytest.mark.asyncio
+async def test_bulk_add_and_wishlist_use_the_bars_copy_counter(client, session):
+    """The bar's buttons read "+N to collection" / "+N Wishlist"; N was sent and ignored (#441)."""
+    from src.models import WishlistItem
+    c = await _card(session)
+    for action in ("add", "wishlist"):
+        resp = await client.post(
+            "/collection/bulk", follow_redirects=False,
+            data={"bulk_action": action, "scryfall_ids": [str(c.scryfall_id)], "quantity": "3"})
+        assert resp.status_code == 303
+    assert await session.scalar(
+        select(CollectionCard.quantity).where(CollectionCard.scryfall_id == c.scryfall_id)) == 3
+    assert await session.scalar(
+        select(WishlistItem.quantity).where(WishlistItem.scryfall_id == c.scryfall_id)) == 3
+
+    # Out-of-range counts are clamped to what the counter itself allows (1–99).
+    await client.post("/collection/bulk", follow_redirects=False,
+                      data={"bulk_action": "add", "scryfall_ids": [str(c.scryfall_id)],
+                            "quantity": "5000"})
+    assert await session.scalar(
+        select(CollectionCard.quantity).where(CollectionCard.scryfall_id == c.scryfall_id)
+        .execution_options(populate_existing=True)) == 102
+
+
+@pytest.mark.asyncio
 async def test_bulk_no_ids(client):
     resp = await client.post("/collection/bulk", data={"bulk_action": "add"},
                              follow_redirects=False)

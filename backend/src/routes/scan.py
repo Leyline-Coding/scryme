@@ -41,6 +41,7 @@ from src.config import get_settings
 from src.db import get_session
 from src.models import Binder, Box, Card, CollectionCard
 from src.scan import MAX_ROWS, ingest_idempotent, to_import_row
+from src.scryfall.images import start_owned_backfill
 from src.templating import STATIC_DIR, templates
 
 router = APIRouter(tags=["scan"])
@@ -311,4 +312,6 @@ async def scan_commit(
     ]
     location = (body.location or "").strip() or None
     key = request.headers.get("Idempotency-Key") or ""
-    return JSONResponse(await ingest_idempotent(session, rows, location=location, key=key))
+    outcome = await ingest_idempotent(session, rows, location=location, key=key)
+    start_owned_backfill()  # cache the scanned cards' images in the background (#461)
+    return JSONResponse(outcome)

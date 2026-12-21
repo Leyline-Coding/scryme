@@ -24,8 +24,9 @@ cd scryme
 docker compose up -d
 ```
 
-This builds the backend image, starts PostgreSQL, applies database migrations automatically, and
-serves the app through nginx on port **8080** (override with `SCRYME_PORT`).
+This builds the backend image, starts PostgreSQL and serves the app through nginx on port **8080**
+(override with `SCRYME_PORT`). The first time you open the app it offers an **Initiate Database**
+button, which creates the schema; after that it asks you to load the card data.
 
 !!! warning "Open by default"
     Out of the box the app has no login and listens on every network interface, so anyone who
@@ -155,7 +156,13 @@ git pull
 docker compose up -d --build
 ```
 
-Migrations run automatically on container start. The compose file pins PostgreSQL to a 16.x
+Since 0.30.0 the container no longer applies database migrations when it starts. If a release
+changes the schema, the home page and `/admin` show **Migrations pending** with an **Apply
+Migrations Now** button; take a backup first (`/backup`), then press it. To do the same from a
+shell: `docker compose exec backend alembic upgrade head`. The Kubernetes demo manifests and the
+desktop app still migrate by themselves.
+
+The compose file pins PostgreSQL to a 16.x
 release — do not change it to a newer major version on an existing install; the data volume would
 need a dump and restore first.
 

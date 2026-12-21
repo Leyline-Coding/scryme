@@ -130,9 +130,11 @@ This downloads Scryfall's **Default Cards** bulk file and streams it into Postgr
 in-process job keeps it fresh, honoring Scryfall's "cache for at least 24 hours" guidance, so you
 never need to re-run this manually.
 
-!!! tip "Cache images for offline use"
-    Card images load from Scryfall's CDN by default. To cache the images for cards you own (so the
-    app works fully offline), run:
+!!! tip "Images are cached for offline use"
+    Card images load from Scryfall's CDN until they are cached. Images for the cards you own are
+    cached automatically: after an import or a scan, and by a job that runs a few minutes after
+    start-up and then daily. That job also repairs the cache — an image whose file has gone
+    missing is downloaded again. To run it now:
 
     ```bash
     docker compose exec backend python -m src.cli backfill-images

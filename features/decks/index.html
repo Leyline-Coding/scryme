@@ -2317,26 +2317,36 @@ Commander, Pauper, Brawl, Historic, Oathbreaker). scryme reports:</p>
 <p><code>restricted</code> cards (e.g. in Vintage) count as legal.</p>
 <h2 id="commander-bracket-estimate">Commander bracket estimate</h2>
 <p>For <strong>Commander</strong> decks (any deck that runs a legendary creature that can be your commander), the
-deck page shows an estimated <strong>bracket</strong> on WotC's 1–5 scale — <strong>1 Exhibition · 2 Core · 3 Upgraded ·
-4 Optimized · 5 cEDH</strong> — so you can sanity-check "is my precon a 2 or a 3?".</p>
-<p>It's a transparent <strong>heuristic</strong>, not an official rating: every signal that raised the estimate is
-listed underneath, drawn from data scryme already has:</p>
+deck page shows an estimated <strong>bracket</strong> on WotC's 1–5 scale — <strong>1 Exhibition · 2 Battlecruiser ·
+3 Clash · 4 High-Power · 5 Unlimited</strong> — so you can sanity-check "is my precon a 2 or a 3?". The
+names and rules are those of the Commander Brackets beta update of 14 December 2026, which merged
+the old Optimized and cEDH brackets into Unlimited and added High-Power below it.</p>
+<p>It's a transparent <strong>heuristic</strong>, not an official rating. Each bracket is defined by what it does
+not allow, so the estimate is the lowest bracket whose limits the deck stays inside, and every
+signal that raised it is listed underneath:</p>
 <ul>
-<li><strong>Game Changers</strong> — cards on Scryfall's official Game Changers list. Any raises the deck to at
-  least Upgraded (3); several push it to Optimized (4).</li>
-<li><strong>Mass land denial</strong>, <strong>extra-turn chaining</strong> (two or more), and <strong>known two-card infinite combos</strong>
-  each push the deck to at least Optimized (4).</li>
-<li><strong>Fast mana</strong> (Mana Crypt, Mana Vault, Jeweled Lotus, rituals…) and <strong>unconditional tutors</strong> are
-  density signals that nudge a baseline deck up to Upgraded (3). Sol Ring is legal at every bracket,
-  so it doesn't count.</li>
+<li><strong>Game Changers</strong> — cards on Scryfall's official Game Changers list. Brackets 1 and 2 allow none.
+  Clash (3) allows up to three, none of them fast mana. High-Power (4) allows up to six, at most
+  three of them fast mana. More than that is Unlimited (5).</li>
+<li><strong>Fast-mana Game Changers</strong> — the list's twelve "Permanent Fast Mana" cards (Ancient Tomb, Chrome
+  Mox, Gaea's Cradle, Gemstone Caverns, Grim Monolith, Lion's Eye Diamond, Mana Vault, Mishra's
+  Workshop, Mox Amber, Mox Diamond, Mox Opal, Serra's Sanctum). One is enough for High-Power (4).</li>
+<li><strong>Known two-card combos</strong> and <strong>more than one extra-turn card</strong> each mean at least High-Power (4).
+  A single extra-turn card is fine in any bracket.</li>
+<li><strong>Mass land denial</strong> is not allowed below Unlimited (5).</li>
+<li><strong>Other fast mana</strong> (rituals, Lotus Petal…) and <strong>unconditional tutors</strong> are not restricted by the
+  rules; they are density signals that nudge a baseline deck up to Clash (3). Sol Ring belongs in
+  every Commander deck, so it doesn't count.</li>
 </ul>
-<p>The estimate is capped at <strong>4</strong> — separating Optimized (4) from cEDH (5) reliably needs human
-judgement, so a 4 is labelled "may be cEDH (5)". You can also search your collection for these cards
-with <strong><code>is:gamechanger</code></strong>.</p>
+<p>The rules cannot see intent. A deck inside High-Power's limits may still be built to win at any
+cost, so a 4 is shown as "4+"; and telling Exhibition (1) from Battlecruiser (2) is a matter of
+theme, so the estimate never goes below 2. You can also search your collection for Game Changers
+with <strong><code>is:gamechanger</code></strong>. The list itself comes from Scryfall, so it updates with your card data.</p>
 <p><strong>Set it yourself.</strong> If you disagree with the estimate, pick a bracket (1–5) from the <strong>Set</strong>
-dropdown on the panel — including cEDH (5), which the estimate never assigns on its own. A manual
-bracket is badged <strong>manual</strong> and still shows the computed estimate underneath for reference; choose
-<em>— use estimate —</em> to clear it.</p>
+dropdown on the panel. A manual bracket is badged <strong>manual</strong> and still shows the computed estimate
+underneath for reference; choose <em>— use estimate —</em> to clear it. A bracket you set before this
+update keeps its number: an old 4 (Optimized) or 5 (cEDH) both correspond to Unlimited (5) now, so
+review decks you had set to 4.</p>
 <p>Legality is judged by the <strong>card</strong>, not the specific printing shown. Some printings — art-series
 cards, tokens, gold-bordered World Championship / Collector's Edition cards, oversized and acorn
 cards — are marked <em>not legal in every format</em> by Scryfall. scryme looks past those to a real
@@ -2474,7 +2484,7 @@ Then just use your browser's Print (⌘/Ctrl-P).</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="August 22, 2026 00:26:31 UTC">August 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 03:15:02 UTC">December 21, 2026</span>
   </span>
 
     

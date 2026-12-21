@@ -399,8 +399,8 @@ async def purchase_modal(
         "_purchase_modal.html",
         {
             "stack_id": stack_id,
-            "purchase_price": stack.purchase_price * (rate if rate
-                                                      else 1.0) if stack.purchase_price else "",
+            # None, not "": the template's currency filter formats a number or nothing.
+            "purchase_price": stack.purchase_price * rate if stack.purchase_price else None,
             "acquisition_date": stack.added_at.strftime("%Y-%m-%d") if stack.added_at else today,
             "version": stack.version,
             "currency": currency.upper()

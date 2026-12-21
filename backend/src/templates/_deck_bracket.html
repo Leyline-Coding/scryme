@@ -6,14 +6,14 @@
 <div class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-6" id="bracket-panel">
   <div class="flex items-center gap-3">
     <div class="{{ _BR_TONE.get(bracket.effective, 'text-fg') }} text-4xl font-bold tabular-nums leading-none">
-      {{ bracket.effective }}{% if not bracket.is_overridden and bracket.effective >= 4 %}<span class="text-xl font-semibold">+</span>{% endif %}
+      {{ bracket.effective }}{% if not bracket.is_overridden and bracket.effective == 4 %}<span class="text-xl font-semibold">+</span>{% endif %}
     </div>
     <div class="min-w-0">
       <div class="text-sm font-semibold uppercase tracking-wide text-muted">Commander bracket
         {% if bracket.is_overridden %}<span class="ml-1 rounded bg-surface-2 px-1 text-[10px] text-accent">manual</span>{% endif %}
       </div>
       <div class="text-lg font-medium">{{ bracket.effective_label }}
-        {% if not bracket.is_overridden and bracket.effective >= 4 %}<span class="text-sm text-muted">— may be cEDH (5)</span>{% endif %}
+        {% if not bracket.is_overridden and bracket.effective == 4 %}<span class="text-sm text-muted">— Unlimited (5) if built to win at any cost</span>{% endif %}
       </div>
       {% if bracket.is_overridden %}
       <div class="text-xs text-muted">Estimated {{ bracket.bracket }} · {{ bracket.label }}</div>
@@ -48,7 +48,8 @@
   </p>
   {% endif %}
   <p class="mt-2 text-[11px] text-muted">
-    A heuristic <strong>estimate</strong> from Game Changers, mass land denial, fast mana, tutors,
-    and known combos — not an official rating. Set it manually above to override.
+    A heuristic <strong>estimate</strong> from Game Changers, mass land denial, extra turns, fast
+    mana, tutors, and known combos, using the December 2026 bracket rules — not an official rating.
+    Set it manually above to override.
   </p>
 </div>

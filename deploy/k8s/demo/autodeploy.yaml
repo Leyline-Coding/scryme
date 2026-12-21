@@ -100,7 +100,7 @@ spec:
               # The tag is the kubectl version, which must stay within one minor version of the
               # cluster (k3s 1.35 here). Dependabot bumps patch releases, tag and digest together;
               # move to a new minor by hand when the cluster is upgraded.
-              image: alpine/k8s:1.35.11@sha256:be3e72d367419349b77ac6bae2cbb3106f475db746a4b2abad80684d429bd9c2
+              image: alpine/k8s:1.35.12@sha256:557fa9e0d361fb4cc79188fbce28c0dfcdbc94de7d01e2634f263d20ce5850ab
               env:
                 # Read-only root filesystem: kubectl wants a writable HOME for its discovery cache.
                 - name: HOME

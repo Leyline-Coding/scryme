@@ -123,6 +123,9 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_chat_model: str = "llama3.1"
     llm_embed_model: str = "nomic-embed-text"
+    # How long to wait for one chat answer. Local models on modest hardware can take minutes over
+    # a whole deck plus a collection, and the old fixed 120 s cut them off mid-answer (#470).
+    llm_timeout_seconds: int = 300
 
 
 @lru_cache

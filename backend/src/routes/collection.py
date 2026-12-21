@@ -33,6 +33,14 @@ from src.collection_edit import (
     scryfall_ids_to_stack_ids,
     stack_ids_to_scryfall_ids,
 )
+from src.combine import (
+    FINISHES,
+    CombineError,
+    StackMove,
+    combine_choice,
+    combine_stacks,
+    finishes_of,
+)
 from src.config import get_settings
 from src.db import get_session
 from src.decks import DECK_LANGUAGES
@@ -451,6 +459,93 @@ async def grade_photo(filename: str) -> FileResponse:
     if path is None:
         raise HTTPException(status_code=404, detail="Photo not found.")
     return FileResponse(path)
+
+
+def _uuids(values: list[str]) -> list[uuid.UUID]:
+    out = []
+    for value in values:
+        try:
+            out.append(uuid.UUID(value))
+        except ValueError:
+            continue  # not an id we could have rendered; ignore it
+    return out
+
+
+async def _combine_modal(
+    request: Request, session: AsyncSession, *, stack_ids: list[int],
+    scryfall_ids: list[str], whole_card: bool, problem: str = "",
+) -> HTMLResponse:
+    """Render the combine dialog for a selection, with ``problem`` shown above the form."""
+    context: dict = {"choice": None, "problem": problem, "finishes": FINISHES,
+                     "whole_card": whole_card}
+    try:
+        choice = await combine_choice(session, stack_ids=stack_ids,
+                                      scryfall_ids=_uuids(scryfall_ids), whole_card=whole_card)
+    except CombineError as exc:
+        context["problem"] = problem or str(exc)
+    else:
+        context["choice"] = choice
+        context["printing_finishes"] = {p.scryfall_id: finishes_of(p) for p in choice.printings}
+    return templates.TemplateResponse(request, "_combine_modal.html", context)
+
+
+@router.post("/collection/combine/preview", response_class=HTMLResponse)
+async def combine_preview(
+    request: Request,
+    scryfall_ids: list[str] = Form(default=[]),
+    stack_ids: list[int] = Form(default=[]),
+    session: AsyncSession = Depends(get_session),
+) -> HTMLResponse:
+    """The combine dialog for the cards ticked in the results grid. Changes nothing."""
+    _guard_writable()
+    # The "Oracles" view shows one tile per card, so a ticked tile stands for all its printings.
+    whole_card = request.cookies.get("scryme_combined_by") == "combined_oracle"
+    return await _combine_modal(request, session, stack_ids=stack_ids,
+                                scryfall_ids=scryfall_ids, whole_card=whole_card)
+
+
+def _count(form, name: str) -> int:
+    """A copy count from the dialog. Blank is zero; anything else that is not a whole number is
+    refused rather than guessed at."""
+    raw = str(form.get(name) or "").strip()
+    if not raw:
+        return 0
+    if not raw.isdigit():
+        raise CombineError("Copy counts must be whole numbers, zero or more.")
+    return int(raw)
+
+
+@router.post("/collection/combine", response_class=HTMLResponse)
+async def combine(
+    request: Request, session: AsyncSession = Depends(get_session)
+) -> Response:
+    """Re-file the chosen copies under one printing (see ``src.combine``)."""
+    _guard_writable()
+    form = await request.form()
+    shown = [int(v) for v in form.getlist("stack_id") if str(v).isdigit()]
+    again = {"stack_ids": shown, "scryfall_ids": [],
+             "whole_card": form.get("whole_card") == "1"}
+    try:
+        moves = [
+            StackMove(stack_id=sid,
+                      counts={f: _count(form, f"{f}_{sid}") for f in FINISHES},
+                      version=_expected(str(form.get(f"version_{sid}") or "")))
+            for sid in shown
+        ]
+        target = _uuids([str(form.get("target") or "")])
+        if not target:
+            raise CombineError("Choose the printing to combine into.")
+        await combine_stacks(session, target[0], moves)
+    except CombineError as exc:
+        await session.rollback()
+        return await _combine_modal(request, session, problem=str(exc), **again)
+    except StaleStackError:
+        await session.rollback()
+        return await _combine_modal(
+            request, session, **again,
+            problem="These copies changed while this was open. The numbers below are current; "
+                    "check them and combine again.")
+    return Response(status_code=200, headers={"HX-Refresh": "true"})
 
 
 @router.post("/collection/bulk")

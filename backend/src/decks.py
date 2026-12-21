@@ -22,6 +22,7 @@ from src.currency import unit_price
 from src.deck_card import find_swappable_deck_card_in_collection_card
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location
 from src.pricing import resolve_prices
+from src.printings import star_finish_overrides
 from src.stats import Bar, _bars, _color_bucket, _primary_type
 
 # These patterns are written so each has exactly one way to match, which is what keeps them
@@ -35,8 +36,11 @@ from src.stats import Bar, _bars, _color_bucket, _primary_type
 # "2 x Bolt" is not (no exporter emits it).
 _LINE = re.compile(r"^\s*(\d+)[xX]?\s+(\S.*)")
 # A trailing "(SET) 123" / "(SET)" printing hint — captured so the exact printing is honoured.
-# `name` is already rstripped, so the pattern needs no trailing whitespace of its own.
-_SET_SUFFIX = re.compile(r"\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9-]*)\Z")
+# `name` is already rstripped, so the pattern needs no trailing whitespace of its own. Collector
+# numbers are not only alphanumeric: Scryfall's carry ★ (Warhammer 40,000 Surge Foils, older
+# core-set foils), † and Φ, and without those here the whole "(40K) 249★" stays in the name and
+# the card goes unmatched.
+_SET_SUFFIX = re.compile(r"\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9★†Φ_-]*)\Z")
 # Export finish markers -> the finish they mean.
 _FINISH_MARKERS = {"f": "foil", "foil": "foil", "e": "etched", "etched": "etched"}
 
@@ -221,13 +225,19 @@ async def _resolve_exact(session: AsyncSession, pairs: set[tuple[str, str]]) -> 
         select(Card.set_code, Card.collector_number, Card.oracle_id, Card.scryfall_id)
         .where(tuple_(func.lower(Card.set_code), Card.collector_number).in_(list(wanted)))
     )).all()
-    return {(sc.lower(), cn): (oracle, sid) for sc, cn, oracle, sid in rows}
+    exact: dict = {(sc.lower(), cn): (oracle, sid) for sc, cn, oracle, sid in rows}
+    # Finish-specific entries, keyed (set, number, finish): a foil that is catalogued as its own
+    # "<number>★" printing (Warhammer 40,000 Surge Foils) when the list gives the plain number.
+    for key, (oracle, sid) in (await star_finish_overrides(session, wanted)).items():
+        exact[key] = (oracle, uuid.UUID(sid))
+    return exact
 
 
 def _printing_for(line: ParsedLine, exact: dict, by_name: dict) -> tuple:
     """The printing a line asked for: its exact (SET) NUM if we have it, else the by-name pick."""
     if line.set_code and line.collector_number:
-        hit = exact.get((line.set_code.lower(), line.collector_number))
+        pair = (line.set_code.lower(), line.collector_number)
+        hit = exact.get((*pair, line.finish)) or exact.get(pair)
         if hit:
             return hit
     return by_name.get(line.name.lower(), (None, None))

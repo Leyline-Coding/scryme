@@ -422,7 +422,7 @@ def _parse_decklines(text: str, pool: dict[str, tuple]) -> list[BuildLine]:
         qty = max(1, min(int(m.group(1)), 99))
         name = m.group(2).strip().strip("*_`\"'").strip()
         # Drop a trailing "(SET) 123" printing hint if the model added one.
-        name = re.sub(r"\s*\([A-Za-z0-9]{2,6}\)\s*[A-Za-z0-9-]*$", "", name).strip()
+        name = re.sub(r"\s*\([A-Za-z0-9]{2,6}\)\s*[A-Za-z0-9★†Φ_-]*$", "", name).strip()
         key = name.lower()
         entry = pool.get(key)
         if entry and key not in seen:

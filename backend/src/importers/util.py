@@ -46,4 +46,9 @@ def normalize_finish(value: str | None) -> str:
         return "normal"
     if v in ("true", "yes"):  # Deckbox-style boolean foil column
         return "foil"
+    # Named foil treatments ("Surge Foil", "Foil Etched", "rainbow foil") are still foils.
+    if "etched" in v:
+        return "etched"
+    if "foil" in v:
+        return "foil"
     return "normal"

@@ -28,6 +28,18 @@ binder.
     If your import file carried a *Binder Name* / folder column (e.g. ManaBox), that value is kept
     on each stack and is searchable, separate from these custom binders.
 
+## Arranging a binder
+
+A binder keeps its cards in the order you put them in, like the pages of a real one.
+
+- **Drag a card** onto another to move it there. On a phone or with a keyboard, use the **◀ ▶**
+  arrows on the card to move it one place at a time. The order is saved as you go.
+- A card filed into the binder later goes to the end until you move it.
+- **Pockets per page** shows the binder as pages: 4 (2 × 2), 9 (3 × 3) or 12 (4 × 3) pockets.
+  Each stack takes one pocket and shows its quantity. Choose **No pages** for one continuous grid.
+
+A [shared binder](#share-a-binder) lists its cards in the same order.
+
 ## Share a binder
 
 Binders can be shared with a **read-only link**, the same way decks can — handy for showing a trade

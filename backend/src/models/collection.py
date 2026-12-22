@@ -15,11 +15,13 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    event,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm.attributes import NO_VALUE
 
 from src.db import Base
 from src.models.card import Card
@@ -43,6 +45,9 @@ class CollectionCard(StackConcern, Base):
     source_format: Mapped[str | None] = mapped_column(String(32))  # manabox | dragonshield | delver
     source_location_name: Mapped[str | None] = mapped_column(String(256))
     location: Mapped[int | None] = mapped_column(Integer)  # physical storage place
+    # Where the stack sits within its place (#463). Binders are ordered by it; NULL sorts last,
+    # so a stack newly filed in a binder goes to the end until it is dragged somewhere.
+    position: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
     # User-defined labels (e.g. "for-trade", "deck:goblins"), searchable via `tag:`.
     tags: Mapped[list[str] | None] = mapped_column(ARRAY(String(64)))
@@ -78,7 +83,6 @@ class CollectionCard(StackConcern, Base):
         ),
         Index("ix_collection_card_tags_gin", "tags", postgresql_using="gin"),
     )
-
 
     def is_identical_to_stack(self, collection_card_2: CollectionCard) -> bool:
         """Check if two CollectionCards are identical (excluding id, source_format, and version).
@@ -117,3 +121,11 @@ class CollectionCard(StackConcern, Base):
             self.grade_photo == collection_card_2.grade_photo and
             self.value_override == collection_card_2.value_override
         )
+
+
+@event.listens_for(CollectionCard.location, "set")
+def _forget_position_on_move(target: CollectionCard, value, oldvalue, _initiator) -> None:
+    """A stack's position belongs to the place it was arranged in, so moving it elsewhere drops
+    it (#463). A row being built or loaded has no old value and keeps the position it is given."""
+    if oldvalue is not NO_VALUE and oldvalue != value:
+        target.position = None

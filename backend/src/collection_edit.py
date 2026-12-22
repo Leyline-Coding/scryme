@@ -29,7 +29,8 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models import Card, CollectionCard, DeckCard, Location
+from src.models import Card, CollectionCard, Deck, DeckCard, Location
+from src.models.concerns.stack import StackConcern
 from src.pricing import effective_prices
 
 _STACK_NOT_FOUND = "Stack not found."
@@ -257,10 +258,26 @@ async def move_stacks_location(
         )
     )).all()
     location = await session.get(Location, location_id)
+    into_deck = bool(location and location.type == "deck" and deck_card_creation_check)
+    # What the deck already holds, counted before anything moves, so the copies arriving now can
+    # be told apart from the ones that were already filling its list (#490).
+    in_deck: dict[str, int] = {}
+    if into_deck:
+        for held in (await session.scalars(
+            select(CollectionCard).where(CollectionCard.location == location_id)
+        )).all():
+            key = held.get_unique_stack_key()
+            in_deck[key] = in_deck.get(key, 0) + held.quantity
+    arriving: list[tuple[Card, int, str, str]] = []
 
     sids = []
     # Process each stack one by one
     for stack_to_move in stacks_to_move:
+        if into_deck and stack_to_move.location != location_id:
+            arriving.append((
+                stack_to_move.card, stack_to_move.quantity, stack_to_move.finish,
+                stack_to_move.language,
+            ))
 
         # Finely check the coarsely preload CollectionCard matches using _cards_are_identical()
         identical_existing = next(
@@ -281,24 +298,118 @@ async def move_stacks_location(
             stack_to_move.location = location_id
             sids += [stack_to_move.id]
 
-        # If moving to a deck (from outside of this deck), we need to populate deck cards there too.
-        if(location and location.type=='deck' and deck_card_creation_check):
-            new_deck_card = DeckCard(
-                deck_id=location.foreign_id,
-                name=stack_to_move.card.name,
-                quantity=stack_to_move.quantity,
-                finish=stack_to_move.finish,
-                language=stack_to_move.language,
-                board="main",
-                oracle_id=stack_to_move.card.oracle_id,
-                scryfall_id=stack_to_move.card.scryfall_id
-            )
-            session.add(new_deck_card)
-            ## TODO: A more complex algorythm should try to fill existing, vacant deck_cards by
-            ## their quantity first
+    if into_deck and arriving:
+        await _fill_deck_list(session, location.foreign_id, in_deck, arriving)
 
     await session.commit()
     return sids
+
+
+async def _fill_deck_list(
+    session: AsyncSession,
+    deck_id: int,
+    in_deck: dict[str, int],
+    arriving: list[tuple[Card, int, str, str]],
+) -> None:
+    """Account for copies filed into a deck against the deck's list (#490).
+
+    Filing a card into a deck usually means "this is the copy for that line", so the list is
+    filled before it is extended. Each arriving copy goes, in order, to:
+
+    1. a line for exactly this printing, finish and language that still lacks a copy;
+    2. a line for another printing of the same card that still lacks a copy — that part of the
+       line becomes this printing, since the plan was for the card and this is the copy in hand;
+    3. the existing line for this printing, raised by one, or a new mainboard line when the deck
+       has none. A second line for the same printing is never made.
+
+    ``in_deck`` is what the deck held before the move, keyed like
+    ``StackConcern.get_unique_stack_key``. Does not commit.
+    """
+    oracle_ids = {card.oracle_id for card, _, _, _ in arriving if card.oracle_id}
+    sids = {card.scryfall_id for card, _, _, _ in arriving}
+    lines = list((await session.scalars(
+        select(DeckCard)
+        .where(
+            DeckCard.deck_id == deck_id,
+            DeckCard.oracle_id.in_(oracle_ids) | DeckCard.scryfall_id.in_(sids),
+        )
+        # Mainboard first: a copy fills the main deck before the sideboard.
+        .order_by(DeckCard.board, DeckCard.id)
+    )).all())
+    deck = await session.get(Deck, deck_id)
+
+    # How many more copies each line can take: its quantity less the copies already in the deck,
+    # which are shared out in order between lines for the same printing.
+    held = dict(in_deck)
+    vacant: dict[DeckCard, int] = {}
+    for line in lines:
+        if line.scryfall_id is None:
+            continue
+        key = line.get_unique_stack_key()
+        filled = min(held.get(key, 0), line.quantity)
+        held[key] = held.get(key, 0) - filled
+        vacant[line] = line.quantity - filled
+
+    for card, quantity, finish, language in arriving:
+        key = StackConcern._get_unique_stack_key(card.scryfall_id, finish, language)
+        exact = [ln for ln in lines if ln in vacant and ln.get_unique_stack_key() == key]
+
+        for line in exact:
+            take = min(quantity, vacant[line])
+            vacant[line] -= take
+            quantity -= take
+
+        others = [
+            ln for ln in lines
+            if ln in vacant and ln not in exact and card.oracle_id is not None
+            and ln.oracle_id == card.oracle_id
+        ]
+        for line in others:
+            take = min(quantity, vacant[line])
+            if take <= 0:
+                continue
+            quantity -= take
+            vacant[line] -= take
+            target = next((ln for ln in exact if ln.board == line.board), None) \
+                or (exact[0] if exact else None)
+            if target is not None:
+                target.quantity += take
+                line.quantity -= take
+            elif take == line.quantity:
+                # The whole line was waiting for a copy: it becomes this printing.
+                line.scryfall_id, line.finish, line.language = card.scryfall_id, finish, language
+                exact.append(line)
+                continue
+            else:
+                line.quantity -= take
+                target = DeckCard(
+                    deck_id=deck_id, name=line.name, quantity=take, finish=finish,
+                    language=language, board=line.board, oracle_id=card.oracle_id,
+                    scryfall_id=card.scryfall_id,
+                )
+                session.add(target)
+                lines.append(target)
+                vacant[target] = 0
+                exact.append(target)
+            if line.quantity <= 0:
+                if deck is not None and deck.commander_id == line.id and target.id is not None:
+                    deck.commander_id = target.id
+                vacant.pop(line)
+                lines.remove(line)
+                await session.delete(line)
+
+        if quantity > 0:
+            if exact:
+                exact[0].quantity += quantity
+            else:
+                extra = DeckCard(
+                    deck_id=deck_id, name=card.name, quantity=quantity, finish=finish,
+                    language=language, board="main", oracle_id=card.oracle_id,
+                    scryfall_id=card.scryfall_id,
+                )
+                session.add(extra)
+                lines.append(extra)
+                vacant[extra] = 0
 
 
 async def move_stack_location(

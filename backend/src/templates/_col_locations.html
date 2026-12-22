@@ -63,8 +63,13 @@
       @click="window.location.href = url">
       <div class="flex-1">
         <div class="font-medium truncate hover:text-accent">
-          <i class="fa-solid fa-box"></i> <span id="box-name-{{b.id}}">{{ b.name }}</span>
+          <i class="{{ b.icon_class }}"></i> <span id="box-name-{{b.id}}">{{ b.name }}</span>
           {% if not read_only %}
+          <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ b.name }}"
+                  hx-get="/locations/box/{{ b.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+                  class="ml-2 text-muted hover:text-accent" @click.stop>
+            <i class="fa-solid fa-icons"></i>
+          </button>
           <button type="button" 
                   hx-post="/edit-name"
                   hx-vals="{{ {'placeholder': b.name, 'action': '/boxes/' ~ b.id ~ '/rename', 'target': '#box-name-' ~ b.id} | tojson | forceescape }}"
@@ -112,7 +117,7 @@
     <ul class="divide-y divide-edge rounded-xl border border-edge bg-surface">
       {% for b in binders %}
       <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm" >
-        <a href="/binders/view/{{ b.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="fa-solid fa-book-open"></i> {{ b.name }}</a>
+        <a href="/binders/view/{{ b.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="{{ b.icon_class }}"></i> {{ b.name }}</a>
         <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings • <span title="Current value of the cards in this binder">{{ location_values.get('binder', {}).get(b.id, 0) | currency_filter(currency) }}</span></span>
         <a class="text-muted hover:text-accent text-sm tap" 
           href="/search?q={{ ('loc:\"binder:' ~ b.name ~ '\"') | urlencode }}&scope=collection"
@@ -135,7 +140,7 @@
     <ul class="divide-y divide-edge rounded-xl border border-edge bg-surface">
       {% for d in decks %}
       <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-        <a href="/decks/{{ d.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="fa-solid fa-layer-group"></i> {{ d.name }}</a>
+        <a href="/decks/{{ d.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="{{ d.icon_class }}"></i> {{ d.name }}</a>
         <span class="text-muted tabular-nums shrink-0">
           <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('deck', {}).get(d.id, {}) | attr('quantity') | default(0)) }} of {{deck_sizes[d.id]['main'] + deck_sizes[d.id]['side']}} cards</span>
           <span class="text-muted tabular-nums shrink-0 inline-block w-10 text-right" title="Mainboard deck size">({{deck_sizes[d.id]['main']}})</span>

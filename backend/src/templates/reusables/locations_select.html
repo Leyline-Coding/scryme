@@ -38,9 +38,8 @@
     {% for type, locations in grouped_locations.items() %}
       {% for location in locations %}
         {% if location.id == selected_location %}
-          {% if location.type=='box' %}{% set ns.icon = 'fa-solid fa-box' %}
-          {% elif location.type=='binder' %}{% set ns.icon = 'fa-solid fa-book-open' %}
-          {% else %}{% set ns.icon = 'fa-solid fa-layer-group' %}{% endif %}
+          {# The place's own icon when it has chosen one, else its kind's default (#462). #}
+          {% set ns.icon = location.icon_class %}
         {% endif %}
       {% endfor %}
     {% endfor %}
@@ -72,9 +71,9 @@
   {% for type, locations in grouped_locations.items() %}
   <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
   {% for location in locations | sort(attribute='label') %}
-  {% set icon = 'fa-solid fa-box' if type=='box' else 'fa-solid fa-book-open' if type=='binder' else 'fa-solid fa-layer-group' %}
+  {% set icon = location.icon_class %}
   <button type="button" @click="
-    open = false; label_content = {{location.label | tojson | forceescape}}; icon = '{{icon}}';
+    open = false; label_content = {{location.label | tojson | forceescape}}; icon = {{ icon | tojson | forceescape }};
     selected = {%if use_scryfall_search_as_value%}{{ (type ~':'~ location.label) | tojson | forceescape}}{%else%}{{location.id}}{%endif%};"
     class="block w-full text-left px-3 py-1.5 {% if selected_location == location.id %}bg-surface-2 {% endif %}hover:bg-surface-3 ">
     <i class="{{icon}}"></i>

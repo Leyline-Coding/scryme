@@ -1,0 +1,25 @@
+{# Icon picker for a box, binder or deck (#462). Swapped into #app-modal; choosing an icon posts
+   its key and the page refreshes. Keys and classes both come from the server's own table. #}
+{% call modal.render(title="Choose an icon") %}
+  <p class="mb-3 text-sm text-muted truncate">
+    <i class="{{ place.icon_class }}"></i> {{ place.name }}
+  </p>
+  <form hx-post="/locations/{{ kind }}/{{ place.id }}/icon" hx-swap="none">
+    <button type="submit" name="icon" value=""
+            class="mb-3 inline-flex items-center gap-2 rounded-full bg-surface-2 border border-edge hover:border-accent px-3 py-1 text-sm{% if not place.icon %} ring-2 ring-accent{% endif %}">
+      <i class="{{ default_class }}"></i> Default {{ kind }} icon
+    </button>
+    {% for group, icons in groups %}
+    <h4 class="mt-2 mb-1 text-xs font-semibold text-muted uppercase tracking-wide">{{ group }}</h4>
+    <div class="flex flex-wrap gap-1.5">
+      {% for key, classes, label in icons %}
+      <button type="submit" name="icon" value="{{ key }}" title="{{ label }}" aria-label="{{ label }}"
+              {% if place.icon == key %}aria-current="true"{% endif %}
+              class="grid h-10 w-10 place-items-center rounded-lg bg-surface-2 border border-edge hover:border-accent text-lg{% if place.icon == key %} ring-2 ring-accent{% endif %}">
+        <i class="{{ classes }}"></i>
+      </button>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </form>
+{% endcall %}

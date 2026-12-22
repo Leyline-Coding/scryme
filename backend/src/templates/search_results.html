@@ -291,19 +291,19 @@
                 {% if loc.type == 'box' %}
                   <a href="/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection" 
                       class="text-muted hover:text-accent group relative">
-                    <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                     <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                   </a>
                 {% elif loc.type == 'binder' %}
                   <a href="/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection" 
                       class="text-muted hover:text-accent group relative">
-                    <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                     <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                   </a>
                 {% elif loc.type == 'deck' %}
                   <a href="/decks/{{ loc.foreign_id }}" 
                       class="text-muted hover:text-accent group relative">
-                    <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                    <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                     <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                   </a>
                 {% endif %}

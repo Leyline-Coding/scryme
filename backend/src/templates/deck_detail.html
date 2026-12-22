@@ -28,8 +28,11 @@
   <header class="page-header flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
     <h1 class="text-lg font-semibold truncate">
-      <span id="deck-name">{{ deck.name }}</span>
+      {% if deck.icon %}<i class="{{ deck.icon_class }} mr-1"></i>{% endif %}<span id="deck-name">{{ deck.name }}</span>
       {% if not read_only %}
+      <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ deck.name }}"
+              hx-get="/locations/deck/{{ deck.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+              class="ml-2 text-muted hover:text-accent"><i class="fa-solid fa-icons"></i></button>
       <button type="button" 
               hx-post="/edit-name"
               hx-vals="{{ {'placeholder': deck.name, 'action': '/decks/' ~ deck.id ~ '/rename', 'target': '#deck-name'} | tojson | forceescape }}"

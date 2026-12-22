@@ -5,8 +5,11 @@
   <header class="page-header flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
     <h1 class="text-lg font-semibold truncate flex items-center">
-      <span id="binder-name">{{ binder.name }}</span>
+      <i class="{{ binder.icon_class }} mr-2"></i><span id="binder-name">{{ binder.name }}</span>
       {% if not read_only %}
+      <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ binder.name }}"
+              hx-get="/locations/binder/{{ binder.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+              class="ml-2 text-muted hover:text-accent"><i class="fa-solid fa-icons"></i></button>
       <button type="button" 
               hx-post="/edit-name"
               hx-vals="{{ {'placeholder': binder.name, 'action': '/binders/' ~ binder.id ~ '/rename', 'target': '#binder-name'} | tojson | forceescape }}"

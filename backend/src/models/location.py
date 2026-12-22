@@ -67,6 +67,14 @@ class Location(Base):
         else:
             return location_object.name
 
+    @property
+    def icon_class(self) -> str:
+        """CSS classes for the icon of the box, binder or deck this row points at (#462)."""
+        from src.location_icons import icon_class
+
+        location_object = self.get_location_object()
+        return icon_class(self.type, location_object.icon if location_object else None)
+
     def get_location_object(self) -> Box | Binder | Deck | None:
         if self.type == 'box' and self.box:
             return self.box

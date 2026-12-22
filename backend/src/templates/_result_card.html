@@ -97,19 +97,19 @@
               {% if loc.type == 'box' %}
                 <button x-data="{url: '/search?q={{ ('loc:\"box:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
                   @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
-                  <i class="fa-solid fa-box" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>
               {% elif loc.type == 'binder' %}
                 <button x-data="{url: '/search?q={{ ('loc:\"binder:' ~ loc.label ~ '\"') | urlencode }}&scope=collection'}"
                   @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
-                  <i class="fa-solid fa-book-open" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>
               {% elif loc.type == 'deck' %}
                 <button x-data="{url: '/decks/{{ loc.foreign_id }}'}"
                   @click="window.location.href = url" class="text-muted hover:text-accent group/location relative" type="button" >
-                  <i class="fa-solid fa-layer-group" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
+                  <i class="{{ loc.icon_class }}" aria-describedby="{{v.card.scryfall_id}}_location_{{ loc.id }}"></i>
                   <span id="{{v.card.scryfall_id}}_location_{{ loc.id }}" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition group-hover/location:opacity-100 text-center" role="tooltip">{{ loc.label }}</span>
                 </button>
               {% endif %}

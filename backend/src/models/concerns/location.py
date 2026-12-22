@@ -20,6 +20,15 @@ class LocationConcern:
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(256))
+    # A key from ``location_icons.ICONS`` (#462); NULL wears the kind's default icon.
+    icon: Mapped[str | None] = mapped_column(String(48), nullable=True, default=None)
+
+    @property
+    def icon_class(self) -> str:
+        """CSS classes for this place's icon: its own choice, else its kind's default."""
+        from src.location_icons import icon_class
+
+        return icon_class(self.__tablename__, self.icon)  # type: ignore[attr-defined]
 
     @declared_attr
     def location(cls) -> Mapped[Location]:

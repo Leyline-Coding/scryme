@@ -1104,6 +1104,15 @@ async def deck_stack_coverages(
     unreserved_collection_cards = {
         CollectionCard._get_unique_stack_key(*row[:3]): row.quantity for row in result
     }
+    # Two lines for the same printing (say main and side) draw on the same copies, so the copies
+    # are shared out between them rather than counted once per line (#490). Every line but the
+    # last takes only what it needs; the last keeps the remainder, so surplus copies still show.
+    lines_left: dict[str, int] = {}
+    for dc in deck.cards:
+        if dc.scryfall_id is not None:
+            key = dc.get_unique_stack_key()
+            lines_left[key] = lines_left.get(key, 0) + 1
+
     # Calculate coverage for each deck card stack
     stack_coverage = {}
     for dc in deck.cards:
@@ -1112,16 +1121,22 @@ async def deck_stack_coverages(
         # Create StackCoverage object
         sc = StackCoverage(scryfall_id=dc.scryfall_id, quantity=dc.quantity)
         match_id = dc.get_unique_stack_key()
+        lines_left[match_id] -= 1
+        last = lines_left[match_id] == 0
 
         # Count cards already in this deck (matching the exact same scryfall_id, finish, and
         # location)
         if match_id in deck_collection_cards:
-            sc.in_deck = deck_collection_cards[match_id]
+            available = deck_collection_cards[match_id]
+            sc.in_deck = available if last else min(available, dc.quantity)
+            deck_collection_cards[match_id] = available - sc.in_deck
 
         # Count cards available but not in any deck location (matching by scryfall_id, with exact
         # match)
         if match_id in unreserved_collection_cards:
-            sc.owned = unreserved_collection_cards[match_id]
+            available = unreserved_collection_cards[match_id]
+            sc.owned = available if last else min(available, max(0, dc.quantity - sc.in_deck))
+            unreserved_collection_cards[match_id] = available - sc.owned
 
         # For swappable cards, we simply find all other cards in collection (outside of decks) with
         # the same oracle ID

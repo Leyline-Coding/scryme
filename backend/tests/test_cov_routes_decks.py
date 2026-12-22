@@ -184,13 +184,13 @@ async def test_edit_and_update_deck_card(session):
     upd = await R.update_deck_card(deck.id, dc.id, scryfall_id=str(b.scryfall_id), language="ja",
                                    proxy="on", special="on", format="commander", session=session)
     assert upd.status_code == 204
-    assert upd.headers["hx-redirect"] == f"/decks/{deck.id}?format=commander"
+    assert upd.headers["hx-trigger"] == "deck-changed"   # the page refreshes itself (#467)
     await session.refresh(dc)
     assert str(dc.scryfall_id) == str(b.scryfall_id) and dc.proxy and dc.special
 
     # update with no format -> bare redirect url.
     upd2 = await R.update_deck_card(deck.id, dc.id, language="en", session=session)
-    assert upd2.headers["hx-redirect"] == f"/decks/{deck.id}"
+    assert upd2.headers["hx-trigger"] == "deck-changed"
 
 
 @pytest.mark.asyncio

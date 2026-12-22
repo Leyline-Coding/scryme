@@ -55,7 +55,9 @@
   </header>
 
 
-  <div class="grid grid-cols-1 md:grid-cols-6 gap-6 mb-6">
+  {# The blocks with an id ending in -slot, #deck-summary and #deck-boards are re-fetched in the
+     background after an edit (#467); see the #deck-live element in _deck_boards.html. #}
+  <div id="deck-summary" class="grid grid-cols-1 md:grid-cols-6 gap-6 mb-6">
 
     {# Coverage summary #}
     <section class="md:col-span-5 rounded-xl bg-surface ring-1 ring-edge p-4">
@@ -218,12 +220,15 @@
 
 
   {# Commander bracket estimate + manual override (#159) — Commander decks only #}
+  <div id="deck-bracket-slot">
   {% if bracket.is_commander or cov.fmt in ('commander', 'oathbreaker', 'brawl') %}
   {% include "_deck_bracket.html" %}
   {% endif %}
+  </div>
 
 
   {# Per-deck stats #}
+  <div id="deck-stats-slot">
   {% if stats.has_data %}
   <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
     <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
@@ -301,10 +306,13 @@
 
   </div>
   {% endif %}
+  </div>
 
+  <div id="deck-playtest-slot">
   {% if cov.main %}
   <div class="mt-6">{% include "_goldfish.html" %}</div>
   {% endif %}
+  </div>
 
   <section id="deck-boards">
     {% include "_deck_boards.html" %}

@@ -14,7 +14,8 @@ Open the **Locations** tab on the *My Collection* page.
 - **Decks** — the [decks](decks.md) you've built or imported.
 
 The Locations tab lists all three, each browsable, so you can see at a glance how many cards live
-where.
+where and what they are worth: every box, binder and deck shows the current value of the cards
+filed in it, in your display currency.
 
 ## Boxes
 

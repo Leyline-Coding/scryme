@@ -9,7 +9,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.models import Binder, Box, CollectionCard, Deck, Location
+from src.currency import unit_price
+from src.models import Binder, Box, Card, CollectionCard, Deck, Location
+from src.pricing import resolve_prices
 
 LOCATION_TYPES = {
     "binder": Binder,
@@ -148,6 +150,30 @@ async def get_location_summaries_remapped(*args, **kwargs) -> dict:
     return grouped_counts
 
 
+
+
+async def location_values(
+    session: AsyncSession, currency: str, source: str | None = None
+) -> dict[str, dict[int, float]]:
+    """What the cards filed in each place are worth: ``{type: {foreign_id: value}}`` (#441).
+
+    One query for every filed stack rather than one per place, priced the way the collection
+    total is (``unit_price`` already converts to *currency*, so nothing here multiplies by an
+    exchange rate again). A place with nothing in it is simply absent.
+    """
+    rows = (await session.execute(
+        select(
+            Location.type, Location.foreign_id, CollectionCard.quantity, CollectionCard.finish,
+            Card.prices, Card.market_prices,
+        )
+        .join(Location, CollectionCard.location == Location.id)
+        .join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
+    )).all()
+    values: dict[str, dict[int, float]] = defaultdict(dict)
+    for type_, foreign_id, quantity, finish, prices, market_prices in rows:
+        unit = unit_price(resolve_prices(prices, market_prices, source), finish, currency)
+        values[type_][foreign_id] = values[type_].get(foreign_id, 0.0) + (quantity or 0) * unit
+    return {t: {k: round(v, 2) for k, v in by_id.items()} for t, by_id in values.items()}
 
 
 async def get_location_name(session, location):

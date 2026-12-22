@@ -77,7 +77,7 @@
           </button>
           {% endif %}
         </div>
-        <div class="text-xs text-muted">{{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings</div>
+        <div class="text-xs text-muted">{{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('box', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings • <span title="Current value of the cards in this box">{{ location_values.get('box', {}).get(b.id, 0) | currency_filter(currency) }}</span></div>
       </div>
       <div class="flex items-center gap-3" @click.stop>
         <a class="text-muted hover:text-accent text-sm tap" 
@@ -113,7 +113,7 @@
       {% for b in binders %}
       <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm" >
         <a href="/binders/view/{{ b.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="fa-solid fa-book-open"></i> {{ b.name }}</a>
-        <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings</span>
+        <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('quantity') | default(0)) }} cards • {{ '{:,}'.format(locations.get('binder', {}).get(b.id, {}) | attr('stacks') | default(0)) }} printings • <span title="Current value of the cards in this binder">{{ location_values.get('binder', {}).get(b.id, 0) | currency_filter(currency) }}</span></span>
         <a class="text-muted hover:text-accent text-sm tap" 
           href="/search?q={{ ('loc:\"binder:' ~ b.name ~ '\"') | urlencode }}&scope=collection"
           title="View in searchable collection">
@@ -139,6 +139,7 @@
         <span class="text-muted tabular-nums shrink-0">
           <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('deck', {}).get(d.id, {}) | attr('quantity') | default(0)) }} of {{deck_sizes[d.id]['main'] + deck_sizes[d.id]['side']}} cards</span>
           <span class="text-muted tabular-nums shrink-0 inline-block w-10 text-right" title="Mainboard deck size">({{deck_sizes[d.id]['main']}})</span>
+          • <span title="Current value of the cards filed in this deck">{{ location_values.get('deck', {}).get(d.id, 0) | currency_filter(currency) }}</span>
         </span>
         <a class="text-muted hover:text-accent text-sm tap" 
           href="/search?q={{ ('loc:\"deck:' ~ d.name ~ '\"') | urlencode }}&scope=collection"

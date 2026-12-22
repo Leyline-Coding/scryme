@@ -152,7 +152,8 @@ Each deck page shows a quick profile:
 ## Playtest (sample hand)
 
 The **Playtest** panel goldfishes a deck right in the browser — no shuffling required — to get a
-feel for its consistency:
+feel for its consistency. **Test hand** opens the table in a dialog, so the hand has the whole
+screen on a phone; closing it keeps the hand in progress until you start a new one.
 
 - **Test hand** shuffles the mainboard and draws an opening seven.
 - **Mulligan (London)** reshuffles and draws seven again; then you click *N* cards to put on the
@@ -207,6 +208,13 @@ else: the shared page has no edit controls and no navigation into the rest of yo
 The token is long and random, and only a hash of it is stored, so links can't be guessed and a
 database backup doesn't contain working ones. Treat the URL itself as the secret: anyone who has it
 can view that list.
+
+## Manage deck
+
+The **Manage** button at the top of a deck opens its settings in a dialog, one tab per job:
+**Source** (re-sync printings from the original Moxfield or Archidekt list, or replace the list),
+**Export**, **Proxies**, **Upgrade** (owned cards that fill the deck's thin roles) and
+**Versions**. The sections below describe each one.
 
 ## Versions & diff
 

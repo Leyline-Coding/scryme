@@ -34,6 +34,7 @@ from src.routes import (
     health,
     home,
     lan,
+    location_icons,
     mycollection,
     pair,
     preferences,
@@ -328,6 +329,7 @@ def create_app() -> FastAPI:
     app.include_router(sleeves.router)
     app.include_router(reusables.router)
     app.include_router(boxes.router)
+    app.include_router(location_icons.router)
     app.include_router(scan.router)
 
     # Cached card images are served from the data volume.

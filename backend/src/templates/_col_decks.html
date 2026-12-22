@@ -35,7 +35,7 @@
     {% endif %}
     {% endif %}
     <a href="/decks/{{ deck.id }}" class="flex-1 min-w-0">
-      <div class="font-medium truncate hover:text-accent">{{ deck.name }}</div>
+      <div class="font-medium truncate hover:text-accent">{% if deck.icon %}<i class="{{ deck.icon_class }}"></i> {% endif %}{{ deck.name }}</div>
       <div class="text-xs text-muted">
         <span class="font-semibold">
           {% for s in symbols %}<i class="ms ms-cost {{ s }} mr-0.5"></i>{% endfor %}
@@ -56,6 +56,9 @@
         <i class="fa-solid fa-book-bookmark"></i>
       </a>
       {% if not read_only %}
+      <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ deck.name }}"
+              hx-get="/locations/deck/{{ deck.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+              class="text-muted hover:text-accent text-sm tap"><i class="fa-solid fa-icons"></i></button>
       <form action="/decks/{{ deck.id }}/delete" method="post"
             onsubmit="return confirm('Delete this deck?')">
         <button class="text-muted hover:text-rose-500 text-sm tap" title="Delete"><i class="fa-solid fa-trash"></i></button>

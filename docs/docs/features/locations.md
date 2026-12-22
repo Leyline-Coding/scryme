@@ -17,6 +17,15 @@ The Locations tab lists all three, each browsable, so you can see at a glance ho
 where and what they are worth: every box, binder and deck shows the current value of the cards
 filed in it, in your display currency.
 
+## Icons
+
+With many boxes, binders or decks, every row starts with the same glyph. Give a place its own:
+press the **icons** button beside a box on the Locations tab, a binder on the Binders tab or its
+page, or a deck on the Decks tab or its page, and pick from storage and theme icons, the five
+colours, or a guild, clan or school mark. The icon then shows wherever the place is listed —
+the location picker, search results and the Locations tab. **Default icon** puts the standard
+one back.
+
 ## Boxes
 
 On the Locations tab:

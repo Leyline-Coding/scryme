@@ -84,15 +84,6 @@ class CollectionCard(StackConcern, Base):
         Index("ix_collection_card_tags_gin", "tags", postgresql_using="gin"),
     )
 
-
-@event.listens_for(CollectionCard.location, "set")
-def _forget_position_on_move(target: CollectionCard, value, oldvalue, _initiator) -> None:
-    """A stack's position belongs to the place it was arranged in, so moving it elsewhere drops
-    it (#463). A row being built or loaded has no old value and keeps the position it is given."""
-    if oldvalue is not NO_VALUE and oldvalue != value:
-        target.position = None
-
-
     def is_identical_to_stack(self, collection_card_2: CollectionCard) -> bool:
         """Check if two CollectionCards are identical (excluding id, source_format, and version).
 
@@ -130,3 +121,11 @@ def _forget_position_on_move(target: CollectionCard, value, oldvalue, _initiator
             self.grade_photo == collection_card_2.grade_photo and
             self.value_override == collection_card_2.value_override
         )
+
+
+@event.listens_for(CollectionCard.location, "set")
+def _forget_position_on_move(target: CollectionCard, value, oldvalue, _initiator) -> None:
+    """A stack's position belongs to the place it was arranged in, so moving it elsewhere drops
+    it (#463). A row being built or loaded has no old value and keeps the position it is given."""
+    if oldvalue is not NO_VALUE and oldvalue != value:
+        target.position = None

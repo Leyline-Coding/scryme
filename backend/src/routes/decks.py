@@ -341,8 +341,13 @@ async def view_deck(
     sort_dir: str = "asc",
     session: AsyncSession = Depends(get_session),
     shared: str = "",
+    live: bool = False,
 ) -> HTMLResponse:
-    """``shared`` is a token just minted for this deck, shown once so it can be copied (#80)."""
+    """``shared`` is a token just minted for this deck, shown once so it can be copied (#80).
+
+    ``live`` asks for the whole page even from HTMX: after an edit the page fetches itself in the
+    background and swaps in the parts that depend on the card list (#467).
+    """
     deck = await session.get(Deck, deck_id)
     if deck is None:
         raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
@@ -389,7 +394,7 @@ async def view_deck(
         coverage.side_combined.sort(key=lambda x: x.name.lower(), reverse=(sort_dir == "desc"))
 
     # Check if this is an HTMX request for just the deck boards partial
-    is_htmx = request.headers.get("HX-Request") == "true"
+    is_htmx = request.headers.get("HX-Request") == "true" and not live
     ctx = {
         "cov": coverage,
         "deck": deck,
@@ -446,6 +451,16 @@ async def set_deck_bracket(
         {"deck": deck, "bracket": await estimate_bracket(session, deck),
          "bracket_labels": BRACKET_LABELS, "read_only": get_settings().read_only},
     )
+
+
+def _deck_changed() -> Response:
+    """The reply to an edit made on the deck page (#467).
+
+    Instead of reloading, the page listens for this event and re-fetches the parts that depend on
+    the card list (totals, legality, charts, the boards) in the background, so the reader keeps
+    their place.
+    """
+    return Response(status_code=204, headers={"HX-Trigger": "deck-changed"})
 
 
 async def _get_deck_card(session: AsyncSession, deck_id: int, card_id: int) -> DeckCard:
@@ -515,9 +530,7 @@ async def update_deck_card(
     if deck is None:
         raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
     await sync_printing(session, deck, dc, old_sid, dc.quantity)
-    url = f"/decks/{deck_id}" + (f"?format={format}" if format in LEGALITY_FORMATS else "")
-    # HTMX form post -> refresh the whole deck page (coverage + legality change).
-    return Response(status_code=204, headers={"HX-Redirect": url})
+    return _deck_changed()
 
 
 @router.post("/decks/{deck_id}/card/{card_id}/quickswap")
@@ -531,7 +544,7 @@ async def update_deck_card_quickswap(
     _guard_writable()
     dc = await _get_deck_card(session, deck_id, card_id)
     await quickswap_deck_card(session, dc)
-    return Response(status_code=200, headers={"HX-Refresh": "true"})
+    return _deck_changed()
 
 
 @router.post("/decks/{deck_id}/card/{card_id}/qty")
@@ -600,7 +613,7 @@ async def change_deck_card_qty(
         deck = await session.get(Deck, deck_id)
         if deck is not None:
             await sync_quantity(session, deck, dc, applied)
-    return Response(status_code=204, headers={"HX-Redirect": f"/decks/{deck_id}"})
+    return _deck_changed()
 
 
 def _slug(name: str) -> str:
@@ -1043,7 +1056,7 @@ async def set_commander(
     deck.commander_id = dc.id
     await session.commit()
 
-    return Response(status_code=200, headers={"HX-Refresh": "true"})
+    return _deck_changed()
 
 
 @router.post("/decks/{deck_id}/add-card")
@@ -1067,9 +1080,7 @@ async def add_card_to_deck_endpoint(
 
     # Add the card to the deck
     await add_card_to_deck(session, deck_id, card)
-
-    # Refresh the deck boards partial
-    return Response(status_code=200, headers={"HX-Refresh": "true"})
+    return _deck_changed()
 
 
 @router.get("/decks/{deck_id}/search-cards")

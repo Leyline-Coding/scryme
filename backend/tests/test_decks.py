@@ -281,7 +281,7 @@ async def test_update_deck_card_printing_language_and_flags(client, session):
               "proxy": "1", "special": "1", "format": "commander"},
     )
     assert resp.status_code == 204
-    assert resp.headers["hx-redirect"] == f"/decks/{deck.id}?format=commander"
+    assert resp.headers["hx-trigger"] == "deck-changed"   # the page refreshes itself (#467)
     await session.refresh(dc)
     assert str(dc.scryfall_id) == str(cards["AART"].scryfall_id)
     assert dc.proxy is True and dc.special is True and dc.language == "ja"

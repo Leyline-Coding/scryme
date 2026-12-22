@@ -87,7 +87,7 @@
                 <button type="button" 
                         hx-post="/decks/{{ cov.deck.id }}/set-commander"
                         hx-vals='{"card_id": {{ r.card_id }}}'
-                        hx-target="#mainboard"
+                        hx-swap="none"
                         class="shrink-0 text-xs text-muted hover:text-accent tap"
                         title="Select as commander">
                   <i class="fa-solid fa-crown"></i>
@@ -443,3 +443,15 @@
   </section>
   {% endif %}
 </div>
+
+{# Live refresh (#467). An edit on this page answers with the ``deck-changed`` event instead of a
+   reload; this element then fetches the page in the background and swaps in everything that
+   depends on the card list: the boards themselves, and out of band the summary, bracket, charts
+   and playtest library. A newer edit replaces a refresh still in flight. It is rendered with the
+   boards, so it always carries the format and sort they are showing. #}
+<div id="deck-live" class="hidden" aria-hidden="true"
+     hx-get="/decks/{{ cov.deck.id }}?live=1&amp;format={{ (cov.fmt or '') | urlencode }}&amp;sort_by={{ sort_by | urlencode }}&amp;sort_dir={{ sort_dir | urlencode }}"
+     hx-trigger="deck-changed from:body"
+     hx-sync="this:replace"
+     hx-select="#deck-boards" hx-target="#deck-boards" hx-swap="outerHTML"
+     hx-select-oob="#deck-summary,#deck-bracket-slot,#deck-stats-slot,#deck-playtest-slot"></div>

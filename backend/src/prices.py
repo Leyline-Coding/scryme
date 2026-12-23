@@ -388,9 +388,11 @@ class Mover:
     collector_number: int | None
     finish: str | None
     language: str | None
+    condition: str | None
     scryfall_id: str
     old: float
     new: float
+    is_wishlist: bool = False
 
     @property
     def delta(self) -> float:
@@ -424,28 +426,56 @@ async def _movers_between(
         return select(CardPricePoint.scryfall_id, CardPricePoint.usd).where(
             CardPricePoint.snapshot_id == sid
         )
-
-    latest = dict((await session.execute(points(latest_id))).all())
-    prev = dict((await session.execute(points(prev_id))).all())
+    latest = {row[0]: row[1] for row in (await session.execute(points(latest_id))).all()}
+    prev = {row[0]: row[1] for row in (await session.execute(points(prev_id))).all()}
     shared = [s for s in latest if s in prev and latest[s] != prev[s]]
     if not shared:
         return [], []
-    names = {
-        sid: (name, set_code, rarity, collector_number, finish, language)
-        for sid, name, set_code, rarity, collector_number, finish, language in (
+
+    # Get names from CollectionCard (owned cards) or Card (wishlist items)
+    # First get owned cards
+    owned_names = {
+        sid: (name, set_code, rarity, collector_number, finish, language, condition)
+        for sid, name, set_code, rarity, collector_number, finish, language, condition in (
             await session.execute(
                 select(
                     Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
-                    Card.collector_number, CollectionCard.finish, CollectionCard.language
+                    Card.collector_number, CollectionCard.finish, CollectionCard.language,
+                    CollectionCard.condition
                 )
                 .join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
                 .where(Card.scryfall_id.in_(shared))
             )
         ).all()
     }
+
+    # Then get wishlist items (for cards not in owned collection)
+    wishlist_names = {}
+    wishlist_sids = [sid for sid in shared if sid not in owned_names]
+    if wishlist_sids:
+        wishlist_names = {
+            sid: (name, set_code, rarity, collector_number, None, None, None)
+            for sid, name, set_code, rarity, collector_number in (
+                await session.execute(
+                    select(
+                        Card.scryfall_id, Card.name, Card.set_code, Card.rarity,
+                        Card.collector_number
+                    )
+                    .where(Card.scryfall_id.in_(wishlist_sids))
+                )
+            ).all()
+        }
+
+    names = {**owned_names, **wishlist_names}
+
+    # Check which of the shared cards are in wishlist
+    wishlist_check = set(await session.scalars(
+        select(WishlistItem.scryfall_id).where(WishlistItem.scryfall_id.in_(shared))
+    ))
+
     movers = []
     for sid in shared:
-        name, set_code, rarity, collector_number,finish, language = names.get(
+        name, set_code, rarity, collector_number, finish, language, condition = names.get(
             sid, ("?", "", "", "", "", ""))
         movers.append(Mover(
             name=name,
@@ -455,8 +485,10 @@ async def _movers_between(
             scryfall_id=str(sid),
             finish=finish,
             language=language,
+            condition=condition,
             old=prev[sid],
             new=latest[sid],
+            is_wishlist=sid in wishlist_check
         ))
     gainers = sorted([m for m in movers if m.delta > 0], key=lambda m: m.delta, reverse=True)
     losers = sorted([m for m in movers if m.delta < 0], key=lambda m: m.delta)
@@ -539,7 +571,6 @@ async def collection_digest(session: AsyncSession, days: int = 7, **kwargs) -> D
 @dataclass
 class PLCard:
     """A single owned stack's acquisition profit/loss."""
-
     name: str
     set_code: str
     rarity: str | None
@@ -547,6 +578,7 @@ class PLCard:
     scryfall_id: str
     finish: str
     language: str
+    condition: str
     quantity: int
     cost: float    # purchase price per card
     market: float  # current market price per card
@@ -603,15 +635,15 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
         await session.execute(
             select(
                 CollectionCard.quantity, CollectionCard.finish, CollectionCard.purchase_price,
-                CollectionCard.language,Card.prices, Card.name, Card.set_code, Card.rarity,
-                Card.scryfall_id, Card.collector_number
+                CollectionCard.language, CollectionCard.condition, Card.prices, Card.name,
+                Card.set_code, Card.rarity, Card.scryfall_id, Card.collector_number
             ).join(Card, Card.scryfall_id == CollectionCard.scryfall_id)
         )
     ).all()
 
     pl = ProfitLoss()
     cards: list[PLCard] = []
-    for (qty, finish, purchase, language, prices, name,
+    for (qty, finish, purchase, language, condition, prices, name,
         set_code, rarity, sid, collector_number) in rows:
         qty = qty or 0
         if not qty:
@@ -633,6 +665,7 @@ async def collection_pl(session: AsyncSession, limit: int = 10) -> ProfitLoss:
             scryfall_id=str(sid),
             finish=finish,
             language=language,
+            condition=condition,
             quantity=qty,
             cost=cost,
             market=market

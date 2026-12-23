@@ -9,7 +9,12 @@
     <li class="flex items-center justify-between gap-2 text-sm">
       <span class="font-medium flex flex-nowrap items-center gap-1">
         <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
-        <span class="shrink-0">
+        <span class="shrink-0 flex items-center justify-between gap-1">
+          {% if m.condition or m.finish or m.language %}
+          {{ m.condition | condition_badge(size='h-1.5 w-1.5') }}
+          {% elif m.is_wishlist %}
+          <span title="Wishlist item" class="text-amber-500 text-[0.625em]"><i class="fa-solid fa-heart"></i></span>
+          {% endif %}
           {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
           {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
           {{ m.language | language_badge(text_size="text-[0.625rem]") }}
@@ -22,9 +27,7 @@
         <span class="text-{{ 'emerald' if m.delta > 0 else 'rose' }}-600 font-semibold whitespace-nowrap min-w-18 inline-block" aria-describedby="gainers-delta-{{loop.index0}}">
           {{ '+' if m.delta > 0 else '−' }} {{ (m.delta*fx_rate) | abs | currency_filter(currency) }}
         </span>
-        <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2
-          rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap
-          transition group-hover:opacity-100 text-center" role="tooltip">
+        <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap transition group-hover:opacity-100 text-center" role="tooltip">
           {{((m.old | default(m.cost)) *fx_rate) | currency_filter(currency)}} <i class="fa-solid fa-arrow-right-long"></i> {{((m.new | default(m.market))*fx_rate) | currency_filter(currency)}}<br/>({{ '+' if m.delta > 0 else '−' }}{{m.pct | abs}}%)
         </span>
       </span>

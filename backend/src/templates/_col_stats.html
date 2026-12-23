@@ -178,9 +178,14 @@
           class="min-w-0 truncate hover:text-accent">
           {{ v.name }}
         </a>
-        {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
-        {{ v.finish | finish_badge(padding='px-1.5 py-0', text_size="text-xs") }}
-        {{ v.language | language_badge(text_size="text-xs") }}
+        <span class="shrink-0 flex items-center justify-between gap-1">
+          {% if v.condition %}
+          {{ v.condition | condition_badge(size='h-1.5 w-1.5') }}
+          {% endif %}
+          {{ set_symbol(v.set_code, v.rarity, v.collector_number) }}
+          {{ v.finish | finish_badge(padding='px-1.5 py-0.5', text_size="text-xs") }}
+          {{ v.language | language_badge(text_size="text-xs") }}
+        </span>
         <span class="ml-auto text-muted tabular-nums">{{ v.usd | currency_filter(currency) }}</span>
       </li>
       {% endfor %}

@@ -244,7 +244,12 @@
           <li class="flex items-center justify-between gap-2 text-sm">
             <span class="font-medium flex flex-nowrap items-center gap-1">
               <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
-              <span class="shrink-0">
+              <span class="shrink-0 flex items-center justify-between gap-1">
+                {% if m.condition or m.finish or m.language %}
+                {{ m.condition | condition_badge(size='h-1.5 w-1.5') }}
+                {% elif m.is_wishlist %}
+                <span title="Wishlist item" class="text-amber-500 text-[0.625em]"><i class="fa-solid fa-heart"></i></span>
+                {% endif %}
                 {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
                 {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
                 {{ m.language | language_badge(text_size="text-[0.625rem]") }}
@@ -277,7 +282,12 @@
           <li class="flex items-center justify-between gap-2 text-sm">
             <span class="font-medium flex flex-nowrap items-center gap-1">
               <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
-              <span class="shrink-0">
+              <span class="shrink-0 flex items-center justify-between gap-1">
+                {% if m.condition or m.finish or m.language %}
+                {{ m.condition | condition_badge(size='h-1.5 w-1.5') }}
+                {% elif m.is_wishlist %}
+                <span title="Wishlist item" class="text-amber-500 text-[0.625em]"><i class="fa-solid fa-heart"></i></span>
+                {% endif %}
                 {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
                 {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
                 {{ m.language | language_badge(text_size="text-[0.625rem]") }}

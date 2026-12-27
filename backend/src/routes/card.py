@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,11 +19,12 @@ from src.card import _image
 from src.config import get_settings
 from src.currency import get_currency
 from src.db import get_session
+from src.decks import add_card_to_deck
 from src.embeddings import similar_to_oracle
 from src.fx import HIST_CODES, ensure_fx_history
 from src.fx import rate as fx_rate
 from src.llm import get_config
-from src.models import Card, CardEmbedding, CardPricePoint
+from src.models import Card, CardEmbedding, CardPricePoint, Location
 from src.price_watch import target_for
 from src.prices import (
     CHART_RANGES,
@@ -35,6 +36,7 @@ from src.prices import (
 )
 from src.pricing import SOURCES, get_price_source
 from src.routes.collection import _collection_partial_generator
+from src.routes.decks import _deck_changed
 from src.scryfall.client import ScryfallClient, ScryfallError
 from src.scryfall.images import ImageCache
 from src.templating import templates
@@ -238,6 +240,38 @@ async def card_detail(
             **collection_partial_data
         },
     )
+
+
+@router.post("/card/{scryfall_id}/plan-to-deck")
+async def plan_to_deck(
+    scryfall_id: str,
+    deck_id: int = Form(...),
+    quantity: int = Form(1),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Plan ``quantity`` copies of a printing into a deck under construction.
+
+    The card page's "don't own this printing yet" section offers this so a card researched via
+    search can join a decklist without claiming ownership — a planned list is not a collection.
+    ``deck_id`` is the Location id of the deck's place — what the locations_select combobox
+    selects — resolved here to the deck behind it. The deck rides as a form field and the URL is
+    static per card: htmx captures ``hx-post`` when it processes the element, so a deck picked
+    after load would never reach a dynamic URL.
+    """
+    _guard_writable()
+    try:
+        card_uuid = uuid.UUID(scryfall_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Card not found.") from None
+    card = await session.get(Card, card_uuid)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Card not found.")
+    place = await session.get(Location, deck_id)
+    if place is None or place.type != "deck":
+        raise HTTPException(status_code=404, detail="Deck not found.")
+    if not await add_card_to_deck(session, place.foreign_id, card, quantity=quantity):
+        raise HTTPException(status_code=404, detail="Deck not found.")
+    return _deck_changed()
 
 
 @router.post("/card/fx-history")

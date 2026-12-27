@@ -1063,6 +1063,7 @@ async def set_commander(
 async def add_card_to_deck_endpoint(
     deck_id: int,
     scryfall_id: str = Form(""),
+    quantity: int = Form(1),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     """Add a card to the deck by its scryfall_id."""
@@ -1079,7 +1080,7 @@ async def add_card_to_deck_endpoint(
         raise HTTPException(status_code=404, detail="Card not found.")
 
     # Add the card to the deck
-    await add_card_to_deck(session, deck_id, card)
+    await add_card_to_deck(session, deck_id, card, quantity=quantity)
     return _deck_changed()
 
 

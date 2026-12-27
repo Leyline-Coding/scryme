@@ -42,11 +42,11 @@ from src.combine import (
 )
 from src.config import get_settings
 from src.db import get_session
-from src.decks import DECK_LANGUAGES
+from src.decks import DECK_LANGUAGES, add_cards_to_deck
 from src.fx import rate as fx_rate
 from src.grading import clear_grade, safe_photo_path, save_grade_photo, set_grade
 from src.locations import find_or_create_grouped_locations
-from src.models import Card, CollectionCard
+from src.models import Card, CollectionCard, Location
 from src.routes.validators import ValidCondition, ValidFinish, ValidLanguage
 from src.tags import modify_stacks_tag
 from src.templating import templates
@@ -531,6 +531,7 @@ async def bulk(
     stack_ids: list[int] = Form(default=[]),
     tag: str = Form(""),
     bulk_location_id: int = Form(default=None),
+    bulk_deck_id: str = Form(""),
     pool_id: str = Form(""),
     quantity: int = Form(default=1),
     q: str = Form(""),
@@ -552,6 +553,14 @@ async def bulk(
         copies = min(max(quantity, 1), 99)
         if bulk_action == "add":
             await bulk_add_to_collection(session, scryfall_ids, copies)
+        elif bulk_action == "add_to_deck" and bulk_deck_id.strip().isdigit():
+            # Plan the selected printings into a deck under construction, straight from the
+            # results grid — the decks-only picker sends the Location id of the deck's place
+            # (what locations_select selects), resolved here to the deck behind it. A missing
+            # or non-deck place is a no-op.
+            place = await session.get(Location, int(bulk_deck_id))
+            if place is not None and place.type == "deck":
+                await add_cards_to_deck(session, place.foreign_id, scryfall_ids, copies)
         elif bulk_action == "wishlist":
             for sid in scryfall_ids:
                 await add_to_wishlist(session, sid, quantity=copies)

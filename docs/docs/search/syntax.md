@@ -134,15 +134,16 @@ id:wubrg       five-color identity
 
 ### Location
 
-- `loc:` matches a named location, e.g. `loc:"box:Bulk Box"` only in the **My collection** scope. Location names can be any of the following:
+- `loc:` matches a storage location, e.g. `loc:"box:Bulk Box"` only in the **My collection** scope. Its value can be any of the following:
 
-| Location name  | Example | Notes |
+| Location value | Example | Notes |
 | --- | --- | --- |
 | `unfiled` | `loc:"unfiled"` | any cards without a location |
+| a bare kind: `binder`, `box` or `deck` | `loc:binder` or `loc:"box"` | any card filed in a binder / box / deck, whatever it's named |
 | `binder:...` | `loc:"binder:1"` | any binder named "1" |
 | `box:...` | `loc:"box:Bulk Box"` | any box named "Bulk Box" |
 | `deck:...` | `loc:"deck:Explosive Goblins"` | any deck named "Explosive Goblins" |
-| any other content |`loc:"Library"` | will attempt to load cards in any location type wh's name matches the entered content |
+| any other content | `loc:"Library"` | will attempt to load cards in any location type whose name matches the entered content |
 
 
 ## Examples

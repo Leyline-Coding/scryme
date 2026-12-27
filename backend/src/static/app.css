@@ -397,8 +397,16 @@
    line-height, which drops the glyph below center and can nudge it off-axis. Flexbox centering
    is immune to that. The tag+double-class selector (plus !important on line-height) outranks both
    mana.css `.ms-cost` and any equal-specificity Tailwind utility regardless of load order.
-   Hybrid/split pips render their glyphs via absolutely-positioned ::before/::after, which sit
-   outside flex flow and keep their own offsets — so they're unaffected. */
+
+   The literal "{2}{W/B}" label sits inside the element only for accessibility; it is hidden by
+   pushing it off-element with text-indent (LTR has no scrollable overflow to the left, so no
+   clipping is needed). Two traps for hybrid/split pips, which draw their half-glyphs as
+   absolutely-positioned ::before/::after (see mana.css):
+   - text-indent is inherited, so BOTH pseudo-elements must reset it, or their glyph lands
+     ~1000em to the left and the second half of every hybrid symbol is invisible.
+   - The pip itself must NOT clip (no overflow: hidden): the half-glyph em boxes deliberately
+     extend past the circle (mana.css positions ::before at top: -0.38em), and clipping shears
+     the top off the first half-glyph (e.g. the "2" in {2/W}). */
 abbr.ms.ms-cost {
   display: inline-flex;
   align-items: center;
@@ -407,15 +415,12 @@ abbr.ms.ms-cost {
   vertical-align: middle;
   box-shadow: -1px 1px 0 rgba(0,0,0,0.85);
   margin: -4px 1px 1px 1px;
-}
-abbr.ms.ms-cost {
   text-indent: -999em;
-  overflow: hidden;
 }
 
-abbr.ms.ms-cost::before {
+abbr.ms.ms-cost::before,
+abbr.ms.ms-cost::after {
   text-indent: 0;
-  overflow: initial;
 }
 
 

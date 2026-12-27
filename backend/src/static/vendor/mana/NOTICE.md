@@ -17,6 +17,9 @@ What was vendored here, and changes made:
 - `mana.css` was trimmed: the bundled `@font-face` blocks were removed and replaced with a single
   `@font-face` for the Mana font pointing at the vendored `fonts/` path, and the few rules that
   referenced `MPlantin` as a text family now fall back to free serifs only. The mana symbol
-  classes (`.ms*`) are unchanged.
+  classes (`.ms*`) are unchanged except for one sizing fix (commit "Fix mana symbol sizes"):
+  `.ms-cost` uses `min-width`/`min-height` instead of fixed `width`/`height`, and the
+  hybrid/Phyrexian split-cost rule drops its fixed `width`/`height`, so a pip sizes to its
+  glyph instead of being locked to 1.3em.
 
 Mana is a fan project and is not affiliated with or endorsed by Wizards of the Coast.

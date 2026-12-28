@@ -22,22 +22,21 @@
   {% for deck, count, value, symbols, group_name, updated_at, sleeve, min_cost in decks %}
   {# No overflow-hidden on the row: the sleeve display clips itself, and the value tooltip below
      must be free to escape the row. #}
-  <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 relative">
+  <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 relative cursor-pointer"
+      x-data="{url: '/decks/{{ deck.id }}'}" @click="window.location.href = url">
     {% if show_sleeves %}
     {% set commander_dc = deck.cards | selectattr("id", "equalto", deck.commander_id) | first | default(None) if deck.commander_id else None %}
     {% set commander = commander_dc.card if commander_dc else None %}
     {% if not commander %}
-    <a href="/decks/{{ deck.id }}">
     {% endif %}
-      <div class="min-w-10 w-10 aspect-[5/7]">
-        {% include "_deck_sleeve_display.html" %}
-      </div>
+    <div class="min-w-10 w-10 aspect-[5/7]">
+      {% include "_deck_sleeve_display.html" %}
+    </div>
     {% if not commander %}
-    </a>
     {% endif %}
     {% endif %}
-    <a href="/decks/{{ deck.id }}" class="flex-1 min-w-0">
-      <div class="font-medium truncate hover:text-accent">{% if deck.icon %}<i class="{{ deck.icon_class }}"></i> {% endif %}{{ deck.name }}</div>
+    <div class="flex-1 min-w-0">
+      <a href="/decks/{{ deck.id }}" class="font-medium truncate hover:text-accent">{% if deck.icon %}<i class="{{ deck.icon_class }}"></i> {% endif %}{{ deck.name }}</a>
       <div class="text-xs text-muted">
         <span class="font-semibold">
           {% for s in symbols %}<i class="ms ms-cost {{ s }} mr-0.5"></i>{% endfor %}
@@ -48,9 +47,9 @@
         •
         <span title="Updated {{ updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ updated_at | humanize }}</span>
         •
-        <span class="group relative">{{ value | currency_filter(currency) }}{{ deck_value.hover(value, min_cost, currency) }}</span>
+        <span class="group relative" @click.stop.prevent>{{ value | currency_filter(currency) }} <i class="fa-solid fa-circle-info"></i>{{ deck_value.hover(value, min_cost, currency) }}</span>
       </div>
-    </a>
+    </div>
     <div class="flex items-center gap-3">
       <a class="text-muted hover:text-accent text-sm tap" 
         href="/search?q={{ ('loc:\"deck:' ~ deck.name ~ '\"') | urlencode }}&scope=collection"

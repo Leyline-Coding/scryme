@@ -165,6 +165,8 @@ async def test_deck_detail_page_shows_the_tooltip(client, session):
     assert "Minimum construction cost" in body
     assert 'role="tooltip"' in body
     assert "Mainboard" in body
+    # Every tooltip carries an info icon as its visible affordance.
+    assert 'fa-solid fa-circle-info' in body
 
 
 @pytest.mark.asyncio
@@ -178,8 +180,11 @@ async def test_share_page_shows_the_min_cost_only_when_priced(client, session):
     _, plain = await create_share_link(session, DECK, deck.id)
     _, priced = await create_share_link(session, DECK, deck.id, show_prices=True)
 
-    assert "Minimum construction cost" not in (await client.get(f"/share/{plain}")).text
-    assert "Minimum construction cost" in (await client.get(f"/share/{priced}")).text
+    plain_body = (await client.get(f"/share/{plain}")).text
+    priced_body = (await client.get(f"/share/{priced}")).text
+    assert "Minimum construction cost" not in plain_body
+    assert "Minimum construction cost" in priced_body
+    assert "fa-solid fa-circle-info" in priced_body
 
 
 @pytest.mark.asyncio
@@ -195,6 +200,7 @@ async def test_collection_decks_tab_carries_the_tooltip(client, session):
         assert 'role="tooltip"' in body
         assert "Minimum construction cost" in body
         assert "Mainboard" in body
+        assert "fa-solid fa-circle-info" in body
 
 
 @pytest.mark.asyncio
@@ -209,3 +215,16 @@ async def test_locations_page_deck_rows_carry_the_tooltip(client, session):
     assert "Current value of the cards filed in this deck" in body
     assert 'role="tooltip"' in body
     assert "Minimum construction cost" in body
+    assert "fa-solid fa-circle-info" in body
+
+
+@pytest.mark.asyncio
+async def test_locations_summary_defines_box_and_binder_in_a_tooltip(client, session):
+    body = (await client.get("/collection/locations")).text
+    # The Read more / Read less toggle is gone: the paragraph is plain text, and the
+    # definitions ride in a tooltip behind an info icon.
+    assert "Read more" not in body
+    assert 'id="summary_short"' not in body
+    assert "What's the functional difference between a box and a binder?" in body
+    assert "basic, bulk storage" in body
+    assert "shared publicly with share links" in body

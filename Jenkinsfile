@@ -19,6 +19,8 @@
 // What the Jenkins controller must provide (nothing here is specific to one installation):
 //   - docker-workflow plugin + at least one agent labelled `docker` with a working local Docker
 //     daemon; the Kubernetes plugin for the SonarQube stage.
+//   - The lockable-resources plugin: the SonarQube stage takes a lock so analyses run one at a
+//     time (see that stage). Without the plugin the pipeline fails to load ("lock" is unknown).
 //   - A SonarQube server installation named 'SonarQube' (Manage Jenkins > System) with its
 //     server URL and token credential. withSonarQubeEnv() reads both from there — no SonarQube
 //     or Jenkins address is written in this file.
@@ -136,6 +138,20 @@ PY
           yaml sonarPodYaml
           defaultContainer 'node'
         }
+      }
+      options {
+        // One analysis at a time. SonarQube Community Build keeps a single analysis record per
+        // project and rejects a report whose scan STARTED before the latest analysis it already
+        // holds ("Date of analysis cannot be older than the date of the last known analysis").
+        // With several builds running at once (a branch scan, a burst of pushes) the scans
+        // overlap and some of them lose that race, failing a build for no fault of its own.
+        // The lock is held from before the scan starts until the quality gate has answered,
+        // so the next build's scan always starts after this one is fully processed. It is taken
+        // before the pod is requested, so a waiting build holds no agent. Waiting counts against
+        // the 45-minute build timeout above.
+        // Needs the lockable-resources plugin on the controller; the resource itself is created
+        // on first use and needs no configuration.
+        lock(resource: 'scryme-sonarqube-analysis')
       }
       steps {
         // Declarative checks out SCM on this agent (backend/src + desktop/src); bring the

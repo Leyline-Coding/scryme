@@ -1,29 +1,31 @@
+{% import "reusables/tooltip.html" as tooltip %}
 {# The detail behind a deck's displayed value, wherever it is shown: the value itself (the chosen
    printings and finishes at market price) beside the minimum construction cost — the cheapest
    printing of every card, any finish, broken down by board.
 
-   `hover` renders the styled tooltip for a `group relative` parent; no ancestor of that parent
-   may be `overflow-hidden` or the overlay is clipped out of sight. `label` names the value being
+   The chrome (hover reveal, phone-fullscreen treatment) lives in the generic tooltip reusable;
+   this macro is the deck-value content. The `group relative` parent must not sit under an
+   `overflow-hidden` ancestor or the card is clipped out of sight. `label` names the value being
    explained when it is not the deck's list value (the locations tab shows what is *filed* in the
    deck, not the whole list); `note` then describes where that value comes from. #}
 {% macro hover(total_value, min_cost, currency="USD", label="Deck value",
               note="The printings & finishes chosen for this deck, at market prices.") %}
-<div class="pointer-events-none absolute right-0 top-full z-50 mt-2 w-72 rounded-lg bg-surface-2 ring-1 ring-edge px-3 py-2 text-left text-xs font-normal text-fg opacity-0 shadow-xl transition group-hover:opacity-100" role="tooltip">
-  <div class="font-semibold">{{ label }} — {{ total_value | currency_filter(currency) }}</div>
-  <div class="mt-0.5 text-muted">{{ note }}</div>
-  <div class="mt-2 border-t border-edge pt-2">
-    <div class="font-semibold">Minimum construction cost — {{ min_cost.total | currency_filter(currency) }}</div>
-    <div class="mt-0.5 text-muted">The cheapest printing of every card, any finish — what it costs to build this deck for play:</div>
-    <div class="mt-1 flex justify-between gap-4">
-      <span class="text-muted">Mainboard</span>
-      <span class="tabular-nums">{{ min_cost.mainboard | currency_filter(currency) }}</span>
-    </div>
-    {% if min_cost.has_sideboard %}
-    <div class="flex justify-between gap-4">
-      <span class="text-muted">Sideboard</span>
-      <span class="tabular-nums">{{ min_cost.sideboard | currency_filter(currency) }}</span>
-    </div>
-    {% endif %}
+{% call tooltip.render() %}
+<div class="font-semibold">{{ label }} — {{ total_value | currency_filter(currency) }}</div>
+<div class="mt-0.5 text-muted">{{ note }}</div>
+<div class="mt-2 border-t border-edge pt-2">
+  <div class="font-semibold">Minimum construction cost — {{ min_cost.total | currency_filter(currency) }}</div>
+  <div class="mt-0.5 text-muted">The cheapest printing of every card, any finish — what it costs to build this deck for play:</div>
+  <div class="mt-1 flex justify-between gap-4">
+    <span class="text-muted">Mainboard</span>
+    <span class="tabular-nums">{{ min_cost.mainboard | currency_filter(currency) }}</span>
   </div>
+  {% if min_cost.has_sideboard %}
+  <div class="flex justify-between gap-4">
+    <span class="text-muted">Sideboard</span>
+    <span class="tabular-nums">{{ min_cost.sideboard | currency_filter(currency) }}</span>
+  </div>
+  {% endif %}
 </div>
+{% endcall %}
 {% endmacro %}

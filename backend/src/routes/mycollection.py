@@ -213,6 +213,23 @@ async def collection(
             for d in ctx["decks"]
         }
 
+        # The deck rows here price the cards *filed* in each deck location; the minimum
+        # construction cost is a deck-list property and rides beside that value in the
+        # tooltip. One batched query prices every deck on the page.
+        lines_by_deck = {
+            d.id: [(c.board, c.oracle_id, c.quantity) for c in d.cards]
+            for d in ctx["decks"]
+        }
+        cheapest = await cheapest_by_oracle(
+            session,
+            {o for lines in lines_by_deck.values() for _, o, _ in lines if o},
+            currency, source,
+        )
+        ctx["min_costs"] = {
+            deck_id: min_cost_by_boards(lines, cheapest)
+            for deck_id, lines in lines_by_deck.items()
+        }
+
         ctx["grouped_locations"] = await find_or_create_grouped_locations(
             session, binders=True, boxes=True, decks=False
         )

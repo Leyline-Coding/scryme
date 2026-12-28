@@ -188,6 +188,24 @@ async def test_collection_decks_tab_carries_the_tooltip(client, session):
     await _add(session, _raw("Bolt", str(uuid.uuid4()), oracle, usd="1.00",
                             set_code="aaa", cn="1"))
     await create_deck(session, "D", "4 Bolt (aaa) 1")
-    body = (await client.get("/collection?tab=decks")).text
-    # The deck list uses the plain-title variant of the tooltip (no room for an overlay).
-    assert "Minimum construction cost:" in body
+    # The same styled overlay as the deck detail page; the friendly /collection/decks path
+    # renders the same tab.
+    for url in ("/collection?tab=decks", "/collection/decks"):
+        body = (await client.get(url)).text
+        assert 'role="tooltip"' in body
+        assert "Minimum construction cost" in body
+        assert "Mainboard" in body
+
+
+@pytest.mark.asyncio
+async def test_locations_page_deck_rows_carry_the_tooltip(client, session):
+    oracle = str(uuid.uuid4())
+    await _add(session, _raw("Bolt", str(uuid.uuid4()), oracle, usd="1.00",
+                            set_code="aaa", cn="1"))
+    await create_deck(session, "D", "4 Bolt (aaa) 1")
+    body = (await client.get("/collection/locations")).text
+    # The locations tab explains the *filed* value beside the deck-wide minimum construction
+    # cost — the label says which value is being shown.
+    assert "Current value of the cards filed in this deck" in body
+    assert 'role="tooltip"' in body
+    assert "Minimum construction cost" in body

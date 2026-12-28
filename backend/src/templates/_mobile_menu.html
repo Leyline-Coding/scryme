@@ -1,0 +1,127 @@
+{# Mobile navigation: floating hamburger + slide-in drawer + bottom tab bar.
+
+   On small screens this replaces the top-right gear and the per-page action row: the
+   drawer carries the primary navigation plus the page actions (upload, scan, settings),
+   and the bottom tab bar keeps the four primary sections within thumb reach. Desktop
+   (md+) is untouched — the gear and the page headers behave exactly as before.
+
+   Search-specific items (saved searches, export) render only when the page sets
+   `mobile_menu_search` at its top level (see search.html); the helpers they call
+   (scrymeSaveSearch / scrymeExport) live in search.html's inline script. #}
+{% set nav_path = request.url.path %}
+{% set scope_all = request.query_params.get('scope') == 'all' %}
+{% set is_search = nav_path.startswith('/search') %}
+<div x-data="{ navOpen: false }"
+     x-effect="document.body.classList.toggle('overflow-hidden', navOpen && window.innerWidth < 768)">
+  {# Floating hamburger — same corner as the gear, mobile only. #}
+  <button type="button" @click="navOpen = true" aria-label="Open menu" :aria-expanded="navOpen"
+          class="fixed top-3 right-3 z-50 md:hidden print:hidden rounded-full bg-surface-2 hover:bg-surface-3
+                 border border-edge w-10 h-10 flex items-center justify-center shadow-lg transition">
+    <i class="fa-solid fa-bars text-fg"></i>
+  </button>
+
+  {# Backdrop #}
+  <div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false"
+       class="fixed inset-0 z-40 md:hidden bg-black/50"></div>
+
+  {# Drawer #}
+  <aside x-show="navOpen" x-cloak role="dialog" aria-modal="true" aria-label="Menu"
+         x-transition:enter="transition-transform duration-300 ease-in-out"
+         x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+         x-transition:leave="transition-transform duration-300 ease-in-out"
+         x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
+         class="fixed inset-y-0 right-0 z-50 md:hidden w-72 max-w-[85vw] bg-bg border-l border-edge
+                shadow-xl overflow-y-auto p-4">
+    <div class="flex items-center justify-between gap-2">
+      {% include "_brand.html" %}
+      <button type="button" @click="navOpen = false" aria-label="Close menu"
+              class="shrink-0 w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 border border-edge
+                     flex items-center justify-center">
+        <i class="fa-solid fa-xmark text-fg"></i>
+      </button>
+    </div>
+
+    <nav class="mt-5 flex flex-col gap-1" aria-label="Primary">
+      {% for label, href, icon, active in [
+          ('Search', '/search', 'fa-solid fa-magnifying-glass', is_search and not scope_all),
+          ('All Cards', '/search?scope=all', 'fa-solid fa-globe', is_search and scope_all),
+          ('My Collection', '/collection', 'fa-solid fa-box-archive', nav_path.startswith('/collection')),
+          ('Prices', '/prices', 'fa-solid fa-tag', nav_path.startswith('/prices')),
+        ] %}
+      <a href="{{ href }}"
+         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                {{ 'text-accent font-medium' if active else 'text-fg' }}">
+        <i class="{{ icon }} w-4 text-center text-muted"></i> {{ label }}
+      </a>
+      {% endfor %}
+    </nav>
+
+    {% if mobile_menu_search %}
+    <div class="mt-5 border-t border-edge pt-4">
+      {% if not read_only_mode() %}
+      <h3 class="px-3 text-xs font-semibold text-muted uppercase tracking-wide">Saved searches</h3>
+      <div class="mt-1 flex flex-col">
+        {% for s in saved_searches %}
+        <a href="/search?q={{ s.query | urlencode }}&scope={{ s.scope }}&sort={{ s.sort }}&dir={{ s.direction }}"
+           class="rounded-lg px-3 py-2 text-sm truncate hover:bg-surface-2" title="{{ s.query }}">{{ s.name }}</a>
+        {% else %}
+        <p class="px-3 py-1 text-sm text-muted">No saved searches yet.</p>
+        {% endfor %}
+        <button type="button" @click="navOpen = false; scrymeSaveSearch()"
+                class="text-left rounded-lg px-3 py-2 text-sm text-accent hover:bg-surface-2">
+          <i class="fa-solid fa-plus"></i> Save current search…
+        </button>
+      </div>
+      {% endif %}
+      <h3 class="px-3 mt-4 text-xs font-semibold text-muted uppercase tracking-wide">Export</h3>
+      <div class="mt-1 flex flex-col">
+        <button type="button" @click="navOpen = false; scrymeExport('csv')"
+                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">CSV</button>
+        <button type="button" @click="navOpen = false; scrymeExport('txt')"
+                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">Decklist (.txt)</button>
+        <button type="button" @click="navOpen = false; scrymeExport('manabox')"
+                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">ManaBox CSV</button>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
+      <a href="/upload" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+        <i class="fa-solid fa-file-arrow-up w-4 text-center text-muted"></i> Upload</a>
+      {% if scanner_available() %}
+      <a href="/scan" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+            {{ 'text-accent font-medium' if nav_path.startswith('/scan') else '' }}">
+        <i class="fa-solid fa-barcode w-4 text-center text-muted"></i> Scan</a>
+      {% endif %}
+      <a href="/settings" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+        <i class="fa-solid fa-gear w-4 text-center text-muted"></i> Settings</a>
+    </div>
+  </aside>
+
+  {# Bottom tab bar #}
+  {% set tabs = [
+      ('Search', '/search', 'fa-solid fa-magnifying-glass', is_search and not scope_all),
+      ('Collection', '/collection', 'fa-solid fa-box-archive', nav_path.startswith('/collection')),
+      ('Prices', '/prices', 'fa-solid fa-tag', nav_path.startswith('/prices')),
+    ] %}
+  {% if scanner_available() %}
+  {% set _ = tabs.append(('Scan', '/scan', 'fa-solid fa-barcode', nav_path.startswith('/scan'))) %}
+  {% endif %}
+  {# The tab row deliberately carries no safe-area padding: the viewport meta has no
+     viewport-fit=cover, so device insets are already excluded from the layout viewport
+     and env() is 0 on every target browser. Gecko Android is the exception — it feeds its
+     own dynamic toolbar into safe-area-inset-bottom while the toolbar is revealed, which
+     stretched this fixed bar by the toolbar height on every scroll-up. #}
+  <nav class="fixed bottom-0 inset-x-0 z-40 md:hidden print:hidden bg-surface border-t border-edge"
+       aria-label="Sections">
+    <div class="flex">
+      {% for label, href, icon, active in tabs %}
+      <a href="{{ href }}"
+         class="flex-1 flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium
+                {{ 'text-accent' if active else 'text-muted hover:text-fg' }}">
+        <i class="{{ icon }} text-base"></i> {{ label }}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+</div>

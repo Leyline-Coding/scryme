@@ -2,9 +2,11 @@
    There is no corner popup — all controls live on /settings. Hidden on /settings itself, since it
    would just link to the current page. #}
 {% if request.url.path != '/settings' %}
+{# On mobile the gear is replaced by the floating hamburger (_mobile_menu.html), whose drawer
+   carries a Settings entry — so the gear only shows from md up. #}
 <a href="/settings" title="Settings" aria-label="Settings"
    class="fixed top-3 right-3 z-50 print:hidden rounded-full bg-surface-2 hover:bg-surface-3
-          border border-edge w-10 h-10 flex items-center justify-center shadow-lg transition">
+          border border-edge w-10 h-10 hidden md:flex items-center justify-center shadow-lg transition">
   <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-fg" viewBox="0 0 24 24"
        fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="12" cy="12" r="3" />

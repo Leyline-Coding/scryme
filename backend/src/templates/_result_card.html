@@ -51,7 +51,7 @@
     <div class="group relative">
       {% if v.card.front_face_image() %}
       <img src="{{ v.card.front_face_image() }}" alt="{{ v.card.name }}" loading="lazy"
-          class="grid-card-img w-full aspect-[5/7] object-cover"
+          class="grid-card-img w-full aspect-[5/7] object-cover rounded-xl"
           {% if v.card.back_face_image() %}data-front="{{ v.card.front_face_image() }}" data-back="{{ v.card.back_face_image() }}"
           data-face="front"{% endif %} />
       {% if v.card.back_face_image() %}

@@ -4,7 +4,7 @@
   <title>{% block title %}scryme{% endblock %}</title>
   {% include "_head_meta.html" %}
 </head>
-<body class="min-h-full flex flex-col bg-bg text-fg antialiased">
+<body class="min-h-full flex flex-col bg-bg text-fg antialiased pb-14 md:pb-0">
   {% if read_only %}
   <div class="bg-amber-500/90 text-slate-900 text-center text-sm py-1 font-medium">
     Demo mode &mdash; this is a shared, read-only sandbox collection.
@@ -14,6 +14,7 @@
     {% block content %}{% endblock %}
   </main>
   {% include "_footer.html" %}
+  {% include "_mobile_menu.html" %}
   {% include "_settings.html" %}
   {% include "_dragdrop.html" %}
   {% include "_alerts.html" %}

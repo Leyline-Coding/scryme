@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% import "forms/select_field.html" as select_field %}
+{# The mobile hamburger drawer (_mobile_menu.html) adds saved-searches + export items on this page. #}
+{% set mobile_menu_search = true %}
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
@@ -8,7 +10,7 @@
   ai: {{ (true if nl else false) | tojson | forceescape }},
   dir: {{ dir | tojson | forceescape }},
   scope: {{ scope | tojson | forceescape }},
-  sidebarOpen: false, 
+  sidebarOpen: false,
   combined_by: {{ combined_by | tojson | forceescape }},
   columns: JSON.parse(localStorage.getItem('search_columns')) || {
     name: true,
@@ -39,6 +41,16 @@
 x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
 $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
   <header class="flex flex-wrap items-center gap-3 mb-3">
+    {# Below md: just the logo + page title — the primary links and page actions live in the
+       floating hamburger drawer (_mobile_menu.html). pr-14 keeps the title clear of the
+       floating hamburger, which sits in the same corner. #}
+    <div class="md:hidden flex items-center gap-3 min-w-0 pr-14">
+      {% include "_brand.html" %}
+      <h1 class="text-lg font-semibold truncate">Search</h1>
+    </div>
+    {# At md+ the full row: brand + primary links + page actions, with .page-header's
+       3.25rem right padding so the fixed gear never covers the action buttons. #}
+    <div class="hidden md:flex md:flex-1 md:flex-wrap md:items-center md:gap-3 md:pr-[3.25rem]">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
     <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0" id="my-collection-link">My Collection</a>
@@ -97,10 +109,14 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
       <i class="fa-solid fa-barcode"></i> Scan
     </a>
     {% endif %}
+    </div>
 
     <div class="order-last w-full">
       <form name="live-search" id="live-search" hx-get="/search"  hx-target="#results" hx-push-url="true" hx-trigger="submit, keyup changed delay:350ms from:input[name=q], change" hx-indicator="#search-spinner">
         {% include "_search_bar.html" %}
+        {# Single source of truth for the direction field; both the desktop filter-row
+           toggle and the mobile overflow toggle write to it. #}
+        <input type="hidden" name="dir" :value='dir'>
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Search scope">
             <label class="cursor-pointer">
@@ -112,8 +128,11 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
               <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='all'">All cards</span>
             </label>
           </div>
-          <input type="hidden" name="dir" :value='dir'>
-          <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent" 
+          {# Sort controls, md and up, exactly as before. Below md the same two controls
+             render inside the results-row overflow panel (search_results.html) instead;
+             this copy is hidden there and the overflow copy is hidden here. #}
+          <div class="hidden md:flex md:flex-wrap md:items-center md:gap-2">
+          <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent"
             @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => {
               document.querySelector('#live-search input[name=dir]').value = dir;
               document.querySelector('#live-search').requestSubmit();
@@ -156,42 +175,31 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
             {% endfor %}
           {% endcall %}
 
-          {# Combination options #}
-          <span hx-ignore>
+          </div>
+
+          {# Combination options: a three-choice pill — the scope toggle's look — at every
+             breakpoint, a sibling of the scope pill. The radios carry name="combined_by",
+             so the form's change trigger resubmits on pick; the cookie write keeps the
+             saved preference fresh for links that arrive without the parameter. #}
           {% set comb_options = [
             {'key': 'combined_oracle', 'label': 'Oracles'},
             {'key': 'combined_printing', 'label': 'Printings'},
-            {'key': 'distinct', 'label': 'Distinct Stacks'},
+            {'key': 'distinct', 'label': 'Distinct'},
           ] %}
-
-          {# Combination dropdown #}
-          {% call select_field.render(
-            identifier="combined_by_selector",
-            field_name="combined_by",
-            label=(comb_options | selectattr('key', 'equalto', combined_by) | first).label,
-            value=combined_by,
-            selection_sets_label=True,
-            label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
-            title="Combined by",
-            x_model="combined_by"
-          )%}
+          <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Combined by">
             {% for option in comb_options %}
-            <button type="button" @click="open = false; selected={{option.key | tojson | forceescape}}; label_content = {{ option.label | tojson | forceescape}}; setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
-              document.querySelector('#live-search').requestSubmit()"
-              class="block w-full text-left px-3 py-1.5 {%if combined_by==option.key%}bg-surface-2 {%endif%}hover:bg-surface-3">
-              {{ option.label }}
-            </button>
+            <label class="cursor-pointer{% if not loop.first %} border-l border-edge{% endif %}">
+              <input type="radio" name="combined_by" value="{{ option.key }}" class="peer sr-only"
+                     {% if combined_by == option.key %}checked{% endif %} />
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg"
+                    @click="combined_by={{ option.key | tojson | forceescape }}; document.cookie = 'scryme_combined_by={{ option.key }};path=/;max-age=31536000;samesite=lax'">{{ option.label }}</span>
+            </label>
             {% endfor %}
-          {% endcall %}
-          </span>
-
-          <button class="rounded-full bg-surface border border-edge px-3 py-1.5 md:hidden" @click="sidebarOpen = true">
-            <i class="fa-solid fa-sliders"></i>
-          </button>
+          </div>
 
           {# Universal search filter indicator (#143): always-on syntax applied to every query. #}
           {% if universal %}
-          <div class="flex items-center gap-2 text-sm text-muted md:ml-auto">
+          <div class="hidden md:flex items-center gap-2 text-sm text-muted md:ml-auto">
             <span class="text-muted">Always applied:</span>
             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5
               {% if universal_error %}bg-rose-500/15 text-rose-500{% else %}bg-surface{% endif %}">
@@ -238,35 +246,34 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
       var input = document.querySelector('input[name=q]');
       if (input) input.dispatchEvent(new Event('change', { bubbles: true }));  // re-run the search
     }
+    // Export / save-current-search helpers. Global (not just inside the Alpine dropdowns) so the
+    // mobile hamburger drawer (_mobile_menu.html) can call them too.
+    function scrymeExport(fmt) {
+      var p = new URLSearchParams(globalThis.location.search);
+      p.set("fmt", fmt);
+      p.delete("page");
+      globalThis.location = "/export?" + p.toString();
+    }
+    function scrymeSaveSearch() {
+      var name = globalThis.prompt("Name this search:");
+      if (!name) return;
+      // Save the live query/scope/sort from the URL (kept current by hx-push-url).
+      var src = new URLSearchParams(globalThis.location.search);
+      var body = new URLSearchParams();
+      body.set("name", name);
+      body.set("q", src.get("q") || "");
+      body.set("scope", src.get("scope") || "collection");
+      body.set("sort", src.get("sort") || "name");
+      body.set("dir", src.get("dir") || "asc");
+      fetch("/saved", { method: "POST", body: body }).then(function () {
+        globalThis.location.reload();
+      });
+    }
     function exportMenu() {
-      return {
-        open: false,
-        download(fmt) {
-          var p = new URLSearchParams(globalThis.location.search);
-          p.set("fmt", fmt);
-          p.delete("page");
-          globalThis.location = "/export?" + p.toString();
-        },
-      };
+      return { open: false, download: scrymeExport };
     }
     function savedMenu() {
-      return {
-        save() {
-          var name = globalThis.prompt("Name this search:");
-          if (!name) return;
-          // Save the live query/scope/sort from the URL (kept current by hx-push-url).
-          var src = new URLSearchParams(globalThis.location.search);
-          var body = new URLSearchParams();
-          body.set("name", name);
-          body.set("q", src.get("q") || "");
-          body.set("scope", src.get("scope") || "collection");
-          body.set("sort", src.get("sort") || "name");
-          body.set("dir", src.get("dir") || "asc");
-          fetch("/saved", { method: "POST", body: body }).then(function () {
-            globalThis.location.reload();
-          });
-        },
-      };
+      return { save: scrymeSaveSearch };
     }
   </script>
 

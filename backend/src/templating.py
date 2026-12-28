@@ -78,12 +78,6 @@ def _humanize(_datetime:datetime | date, against_date:datetime | date | None = N
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR), context_processors=[_inject_prefs])
 
-if REUSABLES_DIR.exists() and REUSABLES_DIR.is_dir():
-    jinja_env = templates.env
-    for file in REUSABLES_DIR.iterdir():
-        if file.is_file() and file.suffix in [".html", ".jinja", ".j2"]:
-            jinja_env.globals[file.stem] = jinja_env.get_template(f"reusables/{file.name}").module
-
 # General purpose templates
 templates.env.filters["currency_filter"] = currency_filter
 templates.env.filters["humanize"] = _humanize
@@ -113,3 +107,11 @@ templates.env.filters["markdown"] = render_markdown
 # Allowlist filters for values that land in a CSS / URL context, where autoescape is not enough.
 templates.env.filters["css_color"] = css_color
 templates.env.filters["http_url"] = http_url
+
+# Reusables are compiled at import time, so they must come last: every filter and global above is
+# available to them (e.g. deck_value.html formats with currency_filter).
+if REUSABLES_DIR.exists() and REUSABLES_DIR.is_dir():
+    jinja_env = templates.env
+    for file in REUSABLES_DIR.iterdir():
+        if file.is_file() and file.suffix in [".html", ".jinja", ".j2"]:
+            jinja_env.globals[file.stem] = jinja_env.get_template(f"reusables/{file.name}").module

@@ -19,7 +19,7 @@
 
 {% if decks %}
 <ul class="space-y-2">
-  {% for deck, count, value, symbols, group_name, updated_at, sleeve in decks %}
+  {% for deck, count, value, symbols, group_name, updated_at, sleeve, min_cost in decks %}
   <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 relative overflow-hidden">
     {% if show_sleeves %}
     {% set commander_dc = deck.cards | selectattr("id", "equalto", deck.commander_id) | first | default(None) if deck.commander_id else None %}
@@ -46,7 +46,7 @@
         •
         <span title="Updated {{ updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ updated_at | humanize }}</span>
         •
-        <span>{{ value | currency_filter(currency) }}</span>
+        <span title="{{ deck_value.title(value, min_cost, currency) }}">{{ value | currency_filter(currency) }}</span>
       </div>
     </a>
     <div class="flex items-center gap-3">

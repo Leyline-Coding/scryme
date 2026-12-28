@@ -19,7 +19,7 @@ from src.collection_edit import color_identity_group
 from src.config import get_settings
 from src.currency import get_currency, info, unit_price
 from src.db import get_session
-from src.decks import all_decks
+from src.decks import all_decks, cheapest_by_oracle, min_cost_by_boards
 from src.locations import (
     find_or_create_grouped_locations,
     get_location_summaries_remapped,
@@ -106,15 +106,17 @@ async def collection(
         )
 
         ctx["show_sleeves"] = request.state.prefs.show_sleeves
-        ctx["decks"] = []
+        # (deck, line count, total value, symbols, group, board/oracle/qty lines) per deck,
+        # priced below once the cheapest printings are known.
+        entries = []
 
         for d, n in rows.all():
             # Calculate total value for the deck
             card_rows = (
                 await session.execute(
                     select(
-                        DeckCard.quantity, DeckCard.finish, Card.prices, Card.market_prices,
-                        Card.color_identity
+                        DeckCard.quantity, DeckCard.finish, DeckCard.board, DeckCard.oracle_id,
+                        Card.prices, Card.market_prices, Card.color_identity
                     )
                     .join(Card, Card.scryfall_id == DeckCard.scryfall_id)
                     .where(DeckCard.deck_id == d.id)
@@ -123,15 +125,28 @@ async def collection(
 
             total_val = 0.0
             deck_color_identity = set()
-            for qty, finish, prices, market_prices, color_identity in card_rows:
+            boards = []
+            for qty, finish, board, oracle_id, prices, market_prices, color_identity in card_rows:
                 total_val += (qty or 0) * unit_price(
                     resolve_prices(prices, market_prices, source), finish, currency)
                 if color_identity:
                     deck_color_identity.update(color_identity)
+                boards.append((board, oracle_id, qty or 0))
 
             symbols = [f"ms-{c.lower()}" for c in sorted(list(deck_color_identity))]
             group_name = color_identity_group(list(deck_color_identity))
+            entries.append((d, n, round(total_val, 2), symbols, group_name, boards))
 
+        # One cheapest-printing query for every deck on the page, then each deck's minimum
+        # construction cost is just a sum over its own lines.
+        cheapest = await cheapest_by_oracle(
+            session,
+            {o for entry in entries for _, o, _ in entry[5] if o},
+            currency, source,
+        )
+
+        ctx["decks"] = []
+        for d, n, total_val, symbols, group_name, boards in entries:
             # Get the sleeve associated with this deck (if any) - by filtering sleeves where deck_id
             # matches
             sleeve = None
@@ -142,7 +157,8 @@ async def collection(
                 sleeve = sleeve_result.scalars().first()
 
             ctx["decks"].append(
-                (d, n, round(total_val, 2), symbols, group_name, d.updated_at, sleeve)
+                (d, n, total_val, symbols, group_name, d.updated_at, sleeve,
+                 min_cost_by_boards(boards, cheapest))
             )
 
         if sort_by == "price":

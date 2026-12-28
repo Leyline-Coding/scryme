@@ -215,7 +215,8 @@
 <script>
   function advancedSearch(prepopulated_data={}) {
 
-    empty_data = {name: "", oracle: "", type: "",
+    let empty_data = {
+      name: "", oracle: "", type: "",
       colors: { W: false, U: false, B: false, R: false, G: false, C: false }, colorMode: ">=",
       identity: { W: false, U: false, B: false, R: false, G: false, C: false }, idMode: ">=",
       rarity: { common: false, uncommon: false, rare: false, mythic: false },
@@ -229,7 +230,8 @@
         { key: "tou", label: "Toughness", token: "tou", min: "", max: "" },
         { key: "loy", label: "Loyalty", token: "loy", min: "", max: "" },
       ],
-      selectedLocation: "",}
+      selectedLocation: "",
+    }
 
     return {
       ...empty_data,

@@ -337,7 +337,7 @@ class Card(Base):
         skip foils, full arts, promos, limited releases etc.
 
         """
-        assert len(list(set([c.scryfall_id for c in cards]))) <= 1
+        assert len({c.scryfall_id for c in cards}) <= 1
 
         if len(cards) == 0:
             return None

@@ -454,9 +454,15 @@ async def search(
                   "nl_from_cache_and_preloaded": nl_from_cache_and_preloaded,
                   "universal": universal, "page_sizes": PAGE_SIZES, "page_size": dp.page_size,
                   "infinite": dp.infinite, "combined_by": combined_by,
-                  "prefs": dp, "ai_error": ai_error}
+                  "prefs": dp, "ai_error": ai_error, "sort_options": SORT_OPTIONS}
 
-    ctx["sort_options"] = SORT_OPTIONS
+    grouped_sort_options = {}
+    for option in SORT_OPTIONS:
+        group = option["group"] if option["group"] else 'Basic Attributes'
+        if group not in grouped_sort_options:
+            grouped_sort_options[group] = []
+        grouped_sort_options[group].append(option)
+    ctx["grouped_sort_options"] = grouped_sort_options
 
     try:
         await _run_into_ctx(

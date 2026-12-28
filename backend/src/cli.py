@@ -252,10 +252,6 @@ async def _backfill_purchase_prices() -> None:
             print("No price snapshots found. Cannot backfill prices.")
             return
 
-        # Create a mapping of snapshot dates to snapshot IDs
-        snapshot_map = {snap.captured_at: snap.id for snap in snapshots}
-        sorted(snapshot_map.keys())
-
         # Get all card prices from the latest snapshot for reference
         latest_snapshot_id = snapshots[-1].id
         snapshot_prices = {}

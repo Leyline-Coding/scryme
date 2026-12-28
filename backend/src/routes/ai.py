@@ -175,7 +175,7 @@ async def _deck_chat_history(request, session: AsyncSession, deck_id: int) -> li
         m.content = linkify_names(
             m.content,
             request.app.state.card_name_text_search_matcher,
-            useMarkdown=True
+            use_markdown=True
         )
     return messages
 

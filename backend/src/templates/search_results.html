@@ -80,20 +80,6 @@
         })" aria-label="Toggle sort direction">
         <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
       </button>
-      {% set grouped_options = {} %}
-      {% for option in sort_options %}
-        {% if option.group %}
-          {% if grouped_options[option.group] is not defined %}
-            {% set _ = grouped_options.update({option.group: []}) %}
-          {% endif %}
-          {% set _ = grouped_options[option.group].append(option) %}
-        {% else %}
-          {% if grouped_options['Basic Attributes'] is not defined %}
-            {% set _ = grouped_options.update({'Basic Attributes': []}) %}
-          {% endif %}
-          {% set _ = grouped_options['Basic Attributes'].append(option) %}
-        {% endif %}
-      {% endfor %}
       {% call select_field.render(
         identifier="sort_selector_m",
         field_name="sort_m",
@@ -103,7 +89,7 @@
         label_style="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent",
         title="Sort by"
       )%}
-        {% for group_name, options in grouped_options.items() %}
+        {% for group_name, options in grouped_sort_options.items() %}
         <div class="px-3 py-1.5 text-xs font-semibold text-muted uppercase tracking-wide [&:not(:first-child)]:border-t [&:not(:first-child)]:border-edge [&:not(:first-child)]:mt-1 [&:not(:first-child)]:pt-1">Sort by {{ group_name }}</div>
         {% for option in options %}
         <button type="button" @click="open = false; document.getElementById('sort_selector').value = '{{option.key}}'; label_content = {{ option.label | tojson | forceescape }}; document.querySelector('#live-search').requestSubmit()" class="block w-full text-left px-3 py-1.5 {%if option.key==sort%}bg-surface-2 {%endif%}hover:bg-surface-3">

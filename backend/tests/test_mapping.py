@@ -6,7 +6,7 @@ from pathlib import Path
 from src.scryfall.mapping import card_to_columns, image_url
 
 FIXTURES = Path(__file__).parent / "fixtures"
-CARDS = json.loads((FIXTURES / "scryfall_sample.json").read_text())
+CARDS = json.loads((FIXTURES / "scryfall_sample.json").read_text(encoding="utf-8"))
 BLACK_LOTUS, BOLT, DELVER = CARDS
 
 

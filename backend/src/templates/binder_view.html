@@ -3,27 +3,37 @@
 {% block title %}{{ binder.name }} · Binders · scryme{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-4">
+  <header class="flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
     {% include "_back_button.html" %}
-    <h1 class="text-lg font-semibold truncate flex items-center">
-      <i class="{{ binder.icon_class }} mr-2"></i><span id="binder-name">{{ binder.name }}</span>
-      {% if not read_only %}
-      <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ binder.name }}"
-              hx-get="/locations/binder/{{ binder.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
-              class="ml-2 text-muted hover:text-accent"><i class="fa-solid fa-icons"></i></button>
-      <button type="button" 
-              hx-post="/edit-name"
-              hx-vals="{{ {'placeholder': binder.name, 'action': '/binders/' ~ binder.id ~ '/rename', 'target': '#binder-name'} | tojson | forceescape }}"
-              hx-target="#binder-name"
-              hx-swap="innerHTML"
-              hx-trigger="click"
-              class="ml-2 text-muted hover:text-accent">
-        <i class="fa-solid fa-pen"></i>
-      </button>
-      {% endif %}
-    </h1>
-    <a href="/binders" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">← Binders</a>
+    {# Parent crumb + page title on one line. The representative icon is itself the icon-picker
+       trigger (tooltip + accent hover say "changeable"), so the old separate fa-icons button is
+       gone; the rename pencil stays but is deliberately faint until hovered. #}
+    <div class="crumb">
+      <a href="/collection/binders" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Binders</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold truncate flex items-center gap-2 min-w-0">
+        {% if not read_only %}
+        <button type="button" title="Change icon" aria-label="Change icon for {{ binder.name }}"
+                hx-get="/locations/binder/{{ binder.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+                class="icon-trigger shrink-0"><i class="{{ binder.icon_class }}"></i></button>
+        {% else %}
+        <i class="{{ binder.icon_class }} shrink-0" aria-hidden="true"></i>
+        {% endif %}
+        <span id="binder-name" class="truncate">{{ binder.name }}</span>
+        {% if not read_only %}
+        <button type="button" title="Rename binder" aria-label="Rename binder"
+                hx-post="/edit-name"
+                hx-vals="{{ {'placeholder': binder.name, 'action': '/binders/' ~ binder.id ~ '/rename', 'target': '#binder-name'} | tojson | forceescape }}"
+                hx-target="#binder-name"
+                hx-swap="innerHTML"
+                hx-trigger="click"
+                class="rename-trigger shrink-0 text-sm">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        {% endif %}
+      </h1>
+    </div>
   </header>
 
   

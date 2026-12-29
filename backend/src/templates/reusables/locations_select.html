@@ -11,7 +11,8 @@
   label_style='',
   on_change_callback='',
   allow_write_ins=True,
-  use_scryfall_search_as_value=False
+  use_scryfall_search_as_value=False,
+  show_unfiled=True
 ) %}
 
 
@@ -62,12 +63,14 @@
   on_change_callback=on_change_callback
 )%}
 
+  {% if show_unfiled %}
   <button type="button" @click="
     open = false; label_content = 'Unfiled'; icon = 'fa-solid fa-bars-staggered';
     selected = '{%if use_scryfall_search_as_value%}unfiled{%endif%}';"
     class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">
     <i class="fa-solid fa-bars-staggered"></i> Unfiled
   </button>
+  {% endif %}
   {% for type, locations in grouped_locations.items() %}
   <div class="px-3 py-1.5 text-xs font-medium text-muted border-t border-edge mt-1 pt-1 capitalize">{{type}}</div>
   {% for location in locations | sort(attribute='label') %}

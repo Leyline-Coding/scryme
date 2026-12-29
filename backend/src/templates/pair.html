@@ -3,11 +3,14 @@
 {% block title %}Pair a device · scryme{% endblock %}
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-12">
-  <header class="page-header flex flex-wrap items-center gap-3">
+  <header class="flex flex-wrap items-center gap-3">
     {% include "_brand.html" %}
     {% include "_back_button.html" %}
-    <h1 class="text-lg font-semibold">Pair a device</h1>
-    <a href="/settings?tab=devices" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">Devices →</a>
+    <div class="crumb">
+      <a href="/settings?tab=devices" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Devices</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold">Pair a device</h1>
+    </div>
   </header>
 
   <p class="mt-6 text-sm text-muted">

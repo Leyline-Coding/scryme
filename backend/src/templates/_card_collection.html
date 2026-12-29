@@ -18,7 +18,7 @@
       {% endif %}
       {% if owned_this_printing and not read_only %}
       <button type="button" class="ml-auto rounded-full bg-accent text-accent-fg text-xs px-3 py-1 font-medium"
-              hx-get="/card/{{ card_id }}/remove-modal" hx-target="#remove-modal" hx-swap="innerHTML" title="Bulk Edit"><i class="fa-solid fa-file-pen"></i><span class="hidden md:inline"> Bulk Edit</span></button>
+              hx-get="/card/{{ card.scryfall_id }}/remove-modal" hx-target="#remove-modal" hx-swap="innerHTML" title="Bulk Edit"><i class="fa-solid fa-file-pen"></i><span class="hidden md:inline"> Bulk Edit</span></button>
       {% endif %}
     </h2>
     {% for s in owned_this_printing %}
@@ -86,7 +86,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="condition_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-            {% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key | condition_badge }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %}
+            {{ s.condition | condition_badge(show_missing_condition=true) }}
           {% endset %}
           {% call select_field.render(
             identifier="condition_select_"~s.id,
@@ -265,10 +265,42 @@
         <form class="flex flex-wrap items-end gap-1.5"
               hx-post="/collection/add" hx-target="#card-collection" hx-swap="outerHTML"
               hx-on::after-request="this.reset()">
-          <input type="hidden" name="scryfall_id" value="{{ card_id }}" />
+          <input type="hidden" name="scryfall_id" value="{{ card.scryfall_id }}" />
           <input type="hidden" name="quantity" x-model="quick_counter" />
           <button type="submit" class="rounded-full bg-accent text-accent-fg px-3 py-1 font-medium">+<span x-text="quick_counter">1</span> to collection</button>
         </form>
+        {# Plan this printing into a deck under construction without leaving the page: the shared
+           − 1 + counter decides how many copies its list gains. The picker is the standard
+           location combobox narrowed to decks only — a planned list is not a storage place, so
+           binders and boxes are not offered, and write-ins / "Unfiled" mean nothing here. It
+           selects the deck place's Location id; the route resolves it to the deck. Choosing a
+           deck fires the request at once — the hiddenChange dispatch this file's other location
+           pickers use — so there is no submit button; the picker's own label carries the count.
+           The URL is static (the printing is known server-side) and the deck rides as a form
+           field: htmx captures hx-post when it processes the element, so a deck chosen after
+           load would never reach a dynamic :hx-post URL. #}
+        {% set deck_places = (grouped_locations.get('deck', []) if grouped_locations else []) %}
+        {% if deck_places %}
+        <form class="flex flex-wrap items-center gap-1.5" name="plan_to_deck_{{ card.scryfall_id }}"
+              x-data="{ planned: false }"
+              hx-post="/card/{{ card.scryfall_id }}/plan-to-deck"
+              hx-trigger="hiddenChange"
+              hx-swap="none"
+              @htmx:after-request="if ($event.detail.successful) { planned = true; setTimeout(() => planned = false, 1600); }">
+          {{ locations_select.render(
+               {'deck': deck_places},
+               name="deck_id",
+               label='+<span x-text="quick_counter">1</span> to planned deck list…'|safe,
+               icon="fa-solid fa-layer-group",
+               allow_write_ins=False,
+               show_unfiled=False,
+               on_change_callback="document.querySelector('form[name=\"plan_to_deck_" ~ card.scryfall_id ~ "\"]').dispatchEvent(new Event('hiddenChange'));",
+               label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-2 py-1 text-sm"
+             ) }}
+          <input type="hidden" name="quantity" x-model="quick_counter" />
+          <span x-show="planned" x-cloak class="text-emerald-500 text-xs whitespace-nowrap"><i class="fa-solid fa-check"></i> Planned</span>
+        </form>
+        {% endif %}
       </div>
     </li>
     {% endif %}
@@ -276,7 +308,7 @@
   {% endif %}
 
 
-  {% if all_owned_oracle_printing_stacks %}
+  {% if (all_owned_oracle_printing_stacks | length) > (owned_this_printing | length) %}
   <ul class="text-sm mt-2 pt-2 border-t border-edge" x-data="{ expanded_{{mode}}: false }" >
     <h2 class="text-sm font-semibold text-muted mb-1 tracking-wide">
       Other Owned Cards Named "{{card.name}}"
@@ -287,6 +319,7 @@
       {% endif %}
     </h2>
     {% for s_card, s in all_owned_oracle_printing_stacks %}
+    {% if s not in owned_this_printing %}
     <li class="py-1.5" x-show="expanded_{{mode}} || $el.dataset.index < 5" data-index="{{loop.index0}}" 
       x-transition:enter="transition ease-out duration-200"
       x-transition:enter-start="opacity-0 -translate-y-2"
@@ -305,6 +338,7 @@
         {{ s_card.set_name }} #{{ s_card.collector_number }} {{ set_symbol(s_card.set_code, s_card.rarity) }} {{ s.language|upper }} {{s.finish | finish_badge}} →
       </a>
     </li>
+    {% endif %}
     {% endfor %}
     {% if all_owned_oracle_printing_stacks|length > 5 %}
     <button 

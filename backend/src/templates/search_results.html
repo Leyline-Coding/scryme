@@ -80,7 +80,8 @@
           document.querySelector('#live-search input[name=dir]').value = dir;
           document.querySelector('#live-search').requestSubmit();
         })" aria-label="Toggle sort direction">
-        <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
+        <i x-show="dir=='desc'"{{' x-cloak' if dir=='asc' else ''}} class="fa-solid fa-arrow-down-wide-short"></i>
+        <i x-show="dir=='asc'"{{' x-cloak' if dir=='desc' else ''}} class="fa-solid fa-arrow-down-short-wide"></i>
       </button>
       {% call select_field.render(
         identifier="sort_selector_m",

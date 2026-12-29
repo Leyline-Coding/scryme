@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
+{% set nav = 'prices' %}
 {% block title %}Prices · scryme{% endblock %}
 
 {# Mobile drawer: the header's Stats link moves into the drawer's page-actions section. #}
@@ -13,7 +14,12 @@
     <li class="flex items-center justify-between gap-2 text-sm">
       <span class="font-medium flex flex-nowrap items-center gap-1">
         <a href="/card/{{ m.scryfall_id }}" class="hover:text-accent truncate">{{ m.name }}</a>
-        <span class="shrink-0">
+        <span class="shrink-0 flex items-center justify-between gap-1">
+          {% if m.condition or m.finish or m.language %}
+          {{ m.condition | condition_badge(size='h-1.5 w-1.5') }}
+          {% elif m.is_wishlist %}
+          <span title="Wishlist item" class="text-amber-500 text-[0.625em]"><i class="fa-solid fa-heart"></i></span>
+          {% endif %}
           {{ set_symbol(m.set_code, m.rarity, m.collector_number) }}
           {{ m.finish | finish_badge(text_size="text-[0.625rem]") }}
           {{ m.language | language_badge(text_size="text-[0.625rem]") }}
@@ -26,9 +32,7 @@
         <span class="text-{{ 'emerald' if m.delta > 0 else 'rose' }}-600 font-semibold whitespace-nowrap min-w-18 inline-block" aria-describedby="gainers-delta-{{loop.index0}}">
           {{ '+' if m.delta > 0 else '−' }} {{ (m.delta*fx_rate) | abs | currency_filter(currency) }}
         </span>
-        <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2
-          rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap
-          transition group-hover:opacity-100 text-center" role="tooltip">
+        <span id="gainers-delta-{{loop.index0}}" class="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 whitespace-nowrap transition group-hover:opacity-100 text-center" role="tooltip">
           {{((m.old | default(m.cost)) *fx_rate) | currency_filter(currency)}} <i class="fa-solid fa-arrow-right-long"></i> {{((m.new | default(m.market))*fx_rate) | currency_filter(currency)}}<br/>({{ '+' if m.delta > 0 else '−' }}{{m.pct | abs}}%)
         </span>
       </span>
@@ -42,10 +46,26 @@
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  {# The sibling nav *is* the header: the row's bottom hairline separates it from the content,
+     and the active sibling doubles as the page title (the h1 lives in the nav) so the name is
+     never printed twice. #}
+  <header class="page-head mb-3">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold">Price history</h1>
-    <a href="/collection/stats" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Stats →</a>
+    <nav class="page-tabs" aria-label="Section">
+      {# Text-only: the active tab doubles as the page title, and an icon on it (or on just
+         some tabs) reads as noise — the row is quiet section navigation, nothing more. #}
+      {% for key, label, href in [
+          ('search', 'Search', '/search'),
+          ('collection', 'My Collection', '/collection'),
+          ('prices', 'Prices', '/prices'),
+        ] %}
+        {% if nav == key %}
+        <h1 class="page-tab page-tab-active text-lg font-semibold">{{ label }}</h1>
+        {% else %}
+        <a href="{{ href }}" class="page-tab text-lg font-semibold hidden md:inline">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
   </header>
 
   {# Acquisition profit/loss — purchase price vs. current market #}

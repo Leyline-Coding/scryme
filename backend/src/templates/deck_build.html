@@ -3,11 +3,14 @@
 {% block title %}Build a deck · scryme{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-4">
+  <header class="flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
     {% include "_back_button.html" %}
-    <h1 class="text-lg font-semibold">Build a deck from your collection</h1>
-    <a href="/collection/decks" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Decks →</a>
+    <div class="crumb">
+      <a href="/collection/decks" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Decks</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold">Build a deck from your collection</h1>
+    </div>
   </header>
 
   <p class="text-sm text-muted mb-5">

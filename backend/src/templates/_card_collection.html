@@ -86,7 +86,7 @@
         <form hx-post="/collection/stack/{{s.id}}/edit" name="condition_select_{{s.id}}" hx-trigger="hiddenChange" hx-target="#card-collection" hx-swap="outerHTML" class="shrink-0">
           <input type="hidden" name="version" value="{{ s.version }}" />
           {% set label %}
-            {% if s.condition %}{% for key, val in condition_codes if val == s.condition %}{{ key | condition_badge }}{% endfor %}{% else %}<i class="fa-solid fa-file-circle-question"></i>{% endif %}
+            {{ s.condition | condition_badge(show_missing_condition=true) }}
           {% endset %}
           {% call select_field.render(
             identifier="condition_select_"~s.id,

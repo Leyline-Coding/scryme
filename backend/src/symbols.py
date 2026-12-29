@@ -157,19 +157,23 @@ def finish_badge(
 
 def condition_badge(
     value: str | None = "",
+    show_missing_condition: bool = False,
+    size: str='h-2.5 w-2.5',
 ) -> Markup:
     """ Badge to show card condition inline. """
-    if(value and value.lower()=="nm"):
+    if(value and (value.lower()=="nm" or value.lower()=="near_mint")):
         bg="bg-emerald-500"
-    elif(value and value.lower()=="lp"):
+    elif(value and (value.lower()=="lp" or value.lower()=="slightly_played")):
         bg="bg-amber-500"
-    elif(value and value.lower()=="mp"):
+    elif(value and (value.lower()=="mp" or value.lower()=="moderatly_played")):
         bg="bg-orange-500"
-    elif(value and value.lower()=="hp"):
+    elif(value and (value.lower()=="hp" or value.lower()=="heavily_played")):
         bg="bg-red-500"
+    elif not show_missing_condition:
+        return Markup("")
     else:
-        bg="bg-sky-500"
-    return Markup(f'<span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full {bg}"'
+        return Markup('<i class="fa-solid fa-circle-question"></i>')
+    return Markup(f'<span class="inline-block {size} shrink-0 rounded-full {bg}"'
                   f' leading-none aria-hidden="true"></span>')
 
 
@@ -177,7 +181,7 @@ def language_badge(
     value: str | None = "",
     show_system_language: bool = False,
     text_size: str | None = "",
-    padding:str='px-1 py-0.5',
+    padding: str='px-1 py-0.5',
 ) -> Markup:
     """ Badge to show card language inline.
     show_system_language forces the badge even if value matches the system language."""

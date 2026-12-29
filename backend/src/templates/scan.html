@@ -8,10 +8,10 @@
 <script src="/static/scan.js?v={{ script_version }}"></script>
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6" x-data="scanPage" x-cloak>
-  <header class="page-header flex flex-wrap items-center gap-3">
+  <header class="flex flex-wrap items-center gap-3">
     {% include "_brand.html" %}
     <h1 class="text-lg font-semibold">Scan cards</h1>
-    <a href="/collection" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">Collection →</a>
+    <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0">Collection →</a>
   </header>
 
   {# --- first run: the models and catalog are not on this instance yet ------------------------- #}

@@ -80,5 +80,8 @@ async def test_the_icon_shows_wherever_the_place_is_listed(client, session):
         assert f'<i class="{classes}"></i>' in locations
     assert '<i class="fa-solid fa-crown"></i>' in (await client.get("/collection/binders")).text
     assert '<i class="fa-solid fa-dragon"></i>' in (await client.get("/collection/decks")).text
-    assert 'fa-solid fa-crown mr-2' in (await client.get(f"/binders/view/{binder_id}")).text
-    assert 'fa-solid fa-dragon mr-1' in (await client.get(f"/decks/{deck_id}")).text
+    # The header icon doubles as the icon-picker trigger and the h1's gap-2 provides
+    # the spacing, so the old mr-2/mr-1 suffixes are gone; what must survive is the
+    # custom glyph itself reaching the page.
+    assert 'fa-solid fa-crown' in (await client.get(f"/binders/view/{binder_id}")).text
+    assert 'fa-solid fa-dragon' in (await client.get(f"/decks/{deck_id}")).text

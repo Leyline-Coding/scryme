@@ -44,23 +44,31 @@
 }"
 x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
 $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
-  <header class="flex flex-wrap items-center gap-3 mb-3">
-    {# Below md: just the logo + page title — the primary links and page actions live in the
-       floating hamburger drawer (_mobile_menu.html). pr-14 keeps the title clear of the
-       floating hamburger, which sits in the same corner. #}
-    <div class="md:hidden flex items-center gap-3 min-w-0 pr-14">
-      {% include "_brand.html" %}
-      <h1 class="text-lg font-semibold truncate">Search</h1>
-    </div>
-    {# At md+ the full row: brand + primary links + page actions. Nothing floats over
-       the right edge here (the drawer's hamburger is mobile-only), so no clearance. #}
-    <div class="hidden md:flex md:flex-1 md:flex-wrap md:items-center md:gap-3">
+  {# The sibling nav *is* the header: the row's bottom hairline separates it from the content,
+     and the active sibling doubles as the page title (the h1 lives in the nav) so the name is
+     never printed twice. Page actions ride on the same row at md+; below md the floating
+     hamburger drawer (_mobile_menu.html) carries them instead. #}
+  <header class="page-head mb-3">
     {% include "_brand.html" %}
-    <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
-    <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0" id="my-collection-link">My Collection</a>
-    <a href="/prices" class="text-sm text-muted hover:text-fg shrink-0">Prices</a>
+    {% set nav = 'search' %}
+    <nav class="page-tabs" aria-label="Section">
+      {# Text-only: the active tab doubles as the page title, and an icon on it (or on just
+         some tabs) reads as noise — the row is quiet section navigation, nothing more. #}
+      {% for key, label, href in [
+          ('search', 'Search', '/search'),
+          ('collection', 'My Collection', '/collection'),
+          ('prices', 'Prices', '/prices'),
+        ] %}
+        {% if nav == key %}
+        <h1 class="page-tab page-tab-active text-lg font-semibold">{{ label }}</h1>
+        {% else %}
+        <a href="{{ href }}" class="page-tab text-lg font-semibold hidden md:inline">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
 
     {# Page actions — pushed to the right of the top row. #}
+    <div class="ml-auto hidden md:flex items-center gap-3 shrink-0">
     {% if not read_only %}
     <div class="ml-auto shrink-0 relative" x-data="savedMenu()">
       {# Saved menu #}
@@ -68,7 +76,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="saved_menu",
         label="Saved",
         icon="fa-solid fa-magnifying-glass-plus",
-        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium",
       )%}
         {% for s in saved_searches %}
         <div class="flex items-center group hover:bg-surface-2">
@@ -98,30 +106,31 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="export_menu",
         label="Export",
         icon="fa-solid fa-file-export",
-        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium",
       )%}
         <button @click="download('csv'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">CSV</button>
         <button @click="download('txt'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">Decklist (.txt)</button>
         <button @click="download('manabox'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">ManaBox CSV</button>
       {% endcall %}
     </div>
-    <a href="/upload" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">
+    <a href="/upload" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium">
       <i class="fa-solid fa-file-arrow-up"></i> Upload
     </a>
     {% if scanner_available() %}
-    <a href="/scan" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">
+    <a href="/scan" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium">
       <i class="fa-solid fa-barcode"></i> Scan
     </a>
     {% endif %}
     </div>
+  </header>
 
-    <div class="order-last w-full">
+  <div class="min-w-0">
       <form name="live-search" id="live-search" hx-get="/search"  hx-target="#results" hx-push-url="true" hx-trigger="submit, keyup changed delay:350ms from:input[name=q], change" hx-indicator="#search-spinner">
         {% include "_search_bar.html" %}
         {# Single source of truth for the direction field; both the desktop filter-row
            toggle and the mobile overflow toggle write to it. #}
         <input type="hidden" name="dir" :value='dir'>
-        <div class="flex flex-wrap items-center gap-2 text-sm">
+        <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
           <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Search scope">
             <label class="cursor-pointer">
               <input type="radio" name="scope" value="collection" class="peer sr-only" {% if scope != 'all' %}checked{% endif %} />
@@ -141,7 +150,8 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
               document.querySelector('#live-search input[name=dir]').value = dir;
               document.querySelector('#live-search').requestSubmit();
             })">
-            <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
+            <i x-show="dir=='desc'"{{' x-cloak' if dir=='asc' else ''}} class="fa-solid fa-arrow-down-wide-short"></i>
+            <i x-show="dir=='asc'"{{' x-cloak' if dir=='desc' else ''}} class="fa-solid fa-arrow-down-short-wide"></i>
           </button>
           {% call select_field.render(
             identifier="sort_selector",
@@ -205,8 +215,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
           {% endif %}
         </div>
       </form>
-    </div>
-  </header>
+  </div>
 
   {% include "_movers_panel.html" %}
 

@@ -33,7 +33,10 @@
 <div x-data="{ navOpen: false }"
       x-effect="document.body.classList.toggle('overflow-hidden', navOpen && window.innerWidth < 768)">
   {# Floating hamburger — same corner as the gear, mobile only. #}
+  {# data-corner-widget: the corner guard in base.html keeps header actions clear of whichever
+     corner control is visible (this hamburger below md, the settings gear from md up). #}
   <button type="button" @click="navOpen = true" aria-label="Open menu" :aria-expanded="navOpen"
+          data-corner-widget
           class="fixed top-3 right-3 z-50 md:hidden print:hidden rounded-full bg-surface-2 hover:bg-surface-3
                  border border-edge w-10 h-10 flex items-center justify-center shadow-lg transition">
     <i class="fa-solid fa-bars text-fg"></i>

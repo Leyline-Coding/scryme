@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
+{% set nav = 'prices' %}
 {% block title %}Prices · scryme{% endblock %}
 
 {# Mobile drawer: the header's Stats link moves into the drawer's page-actions section. #}
@@ -42,10 +43,26 @@
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  {# The sibling nav *is* the header: the row's bottom hairline separates it from the content,
+     and the active sibling doubles as the page title (the h1 lives in the nav) so the name is
+     never printed twice. #}
+  <header class="page-head mb-3">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold">Price history</h1>
-    <a href="/collection/stats" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Stats →</a>
+    <nav class="page-tabs" aria-label="Section">
+      {# Text-only: the active tab doubles as the page title, and an icon on it (or on just
+         some tabs) reads as noise — the row is quiet section navigation, nothing more. #}
+      {% for key, label, href in [
+          ('search', 'Search', '/search'),
+          ('collection', 'My Collection', '/collection'),
+          ('prices', 'Prices', '/prices'),
+        ] %}
+        {% if nav == key %}
+        <h1 class="page-tab page-tab-active text-lg font-semibold">{{ label }}</h1>
+        {% else %}
+        <a href="{{ href }}" class="page-tab text-lg font-semibold hidden md:inline">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
   </header>
 
   {# Acquisition profit/loss — purchase price vs. current market #}

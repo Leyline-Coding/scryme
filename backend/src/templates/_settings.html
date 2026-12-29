@@ -4,7 +4,9 @@
 {% if request.url.path != '/settings' %}
 {# On mobile the gear is replaced by the floating hamburger (_mobile_menu.html), whose drawer
    carries a Settings entry — so the gear only shows from md up. #}
-<a href="/settings" title="Settings" aria-label="Settings"
+{# Marked data-corner-widget so the corner guard at the end of base.html can keep header
+   actions clear of it (the hamburger in _mobile_menu.html carries the same marker). #}
+<a href="/settings" title="Settings" aria-label="Settings" data-corner-widget
    class="fixed top-3 right-3 z-50 print:hidden rounded-full bg-surface-2 hover:bg-surface-3
           border border-edge w-10 h-10 hidden md:flex items-center justify-center shadow-lg transition">
   <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-fg" viewBox="0 0 24 24"

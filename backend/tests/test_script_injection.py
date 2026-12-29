@@ -374,7 +374,8 @@ def test_no_template_interpolates_into_a_confirm_call():
     """Every ``confirm('…')`` in the templates must be a constant string."""
     offenders = []
     for path in Path("src/templates").rglob("*.html"):
-        for m in re.finditer(r"confirm\((['\"])(.*?)\1\)", path.read_text(), re.S):
+        for m in re.finditer(r"confirm\((['\"])(.*?)\1\)",
+                             path.read_text(encoding="utf-8"), re.S):
             confirm_text = m.group(2)
             # Allow legitimate Jinja templating that is used for conditional logic
             # Check if it has actual script injection patterns

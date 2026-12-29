@@ -1,21 +1,17 @@
 {# Storage-location hub (#160) as a collection tab: boxes (physical) + binders + decks. #}
-<summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none">
-  <p class="text-sm text-muted mb-4">
-    <span>
-      Where your cards physically live. A card sits in one place - a <b>box</b>, a <b>binder</b>, or a
-      <b>deck</b> - set from the card's page. For flexible, overlapping labels use
-      <a href="/collection/tags" class="underline hover:text-fg">tags</a>. What's the functional 
-      difference between a box and a binder?
-    </span>
-    <a id="summary_short" href="#" onclick="toggleSummaryText('summary_short', 'summary_full'); return false;" class="text-accent hover:underline">Read more</a>
-    <span id="summary_full" style="display:none;">
-      A box is a basic, bulk storage option where cards are managed in bulk via scryfall syntax and stacks-
-      identical copies of cards with the same name from the same set, same printing, condition, and language etc.
-      A binder is a special kind of storage meant to display individual cards, and can be shared publicly with share links.
-      <a href="#" onclick="toggleSummaryText('summary_short', 'summary_full'); return false;" class="text-accent hover:underline">Read less</a>
-    </span>
-  </p>
-</summary>
+{# The box/binder definitions ride in a tooltip behind the info icon, not a Read-more toggle. #}
+<div class="text-sm text-muted mb-4">
+  Where your cards physically live. A card sits in one place - a <b>box</b>, a <b>binder</b> <span class="group relative inline-block">
+    <i class="fa-solid fa-circle-info"></i>
+    {% call tooltip.render(align="left", width="w-80") %}
+    <div class="font-semibold">What's the functional difference between a box and a binder?</div>
+    <div class="mt-1"><b>Box</b> — basic, bulk storage: cards are managed in bulk via Scryfall syntax without any special features.</div>
+    <div class="mt-1"><b>Binder</b> — a special kind of storage meant to display individual cards in a predefined order and can be shared publicly with share links.</div>
+    {% endcall %}
+  </span>, or a
+  <b>deck</b> - set from the card's page. For flexible, overlapping labels use
+  <a href="/collection/tags" class="underline hover:text-fg">tags</a>.
+</div>
 
 
 {# Boxes — the physical bulk-storage containers you create here. #}
@@ -65,11 +61,6 @@
         <div class="font-medium truncate hover:text-accent">
           <i class="{{ b.icon_class }}"></i> <span id="box-name-{{b.id}}">{{ b.name }}</span>
           {% if not read_only %}
-          <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ b.name }}"
-                  hx-get="/locations/box/{{ b.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
-                  class="ml-2 text-muted hover:text-accent" @click.stop>
-            <i class="fa-solid fa-icons"></i>
-          </button>
           <button type="button" 
                   hx-post="/edit-name"
                   hx-vals="{{ {'placeholder': b.name, 'action': '/boxes/' ~ b.id ~ '/rename', 'target': '#box-name-' ~ b.id} | tojson | forceescape }}"
@@ -91,6 +82,11 @@
           <i class="fa-solid fa-book-bookmark"></i>
         </a>
         {% if not read_only %}
+        <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ b.name }}"
+                  hx-get="/locations/box/{{ b.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+                  class="text-muted hover:text-accent" @click.stop>
+          <i class="fa-solid fa-icons"></i>
+        </button>
         <form hx-delete="/boxes/{{ b.id }}" hx-headers='{"X-Refresh-Page": "true"}' class="shrink-0"
               data-confirm="Delete box {{ b.name }}? Its cards become unfiled."
               onsubmit="return confirm(this.dataset.confirm)">
@@ -139,12 +135,13 @@
     {% if decks %}
     <ul class="divide-y divide-edge rounded-xl border border-edge bg-surface">
       {% for d in decks %}
+      {% set filed_value = location_values.get('deck', {}).get(d.id, 0) %}
       <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
         <a href="/decks/{{ d.id }}" class="font-medium truncate hover:text-accent flex-1 min-w-0"><i class="{{ d.icon_class }}"></i> {{ d.name }}</a>
         <span class="text-muted tabular-nums shrink-0">
           <span class="text-muted tabular-nums shrink-0">{{ '{:,}'.format(locations.get('deck', {}).get(d.id, {}) | attr('quantity') | default(0)) }} of {{deck_sizes[d.id]['main'] + deck_sizes[d.id]['side']}} cards</span>
           <span class="text-muted tabular-nums shrink-0 inline-block w-10 text-right" title="Mainboard deck size">({{deck_sizes[d.id]['main']}})</span>
-          • <span title="Current value of the cards filed in this deck">{{ location_values.get('deck', {}).get(d.id, 0) | currency_filter(currency) }}</span>
+          • <span class="group relative">{{ filed_value | currency_filter(currency) }} <i class="fa-solid fa-circle-info"></i>{{ deck_value.hover(filed_value, min_costs[d.id], currency, 'Current value of the cards filed in this deck', 'What the cards filed in this deck are worth, at market prices.') }}</span>
         </span>
         <a class="text-muted hover:text-accent text-sm tap" 
           href="/search?q={{ ('loc:\"deck:' ~ d.name ~ '\"') | urlencode }}&scope=collection"

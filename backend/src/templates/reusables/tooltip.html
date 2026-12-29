@@ -1,0 +1,19 @@
+{# A hover tooltip: the overlay revealed by hovering — or, on a touch screen, tapping — its
+   `group relative` parent. No ancestor of that parent may carry `overflow-hidden`, or the
+   desktop card is clipped out of sight.
+
+   Phones get the select_field / modal treatment: the overlay becomes a centred,
+   near-fullscreen panel over a dimmed backdrop that fades in with it, so tapping anywhere
+   else dismisses both. md and up it stays the small card hanging off the parent's edge.
+
+   The body comes from a {% call %} block. `align` picks the edge the desktop card hangs from
+   ("right" or "left"); `width` is the card's Tailwind width class, applied at md and up;
+   `backdrop=False` omits the phone-only dimmer. #}
+{% macro render(align="right", width="w-72", backdrop=True) %}
+{% if backdrop %}
+<div class="pointer-events-none fixed inset-0 z-40 bg-black/50 opacity-0 transition-opacity md:hidden group-hover:opacity-100" aria-hidden="true"></div>
+{% endif %}
+<div class="pointer-events-none z-50 rounded-lg bg-surface-2 ring-1 ring-edge px-3 py-2 text-left text-xs font-normal text-fg shadow-xl transition opacity-0 group-hover:opacity-100 fixed left-4 right-4 top-1/2 -translate-y-1/2 max-h-[80vh] overflow-y-auto overscroll-contain md:absolute md:top-full md:mt-2 md:translate-y-0 md:max-h-none md:overflow-visible md:overscroll-auto {{ 'md:left-auto md:right-0' if align == 'right' else 'md:left-0 md:right-auto' }} md:{{ width }}" role="tooltip">
+  {{ caller() }}
+</div>
+{% endmacro %}

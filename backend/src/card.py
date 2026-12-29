@@ -68,7 +68,7 @@ async def card_name_text_search_matcher() -> None:
       return automaton
 
 
-def linkify_names(text: str, automaton, useMarkdown:bool=False) -> Markup:
+def linkify_names(text: str, automaton, use_markdown:bool=False) -> Markup:
     text_lower = text.lower()
     matches = []
 
@@ -89,7 +89,7 @@ def linkify_names(text: str, automaton, useMarkdown:bool=False) -> Markup:
         if start < pos:
             continue
         result.append(escape(text[pos:start]))
-        if(useMarkdown):
+        if(use_markdown):
             result.append('['+escape(text[start:end])+f'](/card/{item_id})' )
         else:
             result.append(
@@ -131,7 +131,7 @@ def linkify_type_line(type_line: str) -> Markup:
         else:
             # For actual words, create a link to search for that word as a type
             # Remove trailing punctuation but keep leading punctuation
-            clean_token = re.sub(r'[^\w]+$', '', token)  # Remove trailing punctuation
+            clean_token = re.sub(r'\b\W+$', '', token)  # Remove trailing punctuation
             if clean_token:  # Only process if there's actual content after removing punctuation
                 # Create search URL for type search (t:) with the word
                 encoded_word = re.escape(clean_token.lower())

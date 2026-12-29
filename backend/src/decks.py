@@ -561,8 +561,8 @@ class DeckCoverage:
     # Maps format -> {"illegal_cards": [names], "unmatched": [names]}
     legality_details: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     # Stack coverage
-    stack_coverage = dict[uuid.UUID, StackCoverage]
-    combined_stack_coverage = dict[uuid.UUID, StackCoverage]
+    stack_coverage: dict[uuid.UUID, StackCoverage] = field(default_factory=dict)
+    combined_stack_coverage: dict[uuid.UUID, StackCoverage] = field(default_factory=dict)
 
     @property
     def is_legal(self) -> bool:
@@ -946,7 +946,7 @@ async def deck_stats(
 
             # Parse mana cost to extract color symbols
             for mana_type, amount in card.parse_mana_cost().items():
-                if(mana_type in mana_cost_distribution.keys()):
+                if(mana_type in mana_cost_distribution):
                     mana_cost_distribution[mana_type] += amount*c.quantity
                 else:
                     mana_cost_distribution[mana_type] = amount*c.quantity
@@ -956,7 +956,7 @@ async def deck_stats(
         # For each mana production outcome find the quantity that produces the largest
         # amount of that color
         for mana_type, amount in card.get_mana_sources().items():
-            if(mana_type in mana_sources_distribution.keys()):
+            if(mana_type in mana_sources_distribution):
                 mana_sources_distribution[mana_type] += amount*c.quantity
             elif(amount > 0):
                 mana_sources_distribution[mana_type] = amount*c.quantity
@@ -965,7 +965,7 @@ async def deck_stats(
         # For each mana production outcome find the total quantity that produces the most mana.
         # It takes the iendty "M" if more than one colour is produced.
         for mana_type, amount in card.get_combined_mana_sources().items():
-            if(mana_type in mana_sources_distribution_comb.keys()):
+            if(mana_type in mana_sources_distribution_comb):
                 mana_sources_distribution_comb[mana_type] += amount*c.quantity
             else:
                 mana_sources_distribution_comb[mana_type] = amount*c.quantity

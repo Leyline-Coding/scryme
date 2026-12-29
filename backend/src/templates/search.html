@@ -1,14 +1,20 @@
 {% extends "base.html" %}
 {% import "forms/select_field.html" as select_field %}
+{# The mobile hamburger drawer (_mobile_menu.html) adds saved-searches + export items and the
+   Upload action to section 2 of the drawer on this page. #}
+{% set mobile_menu_search = true %}
+{% set mobile_actions = [
+    {'label': 'Upload', 'icon': 'fa-solid fa-file-arrow-up', 'href': '/upload'},
+  ] %}
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
-<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6" x-data="{
+<div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 overflow-x-hidden md:overflow-x-visible" x-data="{
   preferredLang: {{prefs.lang | tojson | forceescape}}, 
   ai: {{ (true if nl else false) | tojson | forceescape }},
   dir: {{ dir | tojson | forceescape }},
   scope: {{ scope | tojson | forceescape }},
-  sidebarOpen: false, 
+  sidebarOpen: false,
   combined_by: {{ combined_by | tojson | forceescape }},
   columns: JSON.parse(localStorage.getItem('search_columns')) || {
     name: true,
@@ -38,13 +44,31 @@
 }"
 x-init="$watch('columns', val => localStorage.setItem('search_columns', JSON.stringify(val)));
 $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));">
-  <header class="flex flex-wrap items-center gap-3 mb-3">
+  {# The sibling nav *is* the header: the row's bottom hairline separates it from the content,
+     and the active sibling doubles as the page title (the h1 lives in the nav) so the name is
+     never printed twice. Page actions ride on the same row at md+; below md the floating
+     hamburger drawer (_mobile_menu.html) carries them instead. #}
+  <header class="page-head mb-3">
     {% include "_brand.html" %}
-    <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
-    <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0" id="my-collection-link">My Collection</a>
-    <a href="/prices" class="text-sm text-muted hover:text-fg shrink-0">Prices</a>
+    {% set nav = 'search' %}
+    <nav class="page-tabs" aria-label="Section">
+      {# Text-only: the active tab doubles as the page title, and an icon on it (or on just
+         some tabs) reads as noise — the row is quiet section navigation, nothing more. #}
+      {% for key, label, href in [
+          ('search', 'Search', '/search'),
+          ('collection', 'My Collection', '/collection'),
+          ('prices', 'Prices', '/prices'),
+        ] %}
+        {% if nav == key %}
+        <h1 class="page-tab page-tab-active text-lg font-semibold">{{ label }}</h1>
+        {% else %}
+        <a href="{{ href }}" class="page-tab text-lg font-semibold hidden md:inline">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </nav>
 
     {# Page actions — pushed to the right of the top row. #}
+    <div class="ml-auto hidden md:flex items-center gap-3 shrink-0">
     {% if not read_only %}
     <div class="ml-auto shrink-0 relative" x-data="savedMenu()">
       {# Saved menu #}
@@ -52,7 +76,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="saved_menu",
         label="Saved",
         icon="fa-solid fa-magnifying-glass-plus",
-        label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium",
       )%}
         {% for s in saved_searches %}
         <div class="flex items-center group hover:bg-surface-2">
@@ -82,61 +106,53 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="export_menu",
         label="Export",
         icon="fa-solid fa-file-export",
-        label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium",
       )%}
         <button @click="download('csv'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">CSV</button>
         <button @click="download('txt'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">Decklist (.txt)</button>
         <button @click="download('manabox'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">ManaBox CSV</button>
       {% endcall %}
     </div>
-    <a href="/upload" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">
+    <a href="/upload" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium">
       <i class="fa-solid fa-file-arrow-up"></i> Upload
     </a>
     {% if scanner_available() %}
-    <a href="/scan" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium">
+    <a href="/scan" class="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-3.5 py-1.5 text-sm font-medium">
       <i class="fa-solid fa-barcode"></i> Scan
     </a>
     {% endif %}
+    </div>
+  </header>
 
-    <div class="order-last w-full">
+  <div class="min-w-0">
       <form name="live-search" id="live-search" hx-get="/search"  hx-target="#results" hx-push-url="true" hx-trigger="submit, keyup changed delay:350ms from:input[name=q], change" hx-indicator="#search-spinner">
         {% include "_search_bar.html" %}
-        <div class="flex flex-wrap items-center gap-2 text-sm">
+        {# Single source of truth for the direction field; both the desktop filter-row
+           toggle and the mobile overflow toggle write to it. #}
+        <input type="hidden" name="dir" :value='dir'>
+        <div class="flex flex-wrap items-center gap-2 text-sm mb-3">
           <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Search scope">
             <label class="cursor-pointer">
               <input type="radio" name="scope" value="collection" class="peer sr-only" {% if scope != 'all' %}checked{% endif %} />
-              <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='collection'">Mine</span>
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='collection'">Mine</span>
             </label>
             <label class="cursor-pointer border-l border-edge">
               <input type="radio" name="scope" value="all" class="peer sr-only" {% if scope == 'all' %}checked{% endif %} />
-              <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='all'">All cards</span>
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='all'">All cards</span>
             </label>
           </div>
-          <input type="hidden" name="dir" :value='dir'>
-          <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent" 
+          {# Sort controls, md and up, exactly as before. Below md the same two controls
+             render inside the results-row overflow panel (search_results.html) instead;
+             this copy is hidden there and the overflow copy is hidden here. #}
+          <div class="hidden md:flex md:flex-wrap md:items-center md:gap-2">
+          <button class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent"
             @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => {
               document.querySelector('#live-search input[name=dir]').value = dir;
               document.querySelector('#live-search').requestSubmit();
             })">
-            <i x-show="dir=='desc'" class="fa-solid fa-arrow-down-wide-short"></i><i x-show="dir=='asc'" class="fa-solid fa-arrow-down-short-wide"></i>
+            <i x-show="dir=='desc'"{{' x-cloak' if dir=='asc' else ''}} class="fa-solid fa-arrow-down-wide-short"></i>
+            <i x-show="dir=='asc'"{{' x-cloak' if dir=='desc' else ''}} class="fa-solid fa-arrow-down-short-wide"></i>
           </button>
-          
-          {# Group the options by their group attribute #}
-          {% set grouped_options = {} %}
-          {% for option in sort_options %}
-            {% if option.group %}
-              {% if grouped_options[option.group] is not defined %}
-                {% set _ = grouped_options.update({option.group: []}) %}
-              {% endif %}
-              {% set _ = grouped_options[option.group].append(option) %}
-            {% else %}
-              {% if grouped_options['Basic Attributes'] is not defined %}
-                {% set _ = grouped_options.update({'Basic Attributes': []}) %}
-              {% endif %}
-              {% set _ = grouped_options['Basic Attributes'].append(option) %}
-            {% endif %}
-          {% endfor %}
-          
           {% call select_field.render(
             identifier="sort_selector",
             field_name="sort",
@@ -146,7 +162,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
             label_style="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent",
             title="Sort by"
           )%}
-            {% for group_name, options in grouped_options.items() %}
+            {% for group_name, options in grouped_sort_options.items() %}
               <div class="px-3 py-1.5 text-xs font-semibold text-muted uppercase tracking-wide [&:not(:first-child)]:border-t [&:not(:first-child)]:border-edge [&:not(:first-child)]:mt-1 [&:not(:first-child)]:pt-1">Sort by {{ group_name }}</div>
               {% for option in options %}
               <button type="button" @click="sort_selector = false; document.getElementById('sort_selector').value = '{{option.key}}'; label_content = {{ option.label | tojson | forceescape }}; document.querySelector('#live-search').requestSubmit()" class="block w-full text-left px-3 py-1.5 {%if option.key==sort%}bg-surface-2 {%endif%}hover:bg-surface-3">
@@ -156,42 +172,31 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
             {% endfor %}
           {% endcall %}
 
-          {# Combination options #}
-          <span hx-ignore>
+          </div>
+
+          {# Combination options: a three-choice pill — the scope toggle's look — at every
+             breakpoint, a sibling of the scope pill. The radios carry name="combined_by",
+             so the form's change trigger resubmits on pick; the cookie write keeps the
+             saved preference fresh for links that arrive without the parameter. #}
           {% set comb_options = [
             {'key': 'combined_oracle', 'label': 'Oracles'},
             {'key': 'combined_printing', 'label': 'Printings'},
-            {'key': 'distinct', 'label': 'Distinct Stacks'},
+            {'key': 'distinct', 'label': 'Distinct'},
           ] %}
-
-          {# Combination dropdown #}
-          {% call select_field.render(
-            identifier="combined_by_selector",
-            field_name="combined_by",
-            label=(comb_options | selectattr('key', 'equalto', combined_by) | first).label,
-            value=combined_by,
-            selection_sets_label=True,
-            label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
-            title="Combined by",
-            x_model="combined_by"
-          )%}
+          <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Combined by">
             {% for option in comb_options %}
-            <button type="button" @click="open = false; selected={{option.key | tojson | forceescape}}; label_content = {{ option.label | tojson | forceescape}}; setCookiePref('scryme_combined_by', {{option.key | tojson | forceescape}})
-              document.querySelector('#live-search').requestSubmit()"
-              class="block w-full text-left px-3 py-1.5 {%if combined_by==option.key%}bg-surface-2 {%endif%}hover:bg-surface-3">
-              {{ option.label }}
-            </button>
+            <label class="cursor-pointer{% if not loop.first %} border-l border-edge{% endif %}">
+              <input type="radio" name="combined_by" value="{{ option.key }}" class="peer sr-only"
+                     {% if combined_by == option.key %}checked{% endif %} />
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg"
+                    @click="combined_by={{ option.key | tojson | forceescape }}; document.cookie = 'scryme_combined_by={{ option.key }};path=/;max-age=31536000;samesite=lax'">{{ option.label }}</span>
+            </label>
             {% endfor %}
-          {% endcall %}
-          </span>
-
-          <button class="rounded-full bg-surface border border-edge px-3 py-1.5 md:hidden" @click="sidebarOpen = true">
-            <i class="fa-solid fa-sliders"></i>
-          </button>
+          </div>
 
           {# Universal search filter indicator (#143): always-on syntax applied to every query. #}
           {% if universal %}
-          <div class="flex items-center gap-2 text-sm text-muted md:ml-auto">
+          <div class="hidden md:flex items-center gap-2 text-sm text-muted md:ml-auto">
             <span class="text-muted">Always applied:</span>
             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5
               {% if universal_error %}bg-rose-500/15 text-rose-500{% else %}bg-surface{% endif %}">
@@ -210,8 +215,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
           {% endif %}
         </div>
       </form>
-    </div>
-  </header>
+  </div>
 
   {% include "_movers_panel.html" %}
 
@@ -238,35 +242,34 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
       var input = document.querySelector('input[name=q]');
       if (input) input.dispatchEvent(new Event('change', { bubbles: true }));  // re-run the search
     }
+    // Export / save-current-search helpers. Global (not just inside the Alpine dropdowns) so the
+    // mobile hamburger drawer (_mobile_menu.html) can call them too.
+    function scrymeExport(fmt) {
+      var p = new URLSearchParams(globalThis.location.search);
+      p.set("fmt", fmt);
+      p.delete("page");
+      globalThis.location = "/export?" + p.toString();
+    }
+    function scrymeSaveSearch() {
+      var name = globalThis.prompt("Name this search:");
+      if (!name) return;
+      // Save the live query/scope/sort from the URL (kept current by hx-push-url).
+      var src = new URLSearchParams(globalThis.location.search);
+      var body = new URLSearchParams();
+      body.set("name", name);
+      body.set("q", src.get("q") || "");
+      body.set("scope", src.get("scope") || "collection");
+      body.set("sort", src.get("sort") || "name");
+      body.set("dir", src.get("dir") || "asc");
+      fetch("/saved", { method: "POST", body: body }).then(function () {
+        globalThis.location.reload();
+      });
+    }
     function exportMenu() {
-      return {
-        open: false,
-        download(fmt) {
-          var p = new URLSearchParams(globalThis.location.search);
-          p.set("fmt", fmt);
-          p.delete("page");
-          globalThis.location = "/export?" + p.toString();
-        },
-      };
+      return { open: false, download: scrymeExport };
     }
     function savedMenu() {
-      return {
-        save() {
-          var name = globalThis.prompt("Name this search:");
-          if (!name) return;
-          // Save the live query/scope/sort from the URL (kept current by hx-push-url).
-          var src = new URLSearchParams(globalThis.location.search);
-          var body = new URLSearchParams();
-          body.set("name", name);
-          body.set("q", src.get("q") || "");
-          body.set("scope", src.get("scope") || "collection");
-          body.set("sort", src.get("sort") || "name");
-          body.set("dir", src.get("dir") || "asc");
-          fetch("/saved", { method: "POST", body: body }).then(function () {
-            globalThis.location.reload();
-          });
-        },
-      };
+      return { save: scrymeSaveSearch };
     }
   </script>
 

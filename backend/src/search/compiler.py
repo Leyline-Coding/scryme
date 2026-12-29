@@ -37,6 +37,14 @@ _RARITY_ABBR = {"c": "common", "u": "uncommon", "r": "rare", "m": "mythic", "s":
 
 _NUMERIC_RE = r"^-?[0-9]+(\.[0-9]+)?$"
 
+# Scryfall's is:hybrid / is:phyrexian. Braces only ever wrap mana symbols in mana_cost and
+# oracle_text, so scoping the match to {...} keeps other slashes (e.g. the " // " face
+# separator in joined multi-faced text) from matching. A Phyrexian hybrid ({G/W/P}) counts
+# as both, matching Scryfall — hence the lookahead: {X/P} is Phyrexian but NOT hybrid, while
+# {X/Y} and {X/Y/P} are hybrid. Postgres ARE supports (?!…).
+_HYBRID_SYMBOL_RE = r"\{[^}/]+/(?!P\})[^}/]+(?:/P)?\}"  # {W/U}, {2/W}, {G/W/P}, ...
+_PHYREXIAN_SYMBOL_RE = r"\{[^}]*P\}"  # {P}, {2/P}, {W/P}, {G/W/P}, ...
+
 
 # --- helpers ---------------------------------------------------------------
 
@@ -355,6 +363,15 @@ def _is(term: Term, pair_mode: bool = False) -> ColumnElement:
         # not merely "this printing can be foil/etched". Etched is a kind of foil, so is:foil
         # includes etched copies while is:etched stays strict.
         return _finish(("foil", "etched") if val == "foil" else ("etched",), pair_mode)
+    if val in ("hybrid", "phyrexian"):
+        # Pure card predicate (like layout), so pair_mode is irrelevant. Scryfall scans both the
+        # mana cost and the oracle text; _face_join already folds face costs into mana_cost with
+        # " // ", so one regex covers multi-faced cards.
+        pattern = _HYBRID_SYMBOL_RE if val == "hybrid" else _PHYREXIAN_SYMBOL_RE
+        return or_(
+            Card.mana_cost.op("~*")(pattern),
+            Card.oracle_text.op("~*")(pattern),
+        )
     # Fall back to a boolean flag on the raw card object (promo, reserved, reprint,
     # game_changer, ...); some keywords are aliased to Scryfall's underlying field name.
     return Card.raw[_IS_FLAG_ALIASES.get(val, val)].astext == "true"

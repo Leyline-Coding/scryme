@@ -105,6 +105,10 @@ templates.env.filters["language_badge"] = language_badge
 templates.env.globals["lan_available"] = lambda: get_settings().lan_guard
 # False when SCRYME_SCANNER_ENABLED=false — hides the links to the card scanner (/scan).
 templates.env.globals["scanner_available"] = lambda: get_settings().scanner_enabled
+# True when SCRYME_READ_ONLY=true — the global mobile nav (_mobile_menu.html, included by
+# base.html on every page) uses it to hide write actions; most routes also pass a per-page
+# `read_only` context var, but the nav must work everywhere.
+templates.env.globals["read_only_mode"] = lambda: get_settings().read_only
 # Shown in the footer for quick reference.
 templates.env.globals["app_version"] = __version__
 

@@ -33,19 +33,75 @@
 <div>
 </div>
 {% elif result and result.row_count > 0 %}
-<div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center mb-3">
-  <p class="text-sm text-muted">
-    <span id="search-spinner" class="htmx-indicator peer">
-      <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
-    </span>
-    <span class="peer-[.htmx-request]:hidden">
-      {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
-      {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
-      {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
-    </span>
-  </p>
+<div x-data="{ viewMore: false }" class="mb-3 md:flex md:items-center md:justify-between md:gap-4">
+  <div class="flex items-center gap-2">
+    {# Facet trigger: below md it lives here — left of the count, always visible. The facet
+       sidebar itself renders further down in this partial; above md the sidebar is a
+       permanent column and no trigger is needed. Gated on facets so a collection with
+       nothing to filter by does not get a dead button. #}
+    {% if facets %}
+    <button type="button" class="md:hidden shrink-0 rounded-full bg-surface border border-edge px-3 py-1.5 hover:border-accent"
+            @click="sidebarOpen = true" aria-label="Filter facets">
+      <i class="fa-solid fa-sliders"></i>
+    </button>
+    {% endif %}
+    <p class="text-sm text-muted flex-1 min-w-0 flex flex-col sm:flex-row sm:gap-2">
+      <span id="search-spinner" class="htmx-indicator peer">
+        <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
+      </span>
+      <span class="peer-[.htmx-request]:hidden">
+        {% if result.total_pages > 1 %}page {{ result.page }} of {{ result.total_pages }} ·{% endif %}
+        {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
+      </span>
+      <span class="peer-[.htmx-request]:hidden">
+        {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
+      </span>
+    </p>
+    {% if views %}
+    {# Below md the view controls (page size, attributes, scroll, layout) collapse into this
+       "…" panel so the results start right under the search bar. #}
+    <button type="button" class="md:hidden shrink-0 rounded-full bg-surface border border-edge px-3 py-1.5 text-sm hover:border-accent"
+            @click="viewMore = !viewMore" aria-label="View options">
+      <i class="fa-solid fa-ellipsis"></i>
+    </button>
+    {% endif %}
+  </div>
   {% if views %}
-  <div class="flex flex-wrap justify-end items-center md:col-span-2 gap-2 shrink-0 text-xs">
+  <div class="mt-2 md:mt-0 md:flex md:flex-wrap md:justify-end md:items-center md:gap-2 shrink-0 text-xs"
+       :class="viewMore ? 'max-md:flex max-md:flex-wrap max-md:items-center max-md:justify-end max-md:gap-2' : 'max-md:hidden'">
+    {# Sort controls: below md they live in this overflow panel (the filter-row copy in
+       search.html is hidden there); at md+ the filter row owns them, so this wrapper is
+       md:hidden. The option writes target the filter row's hidden #sort_selector input
+       (still in the DOM below md) and resubmit #live-search, so the URL/state pipeline
+       is unchanged; this copy's own macro input carries an inert name. #}
+    <div class="md:hidden flex flex-wrap items-center gap-2">
+      <button type="button" class="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent"
+        @click="dir = (dir=='desc' ? 'asc': 'desc') ; $nextTick(() => {
+          document.querySelector('#live-search input[name=dir]').value = dir;
+          document.querySelector('#live-search').requestSubmit();
+        })" aria-label="Toggle sort direction">
+        <i x-show="dir=='desc'"{{' x-cloak' if dir=='asc' else ''}} class="fa-solid fa-arrow-down-wide-short"></i>
+        <i x-show="dir=='asc'"{{' x-cloak' if dir=='desc' else ''}} class="fa-solid fa-arrow-down-short-wide"></i>
+      </button>
+      {% call select_field.render(
+        identifier="sort_selector_m",
+        field_name="sort_m",
+        label=(sort_options | selectattr('key', 'equalto', sort) | first).label,
+        value=sort,
+        selection_sets_label=True,
+        label_style="rounded-full bg-surface border border-edge px-4 py-2 text-sm font-medium hover:border-accent",
+        title="Sort by"
+      )%}
+        {% for group_name, options in grouped_sort_options.items() %}
+        <div class="px-3 py-1.5 text-xs font-semibold text-muted uppercase tracking-wide [&:not(:first-child)]:border-t [&:not(:first-child)]:border-edge [&:not(:first-child)]:mt-1 [&:not(:first-child)]:pt-1">Sort by {{ group_name }}</div>
+        {% for option in options %}
+        <button type="button" @click="open = false; document.getElementById('sort_selector').value = '{{option.key}}'; label_content = {{ option.label | tojson | forceescape }}; document.querySelector('#live-search').requestSubmit()" class="block w-full text-left px-3 py-1.5 {%if option.key==sort%}bg-surface-2 {%endif%}hover:bg-surface-3">
+          {{ option.label }}
+        </button>
+        {% endfor %}
+        {% endfor %}
+      {% endcall %}
+    </div>
     <label class="sr-only" for="page-size">Cards per page</label>
     <select id="page-size" onchange="setCookiePref('scryme_page_size', this.value)"
             class="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent">
@@ -113,11 +169,11 @@
     <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0">
       <label class="cursor-pointer">
         <input type="radio" name="card-view" value="grid" class="peer sr-only" autocomplete="off" {% if view == 'grid' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
       </label>
       <label class="cursor-pointer border-l border-edge">
         <input type="radio" name="card-view" value="list" class="peer sr-only" autocomplete="off" {% if view == 'list' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
       </label>
     </div>
   </div>
@@ -199,7 +255,7 @@
   {% if view == 'list' %}
   {# Compact table view #}
   <div class="overflow-x-auto rounded-xl ring-1 ring-edge">
-    <table class="w-full text-sm">
+    <table class="min-w-full text-sm">
       <thead class="text-xs text-muted text-left bg-surface-2">
         <tr>
           {% if not read_only %}<th class="w-8"></th>{% endif %}

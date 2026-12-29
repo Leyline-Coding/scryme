@@ -25,7 +25,7 @@
 </div>
 {% if ai_ready %}
 {# AI / natural-language mode (#171): translate to Scryfall syntax, then run it. #}
-<div x-show="ai" class=" flex w-full items-center mb-3">
+<div x-show="ai" x-cloak class=" flex w-full items-center mb-3">
   <div x-data="{ _nl: '', nlIsFocused: false, suggestions: [], selectedIndex: -1}" class="relative w-full"
       @focusin="nlIsFocused = true" 
       @keydown.escape="nlIsFocused = false"

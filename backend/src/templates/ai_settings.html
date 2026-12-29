@@ -1,12 +1,17 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Home', 'href': '/'} %}
 {% block title %}AI settings · scryme{% endblock %}
 
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  <header class="flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold">AI settings</h1>
-    <a href="/" class="ml-auto text-sm text-muted hover:text-fg">← Home</a>
+    {% include "_back_button.html" %}
+    <div class="crumb">
+      <a href="/" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Home</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold">AI settings</h1>
+    </div>
   </header>
 
   <p class="text-sm text-muted mb-4">

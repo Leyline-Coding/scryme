@@ -1,16 +1,21 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Trade', 'href': '/collection/trade'} %}
 {% block title %}{{ view.pool.name }} · scryme{% endblock %}
 {% block content %}
 {% set pool = view.pool %}
 <div class="max-w-5xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-2">
+  <header class="flex flex-wrap items-center gap-3 mb-2">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold truncate">{{ pool.name }}</h1>
+    {% include "_back_button.html" %}
+    <div class="crumb">
+      <a href="/collection/trade" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Trades</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold truncate">{{ pool.name }}</h1>
+    </div>
     {% if pool.partner %}<span class="text-sm text-muted truncate">with {{ pool.partner }}</span>{% endif %}
     {% if pool.status == 'closed' %}
     <span class="rounded-full bg-surface-2 text-muted text-xs px-2 py-0.5">closed</span>
     {% endif %}
-    <a href="/collection/trade" class="ml-auto text-sm text-muted hover:text-fg shrink-0">Trade →</a>
   </header>
 
   {# The valuation basis is frozen on the pool so both sides of a trade read the same totals

@@ -95,6 +95,8 @@ id:wubrg       five-color identity
 | --- | --- | --- |
 | `is:foil` |  |  |
 | `is:etched` |  |  |
+| `is:hybrid` |  | contains a hybrid mana symbol (`{W/U}`, `{2/W}`, …) in its mana cost or oracle text |
+| `is:phyrexian` |  | contains a Phyrexian mana symbol (`{P}`, `{W/P}`, …) in its mana cost or oracle text |
 | `is:transform` |  |  |
 | `is:doublesided` | `is:dfc` |  |
 | `is:split` |  |  |

@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Back', 'js': 'history.back()'} %}
 {% block title %}{{ card.name }} · scryme{% endblock %}
 {% block content %}
 <div class="max-w-5xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  <header class="flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
-    <a href="javascript:history.back()" class="text-sm text-muted hover:text-fg">← Back</a>
+    {% include "_back_button.html" %}
+    <a href="javascript:history.back()" class="text-sm text-muted hover:text-fg max-md:hidden">← Back</a>
   </header>
 
   <div class="grid grid-cols-1 md:grid-cols-[300px_1fr] gap-6">

@@ -3,7 +3,10 @@
   windowed=None,
   total_months=None
 ) %}
-<div class="flex items-end gap-1 h-32">
+{# overflow-x-clip: a long series (one bar per snapshot) must never widen the page —
+   clipped at the row instead. clip (not auto) keeps the tooltips from spawning a
+   scrollbar and leaves the vertical axis alone. #}
+<div class="flex items-end gap-1 h-32 overflow-x-clip">
   {% for p in points %}
   <div class="group relative h-full w-full flex items-end">
     <div class="flex-1 bg-accent rounded-t hover:opacity-80 min-h-[2px] z-10"

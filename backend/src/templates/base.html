@@ -4,7 +4,7 @@
   <title>{% block title %}scryme{% endblock %}</title>
   {% include "_head_meta.html" %}
 </head>
-<body class="min-h-full flex flex-col bg-bg text-fg antialiased">
+<body class="min-h-full flex flex-col bg-bg text-fg antialiased pb-14 md:pb-0">
   {% if read_only %}
   <div class="bg-amber-500/90 text-slate-900 text-center text-sm py-1 font-medium">
     Demo mode &mdash; this is a shared, read-only sandbox collection.
@@ -14,6 +14,7 @@
     {% block content %}{% endblock %}
   </main>
   {% include "_footer.html" %}
+  {% include "_mobile_menu.html" %}
   {% include "_settings.html" %}
   {% include "_dragdrop.html" %}
   {% include "_alerts.html" %}
@@ -25,5 +26,64 @@
   <div id="chat-modal"></div>
   {# One-shot modals loaded by HTMX from anywhere in the app (e.g. the location icon picker). #}
   <div id="app-modal"></div>
+
+  {# Corner-widget guard: the settings gear (md up) and the hamburger (below md) share the
+     viewport's top-right corner, and header rows that carry right-aligned actions reach under
+     them at narrow viewports. Measure the actual overlap and reserve it as margin-right on the
+     row's right-most child. Idempotent by construction — the child's margin-free right edge is
+     reconstructed from its current box — so repeated runs neither accumulate nor oscillate.
+     When the widget doesn't reach the content, nothing is set and the actions stay perfectly
+     right-justified with the page. #}
+  <script>
+    (function () {
+      var GAP = 12; /* breathing room kept between the actions and the widget */
+      var ticking = false;
+      function visibleWidget() {
+        var els = document.querySelectorAll('[data-corner-widget]');
+        for (var i = 0; i < els.length; i++) {
+          if (getComputedStyle(els[i]).display !== 'none') { return els[i]; }
+        }
+        return null;
+      }
+      function guard() {
+        ticking = false;
+        var w = visibleWidget();
+        var wr = w ? w.getBoundingClientRect() : null;
+        var zoneLeft = wr ? wr.left - GAP : Infinity;
+        document.querySelectorAll('main header').forEach(function (head) {
+          var kids = Array.prototype.filter.call(head.children, function (kid) {
+            return getComputedStyle(kid).display !== 'none'
+              && kid.getBoundingClientRect().width > 0;
+          });
+          if (!kids.length) { return; }
+          /* The right-most visible child is the action group the widget can collide with. */
+          var target = kids.reduce(function (a, b) {
+            return b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a;
+          });
+          var tr = target.getBoundingClientRect();
+          var placed = parseFloat(target.style.marginRight) || 0;
+          var natural = tr.right + placed; /* where the edge sits with no margin */
+          var crosses = wr && tr.top < wr.bottom && tr.bottom > wr.top;
+          var need = crosses ? Math.max(0, Math.ceil(natural - zoneLeft)) : 0;
+          target.style.marginRight = need ? need + 'px' : '';
+        });
+      }
+      function clearAll() {
+        document.querySelectorAll('main header').forEach(function (head) {
+          Array.prototype.forEach.call(head.children, function (kid) {
+            kid.style.marginRight = '';
+          });
+        });
+      }
+      function schedule() {
+        if (!ticking) { ticking = true; requestAnimationFrame(guard); }
+      }
+      guard();
+      window.addEventListener('resize', schedule);
+      /* Both widgets are print:hidden, so the reservation must not survive into print. */
+      window.addEventListener('beforeprint', clearAll);
+      window.addEventListener('afterprint', schedule);
+    })();
+  </script>
 </body>
 </html>

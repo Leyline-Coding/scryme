@@ -5,9 +5,9 @@ import uuid
 
 import pytest
 import pytest_asyncio
-from src.models import Box, Card, CollectionCard, Location
+from src.models import Binder, Box, Card, CollectionCard, Deck, Location
 from src.scryfall.mapping import card_to_columns
-from src.search import SearchError, SearchScope
+from src.search import SearchCombination, SearchError, SearchScope
 from src.search.ast import Term
 from src.search.compiler import compile_term
 from src.search.engine import run_search
@@ -218,6 +218,50 @@ async def test_tag_location_and_owned_finish(seeded, session):
     # Etched is a kind of foil: is:foil includes etched copies, is:etched stays strict.
     assert await _names(session, "is:foil") == {"Lightning Bolt", "Niv-Mizzet, Parun"}
     assert await _names(session, "is:etched") == {"Niv-Mizzet, Parun"}
+
+
+@pytest_asyncio.fixture
+async def filed_seeded(session):
+    """A binder, a box and a deck, each holding one different owned card."""
+    binder = Binder(name="Alpha Binders")
+    box = Box(name="Bulk Box")
+    deck = Deck(name="Explosive Goblins")
+    session.add_all([binder, box, deck])
+    await session.flush()
+    loc_ids = {}
+    for type_name, place in (("binder", binder), ("box", box), ("deck", deck)):
+        loc = Location(type=type_name, foreign_id=place.id)
+        session.add(loc)
+        await session.flush()
+        loc_ids[type_name] = loc.id
+    for raw in _RAW[:3]:  # Black Lotus, Lightning Bolt, Niv-Mizzet, Parun
+        session.add(Card(**card_to_columns(raw)))
+    session.add(CollectionCard(scryfall_id=str(_RAW[0]["id"]), quantity=1,
+                               location=loc_ids["box"]))
+    session.add(CollectionCard(scryfall_id=BOLT, quantity=2, location=loc_ids["binder"]))
+    session.add(CollectionCard(scryfall_id=NIV, quantity=1, location=loc_ids["deck"]))
+    await session.commit()
+    return loc_ids
+
+
+@pytest.mark.asyncio
+async def test_location_kind_filter(filed_seeded, session):
+    # A bare kind matches cards filed in *any* place of that kind — not a place named that kind.
+    assert await _names(session, "loc:binder") == {"Lightning Bolt"}
+    assert await _names(session, 'loc:"box"') == {"Black Lotus"}
+    assert await _names(session, "loc:deck") == {"Niv-Mizzet, Parun"}
+    assert await _names(session, "loc:BOX") == {"Black Lotus"}  # kinds are case-insensitive
+    # The named forms still narrow within a kind, and stay kind-specific.
+    assert await _names(session, 'loc:"binder:Alpha Binders"') == {"Lightning Bolt"}
+    assert await _names(session, 'loc:"binder:Bulk Box"') == set()
+    # Negation composes with the kind form.
+    assert "Lightning Bolt" not in await _names(session, "-loc:binder")
+    # Distinct mode compiles the term against the joined stack rows directly (pair_mode).
+    result = await run_search(session, "loc:binder", scope=SearchScope.COLLECTION,
+                              combined_by=SearchCombination.DISTINCT)
+    assert {
+        c.name for group in result.results for c, ccs in group for cc in ccs if cc is not None
+    } == {"Lightning Bolt"}
 
 
 @pytest.mark.asyncio

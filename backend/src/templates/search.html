@@ -319,6 +319,26 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
           class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-heart"></i> +<span x-text="quick_counter">1</span> Wishlist</button>
         <button type="button" id="bulk-add-btn" @click="bulkSubmit('add')" x-show="scope=='all'" x-cloak
           class="rounded-full bg-accent text-accent-fg px-2.5 py-1">+<span x-text="quick_counter">1</span> to collection</button>
+        {# Plan the selected printings into a deck under construction: the standard location
+           combobox narrowed to decks only — a planned list is not a storage place, so binders
+           and boxes are not offered, and write-ins / "Unfiled" mean nothing here. Choosing a
+           deck submits at once, like "Move To" and the trade picker beside it; the − / +
+           counter decides how many copies each printing gains. #}
+        {% set deck_places = (grouped_locations.get('deck', []) if grouped_locations else []) %}
+        {% if deck_places %}
+        <span x-show="scope=='all'" x-cloak>
+          {{ locations_select.render(
+               {'deck': deck_places},
+               name="bulk_deck_id",
+               label="Deck…",
+               icon="fa-solid fa-layer-group",
+               allow_write_ins=False,
+               show_unfiled=False,
+               on_change_callback="bulkSubmit('add_to_deck')",
+               label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm border border-edge hover:border-accent"
+             ) }}
+        </span>
+        {% endif %}
         {{ trade_select.render(
             trade_pools,
             id="trade_selector",

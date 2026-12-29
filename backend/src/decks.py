@@ -1013,6 +1013,107 @@ async def deck_stats(
     )
 
 
+@dataclass
+class MinConstructionCost:
+    """What this deck costs to build from scratch at the cheapest printing of every card.
+
+    Collectability and printing specificity are cast aside: for each DeckCard we take the lowest
+    price at which any printing sharing its oracle id can be bought — any set, any finish — and
+    multiply by the quantity. It answers "what would this deck cost a player who only wants to
+    play it", and serves as a coarse, approximate proxy for power level. The deck's displayed
+    value stays the collection-focused one (chosen printings and finishes); this rides beside it.
+    """
+    mainboard: float = 0.0
+    sideboard: float = 0.0
+    has_sideboard: bool = False        # the deck lists sideboard lines at all
+
+    @property
+    def total(self) -> float:
+        return round(self.mainboard + self.sideboard, 2)
+
+
+def _cheapest_finish_price(
+    prices: dict | None, market_prices: dict | None, source: str, currency: str
+) -> float:
+    """The lowest price at which one printing can be bought, in ``currency``, finish aside.
+
+    Base and foil prices are both candidates — a printing priced only in foil still counts at its
+    foil price — and the preferred-marketplace overlay applies first, as it does everywhere. A
+    printing with no price at all (a basic land) prices at zero.
+    """
+    resolved = resolve_prices(prices, market_prices, source)
+    candidates = [
+        p for p in (unit_price(resolved, "normal", currency),
+                    unit_price(resolved, "foil", currency))
+        if p > 0
+    ]
+    return min(candidates) if candidates else 0.0
+
+
+async def cheapest_by_oracle(
+    session: AsyncSession, oracle_ids: set, currency: str = "usd", source: str = "tcgplayer",
+) -> dict:
+    """``oracle_id -> lowest per-card price`` across every printing that shares the oracle.
+
+    Keys are stringified oracle ids — the column yields ``uuid.UUID`` objects while callers
+    (deck lines, JSON payloads) hold strings, and both must meet in the middle. One query prices
+    any number of oracles, so a page listing many decks can batch them. Cards whose oracle has no
+    printing in the database are absent from the result.
+    """
+    oracle_ids = {o for o in oracle_ids if o}
+    if not oracle_ids:
+        return {}
+    rows = (await session.execute(
+        select(Card.oracle_id, Card.prices, Card.market_prices)
+        .where(Card.oracle_id.in_(oracle_ids))
+    )).all()
+    cheapest: dict = {}
+    for oracle_id, prices, market_prices in rows:
+        price = _cheapest_finish_price(prices, market_prices, source, currency)
+        key = str(oracle_id)
+        if key not in cheapest or price < cheapest[key]:
+            cheapest[key] = price
+    return cheapest
+
+
+def min_cost_by_boards(
+    boards: list[tuple[str, str | uuid.UUID | None, int]], cheapest: dict
+) -> MinConstructionCost:
+    """Sum ``(board, oracle_id, quantity)`` lines against a cheapest-by-oracle map.
+
+    Oracle ids are stringified for the lookup: deck lines carry ``uuid.UUID`` objects while the
+    map's keys are strings (see :func:`cheapest_by_oracle`).
+
+    Lines without an oracle id — or whose oracle has no printing in the database — contribute
+    nothing: there is no cheaper swappable printing to find for them. They still count toward
+    ``has_sideboard``, though, so the breakdown shows a board the deck lists.
+    """
+    main = side = 0.0
+    has_side = False
+    for board, oracle_id, quantity in boards:
+        if board == "side":
+            has_side = True
+        price = cheapest.get(str(oracle_id)) if oracle_id else None
+        if price is None:
+            continue
+        if board == "side":
+            side += quantity * price
+        else:
+            main += quantity * price
+    return MinConstructionCost(
+        mainboard=round(main, 2), sideboard=round(side, 2), has_sideboard=has_side)
+
+
+async def min_construction_cost(
+    session: AsyncSession, deck: Deck, currency: str = "usd", source: str = "tcgplayer",
+) -> MinConstructionCost:
+    """Minimum deck construction cost for one deck, broken down by board."""
+    boards = [(c.board, c.oracle_id, c.quantity) for c in deck.cards]
+    cheapest = await cheapest_by_oracle(
+        session, {o for _, o, _ in boards if o}, currency, source)
+    return min_cost_by_boards(boards, cheapest)
+
+
 async def deck_legality(
     session: AsyncSession, deck: Deck) -> tuple[dict[str, bool], dict[str, dict], set[uuid.UUID]]:
     """Calculate legality of deck."""

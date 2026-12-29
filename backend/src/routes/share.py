@@ -23,7 +23,7 @@ from src.binder_service import get_all_binder_cards
 from src.config import get_settings
 from src.currency import get_currency, info
 from src.db import get_session
-from src.decks import deck_coverage, deck_stats
+from src.decks import deck_coverage, deck_stats, min_construction_cost
 from src.models import Binder, Deck
 from src.routes._safe import local_redirect
 from src.share import (
@@ -74,6 +74,9 @@ async def view_share(
         ctx["deck"] = deck
         # Only priced when the owner opted in — no point computing a total we won't show.
         ctx["stats"] = await deck_stats(session, deck) if link.show_prices else None
+        ctx["min_cost"] = (
+            await min_construction_cost(session, deck) if link.show_prices else None
+        )
         return templates.TemplateResponse(request, "share_deck.html", ctx)
 
     binder = await session.get(Binder, link.target_id)

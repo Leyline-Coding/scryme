@@ -1,14 +1,21 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Collection', 'href': '/collection/stats'} %}
+{# Mobile drawer: the header's Print button moves into the drawer's actions section. #}
+{% set mobile_actions = [{'label': 'Print', 'icon': 'fa-solid fa-print',
+                          'js': 'window.print()'}] %}
 {% block title %}Valuation report · scryme{% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-4 print:hidden">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">Valuation report</h1>
     <div class="ml-auto flex items-center gap-3 text-sm shrink-0">
       <button type="button" onclick="window.print()"
-              class="rounded-full bg-accent text-accent-fg px-3 py-1.5 font-medium"><i class="fa-solid fa-print"></i> Print</button>
-      <a href="/collection/stats" class="text-muted hover:text-fg">← Collection</a>
+              class="shrink-0 rounded-full bg-accent border border-edge hover:border-accent px-4 py-2 text-sm font-medium max-md:hidden">
+        <i class="fa-solid fa-print"></i> Print
+      </button>
+      <a href="/collection/stats" class="text-muted hover:text-fg max-md:hidden">← Collection</a>
     </div>
   </header>
 

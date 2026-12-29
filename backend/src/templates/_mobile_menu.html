@@ -1,18 +1,37 @@
 {# Mobile navigation: floating hamburger + slide-in drawer + bottom tab bar.
 
-   On small screens this replaces the top-right gear and the per-page action row: the
-   drawer carries the primary navigation plus the page actions (upload, scan, settings),
-   and the bottom tab bar keeps the four primary sections within thumb reach. Desktop
-   (md+) is untouched — the gear and the page headers behave exactly as before.
+   On small screens this replaces the per-page action row. The
+   drawer reads top to bottom:
 
-   Search-specific items (saved searches, export) render only when the page sets
-   `mobile_menu_search` at its top level (see search.html); the helpers they call
-   (scrymeSaveSearch / scrymeExport) live in search.html's inline script. #}
+   1. the primary sections — the same list as the bottom tab bar (Search, Collection,
+      Prices, Scan), icons and active state reused;
+   2. the page's top-level actions — ``mobile_actions``, a list of rows. A row is a dict
+      with ``label``, optional ``icon`` and exactly one behaviour: ``href`` (link),
+      ``js`` (call a global function), ``event`` (dispatch a bubbling window CustomEvent
+      the page listens for with ``@name.window`` — for opening page-scoped UI such as a
+      modal the drawer can't reach directly), or ``attrs`` (raw attributes, e.g. htmx).
+      /search keeps its saved-searches + export items here too (``mobile_menu_search``);
+   3. misc: All Cards + Settings.
+
+   The page's return action is not in the drawer: ``mobile_back`` still drives the header
+   back-button slot (``_back_button.html``), which is disabled for now — native mobile
+   back controls cover it — but the wiring stays so it can be re-enabled.
+
+   Every drawer row closes the drawer before acting. Desktop (md+) is untouched — the
+   gear and the page headers behave exactly as before. #}
 {% set nav_path = request.url.path %}
 {% set scope_all = request.query_params.get('scope') == 'all' %}
 {% set is_search = nav_path.startswith('/search') %}
+{% set tabs = [
+    ('Search', '/search', 'fa-solid fa-magnifying-glass', is_search and not scope_all),
+    ('Collection', '/collection', 'fa-solid fa-box-archive', nav_path.startswith('/collection')),
+    ('Prices', '/prices', 'fa-solid fa-tag', nav_path.startswith('/prices')),
+  ] %}
+{% if scanner_available() %}
+{% set _ = tabs.append(('Scan', '/scan', 'fa-solid fa-barcode', nav_path.startswith('/scan'))) %}
+{% endif %}
 <div x-data="{ navOpen: false }"
-     x-effect="document.body.classList.toggle('overflow-hidden', navOpen && window.innerWidth < 768)">
+      x-effect="document.body.classList.toggle('overflow-hidden', navOpen && window.innerWidth < 768)">
   {# Floating hamburger — same corner as the gear, mobile only. #}
   <button type="button" @click="navOpen = true" aria-label="Open menu" :aria-expanded="navOpen"
           class="fixed top-3 right-3 z-50 md:hidden print:hidden rounded-full bg-surface-2 hover:bg-surface-3
@@ -41,23 +60,22 @@
       </button>
     </div>
 
+    {# Section 1 — the primary sections: the same list as the bottom tab bar. #}
     <nav class="mt-5 flex flex-col gap-1" aria-label="Primary">
-      {% for label, href, icon, active in [
-          ('Search', '/search', 'fa-solid fa-magnifying-glass', is_search and not scope_all),
-          ('All Cards', '/search?scope=all', 'fa-solid fa-globe', is_search and scope_all),
-          ('My Collection', '/collection', 'fa-solid fa-box-archive', nav_path.startswith('/collection')),
-          ('Prices', '/prices', 'fa-solid fa-tag', nav_path.startswith('/prices')),
-        ] %}
+      {% for label, href, icon, active in tabs %}
       <a href="{{ href }}"
          class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
                 {{ 'text-accent font-medium' if active else 'text-fg' }}">
-        <i class="{{ icon }} w-4 text-center text-muted"></i> {{ label }}
+        <i class="{{ icon }} w-4 text-center {{ 'text-accent' if active else 'text-muted' }}"></i>
+        {{ label }}
       </a>
       {% endfor %}
     </nav>
 
-    {% if mobile_menu_search %}
-    <div class="mt-5 border-t border-edge pt-4">
+    {# Section 2 — the page's top-level actions. #}
+    {% if mobile_menu_search or mobile_actions %}
+    <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
+      {% if mobile_menu_search %}
       {% if not read_only_mode() %}
       <h3 class="px-3 text-xs font-semibold text-muted uppercase tracking-wide">Saved searches</h3>
       <div class="mt-1 flex flex-col">
@@ -82,31 +100,49 @@
         <button type="button" @click="navOpen = false; scrymeExport('manabox')"
                 class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">ManaBox CSV</button>
       </div>
+      {% endif %}
+      {% for a in mobile_actions | default([]) %}
+      {% if a.href is defined %}
+      <a href="{{ a.href }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg hover:bg-surface-2">
+        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+      </a>
+      {% elif a.js is defined %}
+      <button type="button" @click="navOpen = false; {{ a.js }}"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+      </button>
+      {% elif a.event is defined %}
+      <button type="button" @click="navOpen = false; $dispatch('{{ a.event }}')"
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+      </button>
+      {% elif a.attrs is defined %}
+      <button type="button" @click="navOpen = false"
+              {% for k, v in a.attrs.items() %}{{ k }}="{{ v }}" {% endfor %}
+              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+      </button>
+      {% endif %}
+      {% endfor %}
     </div>
     {% endif %}
 
+    {# Section 3 — misc. #}
     <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
-      <a href="/upload" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-        <i class="fa-solid fa-file-arrow-up w-4 text-center text-muted"></i> Upload</a>
-      {% if scanner_available() %}
-      <a href="/scan" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
-            {{ 'text-accent font-medium' if nav_path.startswith('/scan') else '' }}">
-        <i class="fa-solid fa-barcode w-4 text-center text-muted"></i> Scan</a>
-      {% endif %}
-      <a href="/settings" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-        <i class="fa-solid fa-gear w-4 text-center text-muted"></i> Settings</a>
+      <a href="/search?scope=all"
+         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                {{ 'text-accent font-medium' if is_search and scope_all else 'text-fg' }}">
+        <i class="fa-solid fa-globe w-4 text-center {{ 'text-accent' if is_search and scope_all else 'text-muted' }}"></i>
+        All Cards</a>
+      <a href="/settings"
+         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                {{ 'text-accent font-medium' if nav_path.startswith('/settings') else 'text-fg' }}">
+        <i class="fa-solid fa-gear w-4 text-center {{ 'text-accent' if nav_path.startswith('/settings') else 'text-muted' }}"></i>
+        Settings</a>
     </div>
   </aside>
 
   {# Bottom tab bar #}
-  {% set tabs = [
-      ('Search', '/search', 'fa-solid fa-magnifying-glass', is_search and not scope_all),
-      ('Collection', '/collection', 'fa-solid fa-box-archive', nav_path.startswith('/collection')),
-      ('Prices', '/prices', 'fa-solid fa-tag', nav_path.startswith('/prices')),
-    ] %}
-  {% if scanner_available() %}
-  {% set _ = tabs.append(('Scan', '/scan', 'fa-solid fa-barcode', nav_path.startswith('/scan'))) %}
-  {% endif %}
   {# The tab row deliberately carries no safe-area padding: the viewport meta has no
      viewport-fit=cover, so device insets are already excluded from the layout viewport
      and env() is 0 on every target browser. Gecko Android is the exception — it feeds its

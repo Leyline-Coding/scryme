@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Back', 'href': '/trade/pool/' ~ view.pool.id} %}
 {% block title %}Settle {{ view.pool.name }} · scryme{% endblock %}
 {% block content %}
 {% set pool = view.pool %}
 <div class="max-w-3xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-2">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold truncate">Settle "{{ pool.name }}"</h1>
-    <a href="/trade/pool/{{ pool.id }}" class="ml-auto text-sm text-muted hover:text-fg shrink-0">← Back</a>
+    <a href="/trade/pool/{{ pool.id }}" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">← Back</a>
   </header>
   <p class="text-sm text-muted mb-4">
     This is the only step that changes your collection. Untick anything that fell through — it
@@ -88,7 +90,7 @@
     <p class="text-sm text-muted">This instance is read-only, so nothing can be settled here.</p>
     {% else %}
     <div class="flex flex-wrap items-center gap-3">
-      <a href="/trade/pool/{{ pool.id }}" class="rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm text-muted"><i class="fa-solid fa-arrow-left"></i> Back</a>
+      <a href="/trade/pool/{{ pool.id }}" class="rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm text-muted max-md:hidden"><i class="fa-solid fa-arrow-left"></i> Back</a>
       <button type="submit" class="ml-auto rounded-full bg-accent text-accent-fg px-4 py-2 text-sm font-medium">
         <i class="fa-solid fa-handshake"></i> Settle this trade
       </button>

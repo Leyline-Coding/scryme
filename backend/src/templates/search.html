@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% import "forms/select_field.html" as select_field %}
-{# The mobile hamburger drawer (_mobile_menu.html) adds saved-searches + export items on this page. #}
+{# The mobile hamburger drawer (_mobile_menu.html) adds saved-searches + export items and the
+   Upload action to section 2 of the drawer on this page. #}
 {% set mobile_menu_search = true %}
+{% set mobile_actions = [
+    {'label': 'Upload', 'icon': 'fa-solid fa-file-arrow-up', 'href': '/upload'},
+  ] %}
 {% block title %}Search · scryme{% endblock %}
 {% block content %}
 
@@ -48,9 +52,9 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
       {% include "_brand.html" %}
       <h1 class="text-lg font-semibold truncate">Search</h1>
     </div>
-    {# At md+ the full row: brand + primary links + page actions, with .page-header's
-       3.25rem right padding so the fixed gear never covers the action buttons. #}
-    <div class="hidden md:flex md:flex-1 md:flex-wrap md:items-center md:gap-3 md:pr-[3.25rem]">
+    {# At md+ the full row: brand + primary links + page actions. Nothing floats over
+       the right edge here (the drawer's hamburger is mobile-only), so no clearance. #}
+    <div class="hidden md:flex md:flex-1 md:flex-wrap md:items-center md:gap-3">
     {% include "_brand.html" %}
     <a href="/search?scope=all" class="text-sm text-muted hover:text-fg shrink-0" id="all-cards-link">All Cards</a>
     <a href="/collection" class="text-sm text-muted hover:text-fg shrink-0" id="my-collection-link">My Collection</a>
@@ -64,7 +68,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="saved_menu",
         label="Saved",
         icon="fa-solid fa-magnifying-glass-plus",
-        label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium",
       )%}
         {% for s in saved_searches %}
         <div class="flex items-center group hover:bg-surface-2">
@@ -94,7 +98,7 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
         identifier="export_menu",
         label="Export",
         icon="fa-solid fa-file-export",
-        label_style="rounded-full bg-surface border border-edge px-4 py-1.5 text-sm font-medium hover:border-accent",
+        label_style="shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium",
       )%}
         <button @click="download('csv'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">CSV</button>
         <button @click="download('txt'); open = false" class="block w-full text-left px-3 py-1.5 hover:bg-surface-2">Decklist (.txt)</button>
@@ -121,11 +125,11 @@ $watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON
           <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0" title="Search scope">
             <label class="cursor-pointer">
               <input type="radio" name="scope" value="collection" class="peer sr-only" {% if scope != 'all' %}checked{% endif %} />
-              <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='collection'">Mine</span>
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='collection'">Mine</span>
             </label>
             <label class="cursor-pointer border-l border-edge">
               <input type="radio" name="scope" value="all" class="peer sr-only" {% if scope == 'all' %}checked{% endif %} />
-              <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='all'">All cards</span>
+              <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" @click="scope='all'">All cards</span>
             </label>
           </div>
           {# Sort controls, md and up, exactly as before. Below md the same two controls

@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Home', 'href': '/'} %}
 {% block title %}Settings · scryme{% endblock %}
 {% block content %}
 
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="{ tab: {{ initial_tab | default('collection') | tojson | forceescape }} }">
   <header class="page-header flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">Settings</h1>
-    <a href="/" class="ml-auto text-sm text-muted hover:text-fg shrink-0">Home →</a>
+    <a href="/" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">Home →</a>
   </header>
 
   <div class="flex gap-1 border-b border-edge mb-6 text-sm">

@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Set completion', 'href': '/collection/stats?view=sets'} %}
 {% block title %}Set release calendar · scryme{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">Set release calendar</h1>
-    <a href="/collection/stats?view=sets" class="ml-auto text-sm text-muted hover:text-fg shrink-0">Set completion →</a>
+    <a href="/collection/stats?view=sets" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">Set completion →</a>
   </header>
 
   {% macro set_row(s, upcoming) %}

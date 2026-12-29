@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Devices', 'href': '/settings?tab=devices'} %}
 {% block title %}Pair a device · scryme{% endblock %}
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-12">
   <header class="page-header flex flex-wrap items-center gap-3">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">Pair a device</h1>
-    <a href="/settings?tab=devices" class="ml-auto text-sm text-muted hover:text-fg shrink-0">Devices →</a>
+    <a href="/settings?tab=devices" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">Devices →</a>
   </header>
 
   <p class="mt-6 text-sm text-muted">

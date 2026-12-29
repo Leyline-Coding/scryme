@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Binders', 'href': '/binders'} %}
 {% block title %}{{ binder.name }} · Binders · scryme{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold truncate flex items-center">
       <i class="{{ binder.icon_class }} mr-2"></i><span id="binder-name">{{ binder.name }}</span>
       {% if not read_only %}
@@ -21,7 +23,7 @@
       </button>
       {% endif %}
     </h1>
-    <a href="/binders" class="ml-auto text-sm text-muted hover:text-fg shrink-0">← Binders</a>
+    <a href="/binders" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">← Binders</a>
   </header>
 
   

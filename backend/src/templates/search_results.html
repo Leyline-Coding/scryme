@@ -45,14 +45,16 @@
       <i class="fa-solid fa-sliders"></i>
     </button>
     {% endif %}
-    <p class="text-sm text-muted flex-1 min-w-0">
+    <p class="text-sm text-muted flex-1 min-w-0 flex flex-col sm:flex-row sm:gap-2">
       <span id="search-spinner" class="htmx-indicator peer">
         <span class="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></span>
       </span>
       <span class="peer-[.htmx-request]:hidden">
+        {% if result.total_pages > 1 %}page {{ result.page }} of {{ result.total_pages }} ·{% endif %}
         {{ result.row_count }} result{{ '' if result.row_count == 1 else 's' }}
+      </span>
+      <span class="peer-[.htmx-request]:hidden">
         {% if result.card_count > 0 %}· {{ result.card_count }} card{{ '' if result.card_count == 1 else 's' }} from your collection{%endif%}
-        {% if result.total_pages > 1 %}· page {{ result.page }} of {{ result.total_pages }}{% endif %}
       </span>
     </p>
     {% if views %}
@@ -166,11 +168,11 @@
     <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0">
       <label class="cursor-pointer">
         <input type="radio" name="card-view" value="grid" class="peer sr-only" autocomplete="off" {% if view == 'grid' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
       </label>
       <label class="cursor-pointer border-l border-edge">
         <input type="radio" name="card-view" value="list" class="peer sr-only" autocomplete="off" {% if view == 'list' %}checked=""{% endif %}>
-        <span class="block px-4 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
       </label>
     </div>
   </div>

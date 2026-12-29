@@ -2,6 +2,10 @@
 {% import "charts/_vertical_bar_chart.html" as vertical_bar_chart %}
 {% block title %}Prices · scryme{% endblock %}
 
+{# Mobile drawer: the header's Stats link moves into the drawer's page-actions section. #}
+{% set mobile_actions = [{'label': 'Stats', 'icon': 'fa-solid fa-chart-line',
+                          'href': '/collection/stats'}] %}
+
 {% macro mover_list(movers) %}
   {% if movers %}
   <ul class="space-y-1">
@@ -41,7 +45,7 @@
   <header class="page-header flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
     <h1 class="text-lg font-semibold">Price history</h1>
-    <a href="/collection/stats" class="ml-auto text-sm text-muted hover:text-fg">Stats →</a>
+    <a href="/collection/stats" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Stats →</a>
   </header>
 
   {# Acquisition profit/loss — purchase price vs. current market #}

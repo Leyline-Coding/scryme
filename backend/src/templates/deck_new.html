@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Decks', 'href': '/collection/decks'} %}
 {% block title %}New deck · scryme{% endblock %}
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">New deck</h1>
-    <a href="/collection/decks" class="ml-auto text-sm text-muted hover:text-fg">Decks →</a>
+    <a href="/collection/decks" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Decks →</a>
   </header>
 
   {% if error %}

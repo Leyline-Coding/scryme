@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Build a deck', 'href': '/decks/build'} %}
 {% block title %}Commander finder · scryme{% endblock %}
 {% set _PIPS = {"W":"w","U":"u","B":"b","R":"r","G":"g"} %}
 {% block content %}
 <div class="max-w-2xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-2">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">What can I build?</h1>
-    <a href="/decks/build" class="ml-auto text-sm text-muted hover:text-fg">← Build a deck</a>
+    <a href="/decks/build" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">← Build a deck</a>
   </header>
   <p class="text-sm text-muted mb-5">
     Legendary creatures you own, ranked by how many owned, in-color, Commander-legal cards back them.

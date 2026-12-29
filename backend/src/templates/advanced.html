@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Plain search', 'href': '/search'} %}
 {% block title %}Advanced search · scryme{% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="advancedSearch({{ pre_d | tojson | forceescape }})">
   <header class="page-header flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold">Advanced search</h1>
-    <a href="/search" class="ml-auto text-sm text-muted hover:text-fg">Plain search →</a>
+    <a href="/search" class="ml-auto text-sm text-muted hover:text-fg max-md:hidden">Plain search →</a>
   </header>
 
   <p class="text-sm text-muted mb-5">

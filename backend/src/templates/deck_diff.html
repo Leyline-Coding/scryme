@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Deck', 'href': '/decks/' ~ deck.id} %}
 {% block title %}Diff · {{ deck.name }} · scryme{% endblock %}
 
 {# The <ul> lives inside the macro (not the caller) so Sonar's HTML checker sees each <li>
@@ -32,8 +33,9 @@
 <div class="max-w-2xl mx-auto px-4 py-6">
   <header class="page-header flex flex-wrap items-center gap-3 mb-4">
     {% include "_brand.html" %}
+    {% include "_back_button.html" %}
     <h1 class="text-lg font-semibold truncate">Diff · {{ deck.name }}</h1>
-    <a href="/decks/{{ deck.id }}" class="ml-auto text-sm text-muted hover:text-fg shrink-0">← Deck</a>
+    <a href="/decks/{{ deck.id }}" class="ml-auto text-sm text-muted hover:text-fg shrink-0 max-md:hidden">← Deck</a>
   </header>
 
   <p class="mb-4 text-sm text-muted">

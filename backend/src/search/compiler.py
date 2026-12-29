@@ -268,11 +268,21 @@ def _tag(term: Term, pair_mode: bool = False) -> ColumnElement:
 def _location(term: Term, pair_mode: bool = False) -> ColumnElement:
     # Physical storage location lives on collection_card; match printings with a stack there
     # Handle explicit type prefixed searches like "box:Library" that filter by exact label
-    location_value = term.value.lower()
+    location_value = term.value.lower().strip('"\'')
 
     # Special case for "unfiled" - cards where CollectionCard.location is NULL
     if location_value == "unfiled":
         condition = CollectionCard.location.is_(None)
+
+    elif location_value in LOCATION_TYPES:
+        # A bare location kind (loc:binder, loc:"box") matches cards filed in *any* place of
+        # that kind, rather than a place named "binder"/"box"/"deck".
+        condition = exists().where(
+            and_(
+                CollectionCard.location == Location.id,
+                Location.type == location_value,
+            )
+        )
 
     elif ":" in location_value:
         # Extract type from format like "box:Library"

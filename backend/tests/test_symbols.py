@@ -18,6 +18,38 @@ def test_mana_hybrid_phyrexian_and_specials():
     assert "ms-untap" in str(mana_symbols("{Q}"))
 
 
+def test_mana_tooltip_single_symbol_wording():
+    for token, tip in (("{W}", "One white mana"), ("{U}", "One blue mana"),
+                       ("{2}", "2 generic mana"), ("{X}", "X generic mana"),
+                       ("{T}", "Tap this permanent")):
+        assert f'role="tooltip">{tip}</span>' in str(mana_symbols(token)), token
+
+
+def test_mana_tooltip_hybrid_and_phyrexian_wording():
+    # Wording verified against Scryfall's own tooltips on their card pages.
+    for token, tip in (
+        ("{U/R}", "One blue or red mana"),  # e.g. Abandon Attachments
+        ("{W/U}", "One white or blue mana"),
+        ("{2/W}", "Two generic mana or one white mana"),  # e.g. Advice from the Fae
+        ("{R/P}", "One red mana or two life"),  # e.g. Act of Aggression
+        ("{G/W/P}", "One green mana, one white mana, or two life"),  # Ajani, Sleeper Agent
+        ("{W/U/P}", "One white mana, one blue mana, or two life"),
+        ("{P}", "Pay two life instead of one mana"),
+    ):
+        assert f'role="tooltip">{tip}</span>' in str(mana_symbols(token)), token
+
+
+def test_mana_tooltip_unknown_shape_falls_back_to_raw_label():
+    assert 'role="tooltip">{Q}</span>' in str(mana_symbols("{Q}"))
+
+
+def test_mana_hostile_hybrid_token_stays_literal():
+    hostile = '{W/U"><img src=x onerror=alert(1)>}'
+    out = str(mana_symbols(hostile))
+    assert "<img" not in out and 'class="' not in out
+    assert out == "{W/U&#34;&gt;&lt;img src=x onerror=alert(1)&gt;}"
+
+
 def test_mana_preserves_and_escapes_surrounding_text():
     out = str(mana_symbols("Add {G}."))
     assert out.startswith("Add ")

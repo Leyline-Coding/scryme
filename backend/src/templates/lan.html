@@ -1,8 +1,12 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Back', 'href': '/'} %}
 {% block title %}Share on LAN · scryme{% endblock %}
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-12">
-  {% include "_brand.html" %}
+  <div class="flex items-center gap-3">
+    {% include "_brand.html" %}
+    {% include "_back_button.html" %}
+  </div>
   <h1 class="mt-8 text-xl font-semibold">Share on your network</h1>
 
   {% if not available %}
@@ -61,6 +65,6 @@
   {% endif %}
   {% endif %}
 
-  <p class="mt-8"><a href="/" class="text-muted hover:text-accent underline">← Back</a></p>
+  <p class="mt-8"><a href="/" class="text-muted hover:text-accent underline max-md:hidden">← Back</a></p>
 </div>
 {% endblock %}

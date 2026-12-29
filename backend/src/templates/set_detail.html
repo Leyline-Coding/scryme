@@ -1,19 +1,26 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Sets', 'href': '/collection/stats?view=sets'} %}
 {% block title %}{{ set.name }} · scryme{% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-6">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  <header class="flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
-    <a href="/collection/stats?view=sets" class="text-sm text-muted hover:text-fg shrink-0">← Sets</a>
-    <a href="/search?q={{ ('s:' ~ set.code) | urlencode }}" class="ml-auto text-sm text-muted hover:text-fg">
+    {% include "_back_button.html" %}
+    <div class="crumb">
+      <a href="/collection/stats?view=sets" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Sets</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold truncate flex items-center gap-2 min-w-0">
+        <span class="text-2xl leading-none shrink-0">{{ set_symbol(set.code) }}</span>
+        <span class="truncate">{{ set.name }}</span>
+      </h1>
+    </div>
+    <a href="/search?q={{ ('s:' ~ set.code) | urlencode }}" class="text-sm text-muted hover:text-fg shrink-0">
       View owned →
     </a>
   </header>
 
   <div class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-6">
     <div class="flex items-center gap-2">
-      <span class="text-2xl leading-none">{{ set_symbol(set.code) }}</span>
-      <h1 class="text-lg font-semibold truncate">{{ set.name }}</h1>
       <span class="text-xs text-muted uppercase">{{ set.code }}</span>
       {% if set.set_type %}
       <span class="text-xs text-muted capitalize">· {{ set.set_type | replace('_', ' ') }}</span>

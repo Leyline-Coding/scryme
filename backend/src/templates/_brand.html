@@ -1,5 +1,7 @@
-{# scryme logo lockup: the (theme-tinted) magnifying-glass mark + wordmark, linking home. #}
-<a href="/" class="flex items-center gap-2 shrink-0">
+{# Brand lockup for page headers. Sits in a fixed-width .page-brand slot so every page's
+   breadcrumb crumb starts at the same x; on mobile the slot collapses (see app.css) and the
+   drawer's back button takes over. #}
+<a href="/" class="page-brand flex items-center gap-2 shrink-0">
   <span class="logo-mark w-6 h-6 sm:w-7 sm:h-7 text-accent" aria-hidden="true"></span>
   <span class="text-xl sm:text-2xl font-bold tracking-tight"><span class="text-accent">scry</span>me</span>
 </a>

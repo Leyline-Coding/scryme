@@ -2,6 +2,20 @@
 {% from "charts/_pie_chart.html" import pie_chart %}
 {% block title %}{{ cov.deck.name }} · scryme{% endblock %}
 
+{# Mobile drawer: return to the deck list, plus the page's top-level actions. "Manage" opens
+   the same modal as the header button — via a window event, because the drawer lives outside
+   this page's Alpine scope; the clipboard icon keeps it distinct from the drawer's Settings
+   (gear) entry. #}
+{% set mobile_back = {'label': 'Decks', 'href': '/collection/decks'} %}
+{% set mobile_actions = [
+    {'label': 'Manage Deck', 'icon': 'fa-solid fa-clipboard-list', 'event': 'scryme-manage'},
+  ] %}
+{% if ai_ready and not read_only %}
+{% set _ = mobile_actions.append({'label': 'Deck Assistant', 'icon': 'fa-solid fa-wand-magic-sparkles',
+    'attrs': {'hx-post': '/decks/' ~ cov.deck.id ~ '/ai/modal/open',
+              'hx-target': '#chat-modal', 'hx-swap': 'innerHTML'}}) %}
+{% endif %}
+
 {% set _COLOR_PIPS = {"White": "w", "Blue": "u", "Black": "b", "Red": "r", "Green": "g",
                       "Colorless": "c", "Multicolor": "multicolor"} %}
 {% macro bars(group, color=False) %}
@@ -24,37 +38,52 @@
 
 {% block content %}
 <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-6"
-     x-data="{ manage: false, manage_tab: '{{ 'export' if read_only else 'source' }}' }">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+     x-data="{ manage: false, manage_tab: '{{ 'export' if read_only else 'source' }}' }"
+     {# Drawer's "Manage" row dispatches this; the drawer itself can't reach `manage`. #}
+     @scryme-manage.window="manage = true">
+  <header class="flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold truncate">
-      {% if deck.icon %}<i class="{{ deck.icon_class }} mr-1"></i>{% endif %}<span id="deck-name">{{ deck.name }}</span>
-      {% if not read_only %}
-      <button type="button" title="Choose an icon" aria-label="Choose an icon for {{ deck.name }}"
-              hx-get="/locations/deck/{{ deck.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
-              class="ml-2 text-muted hover:text-accent"><i class="fa-solid fa-icons"></i></button>
-      <button type="button" 
-              hx-post="/edit-name"
-              hx-vals="{{ {'placeholder': deck.name, 'action': '/decks/' ~ deck.id ~ '/rename', 'target': '#deck-name'} | tojson | forceescape }}"
-              hx-target="#deck-name"
-              hx-swap="innerHTML"
-              hx-trigger="click"
-              class="ml-2 text-muted hover:text-accent">
-        <i class="fa-solid fa-pen"></i>
-      </button>
-      {% endif %}
-    </h1>
-    {# Deck settings (#441): source, export, proxies, upgrades and versions, in a modal. #}
+    {% include "_back_button.html" %}
+    {# Parent crumb + page title on one line. The deck's representative icon is itself the
+       icon-picker trigger (tooltip + accent hover say "changeable"); the rename pencil stays
+       but is deliberately faint until hovered. #}
+    <div class="crumb">
+      <a href="/collection/decks" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Decks</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold truncate flex items-center gap-2 min-w-0">
+        {% if not read_only %}
+        <button type="button" title="Change icon" aria-label="Change icon for {{ deck.name }}"
+                hx-get="/locations/deck/{{ deck.id }}/icon" hx-target="#app-modal" hx-swap="innerHTML"
+                class="icon-trigger shrink-0"><i class="{{ deck.icon_class }}"></i></button>
+        {% else %}
+        <i class="{{ deck.icon_class }} shrink-0" aria-hidden="true"></i>
+        {% endif %}
+        <span id="deck-name" class="truncate">{{ deck.name }}</span>
+        {% if not read_only %}
+        <button type="button" title="Rename deck" aria-label="Rename deck"
+                hx-post="/edit-name"
+                hx-vals="{{ {'placeholder': deck.name, 'action': '/decks/' ~ deck.id ~ '/rename', 'target': '#deck-name'} | tojson | forceescape }}"
+                hx-target="#deck-name"
+                hx-swap="innerHTML"
+                hx-trigger="click"
+                class="rename-trigger shrink-0 text-sm">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        {% endif %}
+      </h1>
+    </div>
+    {# Deck settings (#441): source, export, proxies, upgrades and versions, in a modal.
+       Sized like the Assistant pill next to it; the clipboard icon matches the drawer's
+       Manage row (and keeps it distinct from the drawer's Settings gear). #}
     <button type="button" @click="manage = true" title="Source, export, proxies, upgrades and versions"
-        class="ml-auto rounded-full bg-surface-2 border border-edge hover:border-accent px-2.5 py-1 text-sm"><i class="fa-solid fa-gear"></i><span class="hidden sm:inline"> Manage</span></button>
+        class="ml-auto shrink-0 rounded-full bg-surface border border-edge hover:border-accent px-4 py-2 text-sm font-medium max-md:hidden"><i class="fa-solid fa-clipboard-list"></i><span class="hidden sm:inline"> Manage</span></button>
     {# AI assist #}
     {% if ai_ready and not read_only %}
     <button hx-post="/decks/{{ cov.deck.id }}/ai/modal/open"
         hx-target="#chat-modal"
         hx-swap="innerHTML"
-        class="rounded-full bg-accent hover:bg-surface-3 px-2.5 py-1">✨<span class="hidden sm:inline"> Assistant</span></button>
+        class="shrink-0 rounded-full bg-accent border border-edge hover:border-accent px-4 py-2 text-sm font-medium max-md:hidden">✨<span class="hidden sm:inline"> Assistant</span></button>
     {% endif %}
-    <a href="/collection/decks" class="text-sm text-muted hover:text-fg shrink-0">Decks →</a>
   </header>
 
 

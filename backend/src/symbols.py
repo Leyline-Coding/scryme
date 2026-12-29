@@ -4,6 +4,9 @@ Scryfall mana costs and oracle text embed symbols as ``{...}`` tokens (e.g. ``{2
 ``{T}``, ``{W/U}``, ``{G/P}``). The vendored Mana font (``static/vendor/mana``) renders these via
 ``<i class="ms ms-...">`` classes. Set symbols use the Keyrune font (``ss ss-<set> ss-<rarity>``).
 
+Each mana icon also carries a hover tooltip with a human-readable description of the symbol;
+the wording for hybrid/Phyrexian symbols follows Scryfall's own tooltips (see ``_mana_tooltip``).
+
 These produce HTML, so the non-symbol text is escaped and the result is marked safe; the Jinja
 filters are registered in ``templating``.
 """
@@ -19,6 +22,17 @@ _TOKEN = re.compile(r"\{([^}]+)\}")
 
 # Tokens whose Mana class name isn't just the lowercased token with slashes removed.
 _SPECIAL = {"T": "tap", "Q": "untap", "½": "half", "∞": "infinity"}
+
+# Color names for human-readable tooltips, keyed by symbol letter.
+_COLOR_NAMES = {
+    "W": "white", "U": "blue", "B": "black", "R": "red", "G": "green", "C": "colorless",
+}
+
+# Scryfall spells small counts out in its tooltips ("two generic mana or one blue mana").
+_SMALL_NUMBERS = {
+    "1": "one", "2": "two", "3": "three", "4": "four", "5": "five",
+    "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten",
+}
 
 # A class-name fragment the Mana font could plausibly define, after normalisation: short and
 # purely lowercase ASCII alphanumerics ({W/U/P} -> wup, {1000000} -> 1000000, {T} -> tap).
@@ -36,6 +50,70 @@ def _mana_class(inner: str) -> str:
     return key.lower().replace("/", "")
 
 
+def _spelled(number: str) -> str:
+    return _SMALL_NUMBERS.get(number, number)
+
+
+def _join_options(options: list[str]) -> str:
+    """Join tooltip alternatives the way Scryfall does: 'A or B', 'A, B, or C'."""
+    if len(options) < 2:
+        return options[0]
+    if len(options) == 2:
+        return f"{options[0]} or {options[1]}"
+    return ", ".join(options[:-1]) + ", or " + options[-1]
+
+
+def _hybrid_tooltip(parts: list[str]) -> str | None:
+    """Wording for multi-symbol tokens: hybrid ({W/U}, {2/W}), Phyrexian ({W/P}) and
+    Phyrexian-hybrid ({W/U/P}). Returns None when the shape isn't a real symbol."""
+    if not parts or any(p not in _COLOR_NAMES and not p.isdigit() and p != "P" for p in parts):
+        return None
+    colors = [p for p in parts if p in _COLOR_NAMES]
+    generics = [p for p in parts if p.isdigit()]
+    phyrexian = "P" in parts
+    if phyrexian and not colors and not generics:
+        return None  # {P/P} and friends: not a real shape
+    if len(colors) == 2 and not generics and not phyrexian:
+        # {U/R} -> "One blue or red mana": both colors share a single "mana".
+        return f"One {_COLOR_NAMES[colors[0]]} or {_COLOR_NAMES[colors[1]]} mana"
+    options: list[str] = []
+    for p in parts:  # keep the token's own order, like Scryfall
+        if p in _COLOR_NAMES:
+            options.append(f"one {_COLOR_NAMES[p]} mana")
+        elif p.isdigit():
+            options.append(f"{_spelled(p)} generic mana")
+    if phyrexian:
+        # {W/P} -> "One white mana or two life". Scryfall itself says "2 life" on
+        # three-part symbols ({G/W/P}) but "two life" on {X/P}; stay consistent.
+        options.append("two life")
+    text = _join_options(options)
+    return text[:1].upper() + text[1:]
+
+
+def _mana_tooltip(inner: str) -> str | None:
+    """Human-readable instruction for a ``{...}`` token's hover tooltip, or None to fall
+    back to the raw token. Wording follows Scryfall's own tooltips, verified against their
+    card pages ({U/R} -> "one blue or red mana", {R/P} -> "one red mana or two life",
+    {G/W/P} -> "one green mana, one white mana, or 2 life"); scryme capitalizes the first
+    word like its other tooltips."""
+    key = inner.strip()
+    if key == "T":
+        return "Tap this permanent"
+    if key == "P":
+        # No printed card uses a lone {P} — Phyrexian mana always appears as {X/P} — but the
+        # font has the glyph, so describe the mechanic instead of showing the raw token.
+        return "Pay two life instead of one mana"
+    if key in _COLOR_NAMES:
+        return f"One {_COLOR_NAMES[key]} mana"
+    if key.isdigit():
+        return f"{key} generic mana"
+    if key == "X":
+        return "X generic mana"
+    if "/" in key:
+        return _hybrid_tooltip([p.strip() for p in key.split("/") if p.strip()])
+    return None
+
+
 def mana_symbols(text: str | None) -> Markup:
     """Replace ``{...}`` symbol tokens in *text* with Mana-font markup; escape the rest."""
     if not text:
@@ -47,26 +125,9 @@ def mana_symbols(text: str | None) -> Markup:
         cls = _mana_class(m.group(1))
         label = escape(m.group(0))
         slug = escape('mana-tooltip-'+re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-'))
-        if(m.group(1)=='T'):
-            tooltip="Tap this permanent"
-        elif(m.group(1)=='W'):
-            tooltip="One white mana"
-        elif(m.group(1)=='U'):
-            tooltip="One blue mana"
-        elif(m.group(1)=='R'):
-            tooltip="One red mana"
-        elif(m.group(1)=='B'):
-            tooltip="One black mana"
-        elif(m.group(1)=='G'):
-            tooltip="One green mana"
-        elif(m.group(1)=='C'):
-            tooltip="One colorless mana"
-        elif(m.group(1).isdigit()):
-            tooltip=m.group(1)+" generic mana"
-        elif(m.group(1)=='X'):
-            tooltip="X generic mana"
-        else:
-            tooltip=label
+        tooltip = _mana_tooltip(m.group(1))
+        if tooltip is None:
+            tooltip = str(label)
         if _SAFE_CLASS.fullmatch(cls):
             parts.append(
                 f'<span class="group/manasymbol relative inline-block">'

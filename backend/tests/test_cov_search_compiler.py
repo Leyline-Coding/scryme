@@ -52,6 +52,53 @@ _RAW = [
      "released_at": "2001-06-04", "lang": "en", "prices": {"usd": "1.00"}},
 ]
 
+# Real cards covering the is:hybrid / is:phyrexian shapes: hybrid in the mana cost, hybrid
+# in oracle text only, Phyrexian in oracle text only (a plain {X/P} is Phyrexian but NOT
+# hybrid), a hybrid symbol on a face mana cost (modal_dfc), and a Phyrexian hybrid {G/W/P}
+# that counts as both.
+_HYBRID_RAW = [
+    {"id": str(uuid.uuid4()), "name": "Puresight Merrow", "set": "shm",
+     "collector_number": "146", "rarity": "uncommon", "cmc": 2,
+     "type_line": "Creature — Merfolk Wizard", "colors": ["U", "W"],
+     "color_identity": ["U", "W"], "mana_cost": "{W/U}{W/U}", "power": "2", "toughness": "2",
+     "oracle_text": "{W/U}, {Q}: Look at the top card of your library. ...",
+     "released_at": "2008-05-02", "lang": "en", "layout": "normal"},
+    {"id": str(uuid.uuid4()), "name": "Aisha of Sparks and Smoke", "set": "slx",
+     "collector_number": "12", "rarity": "rare", "cmc": 3,
+     "type_line": "Legendary Creature — Human Warrior", "colors": ["R"],
+     "color_identity": ["R", "W"], "mana_cost": "{1}{R}{R}", "power": "4", "toughness": "2",
+     "oracle_text": "Prowess (...)\n{R/W}: Aisha of Sparks and Smoke gains first strike "
+                    "until end of turn.\n...",
+     "released_at": "2023-02-10", "lang": "en", "layout": "normal", "keywords": ["Prowess"]},
+    {"id": str(uuid.uuid4()), "name": "Blinding Souleater", "set": "mm2",
+     "collector_number": "202", "rarity": "common", "cmc": 3,
+     "type_line": "Artifact Creature — Phyrexian Cleric", "colors": [],
+     "color_identity": ["W"], "mana_cost": "{3}", "power": "1", "toughness": "3",
+     "oracle_text": "{W/P}, {T}: Tap target creature. ({W/P} can be paid with either {W} "
+                    "or 2 life.)",
+     "released_at": "2015-05-22", "lang": "en", "layout": "normal"},
+    {"id": str(uuid.uuid4()), "name": "Drowner of Truth // Drowned Jungle", "set": "mh3",
+     "collector_number": "253", "rarity": "uncommon", "cmc": 7,
+     "type_line": "Creature — Eldrazi // Land", "color_identity": ["G", "U"],
+     "released_at": "2024-06-14", "lang": "en", "layout": "modal_dfc",
+     "card_faces": [
+         {"name": "Drowner of Truth", "mana_cost": "{5}{G/U}{G/U}",
+          "oracle_text": "Devoid (...)\nWhen you cast this spell, if {C} was spent to cast "
+                         "it, ...",
+          "type_line": "Creature — Eldrazi"},
+         {"name": "Drowned Jungle", "oracle_text": "This land enters tapped.\n{T}: Add {G} "
+                          "or {U}.",
+          "type_line": "Land"},
+     ]},
+    {"id": str(uuid.uuid4()), "name": "Ajani, Sleeper Agent", "set": "dmu",
+     "collector_number": "192", "rarity": "mythic", "cmc": 4,
+     "type_line": "Legendary Planeswalker — Ajani", "colors": ["G", "W"],
+     "color_identity": ["G", "W"], "mana_cost": "{1}{G}{G/W/P}{W}", "loyalty": "4",
+     "oracle_text": "Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. ...)\n+1: ...",
+     "released_at": "2022-09-09", "lang": "en", "layout": "normal",
+     "keywords": ["Compleated"]},
+]
+
 
 async def _names(session, query, scope=SearchScope.ALL):
     result = await run_search(session, query, scope=scope, page_size=100)
@@ -75,6 +122,14 @@ async def seeded(session):
                                grade_company="PSA", grade="10"))
     await session.commit()
     return _RAW
+
+
+@pytest_asyncio.fixture
+async def hybrid_seeded(session):
+    for raw in _HYBRID_RAW:
+        session.add(Card(**card_to_columns(raw)))
+    await session.commit()
+    return _HYBRID_RAW
 
 
 # --- raw-JSON string handlers ---------------------------------------------
@@ -213,6 +268,17 @@ async def test_location_kind_filter(filed_seeded, session):
 async def test_is_layout_and_graded(seeded, session):
     assert await _names(session, "is:split") == {"Fire // Ice"}
     assert await _names(session, "is:graded") == {"Niv-Mizzet, Parun"}
+
+
+@pytest.mark.asyncio
+async def test_is_hybrid_and_phyrexian(hybrid_seeded, session):
+    # is:hybrid scans the mana cost AND the oracle text; face costs count too.
+    assert await _names(session, "is:hybrid") == {
+        "Puresight Merrow", "Aisha of Sparks and Smoke",
+        "Drowner of Truth // Drowned Jungle", "Ajani, Sleeper Agent"}
+    # A plain {X/P} is Phyrexian but NOT hybrid; a Phyrexian hybrid {G/W/P} is both.
+    assert await _names(session, "is:phyrexian") == {
+        "Blinding Souleater", "Ajani, Sleeper Agent"}
 
 
 # --- year / date -----------------------------------------------------------

@@ -1,11 +1,16 @@
 {% extends "base.html" %}
+{% set mobile_back = {'label': 'Plain search', 'href': '/search'} %}
 {% block title %}Advanced search · scryme{% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="advancedSearch({{ pre_d | tojson | forceescape }})">
-  <header class="page-header flex flex-wrap items-center gap-3 mb-6">
+  <header class="flex flex-wrap items-center gap-3 mb-6">
     {% include "_brand.html" %}
-    <h1 class="text-lg font-semibold">Advanced search</h1>
-    <a href="/search" class="ml-auto text-sm text-muted hover:text-fg">Plain search →</a>
+    {% include "_back_button.html" %}
+    <div class="crumb">
+      <a href="/search" class="hidden md:inline text-sm text-muted hover:text-fg shrink-0">Plain search</a>
+      <span class="crumb-sep hidden md:block" aria-hidden="true"></span>
+      <h1 class="text-lg font-semibold">Advanced search</h1>
+    </div>
   </header>
 
   <p class="text-sm text-muted mb-5">
@@ -215,7 +220,8 @@
 <script>
   function advancedSearch(prepopulated_data={}) {
 
-    empty_data = {name: "", oracle: "", type: "",
+    let empty_data = {
+      name: "", oracle: "", type: "",
       colors: { W: false, U: false, B: false, R: false, G: false, C: false }, colorMode: ">=",
       identity: { W: false, U: false, B: false, R: false, G: false, C: false }, idMode: ">=",
       rarity: { common: false, uncommon: false, rare: false, mythic: false },
@@ -229,7 +235,8 @@
         { key: "tou", label: "Toughness", token: "tou", min: "", max: "" },
         { key: "loy", label: "Loyalty", token: "loy", min: "", max: "" },
       ],
-      selectedLocation: "",}
+      selectedLocation: "",
+    }
 
     return {
       ...empty_data,

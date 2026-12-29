@@ -1,0 +1,23 @@
+{# Mobile-only back action for the page header, driven by the page's ``mobile_back``
+   dict: {'label', 'href'} renders a link, {'label', 'js'} a button (e.g. history.back()).
+   It sits between the logo and the page title; icon-only, with the destination in the
+   title/aria-label, so logo + title + hamburger always fit on one line. Desktop (md+)
+   keeps its own crumb link in the header — this button is hidden there. #}
+{% if mobile_back %}
+{% set _back_cls = ("md:hidden shrink-0 w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3"
+                    " border border-edge flex items-center justify-center"
+                    " text-muted hover:text-fg transition") %}
+{% if False %} {# For future use ! Frankly, this button takes up valuable realestate and 
+  does nothing native mobile controls don't already accomplish #}
+{% if mobile_back.href is defined %}
+<a href="{{ mobile_back.href }}" title="{{ mobile_back.label }}" aria-label="Back" class="{{ _back_cls }}">
+  <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+</a>
+{% else %}
+<button type="button" @click="{{ mobile_back.js }}" title="{{ mobile_back.label }}"
+        aria-label="Back" class="{{ _back_cls }}">
+  <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+</button>
+{% endif %}
+{% endif %}
+{% endif %}

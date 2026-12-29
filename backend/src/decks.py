@@ -277,8 +277,9 @@ async def resync_printings(session: AsyncSession, deck: Deck, decklist_text: str
     return changed
 
 
-async def add_card_to_deck(session: AsyncSession, deck_id: int, card: Card) -> bool:
-    """Add one copy of ``card`` to a deck's main board (bumps quantity if already present).
+async def add_card_to_deck(session: AsyncSession, deck_id: int, card: Card,
+                           quantity: int = 1) -> bool:
+    """Add ``quantity`` copies of ``card`` to a deck's main board (bumps if already present).
 
     Used by the unified location picker (#160): filing a stack "into a deck" adds it to the
     decklist. Returns False if the deck is missing.
@@ -286,6 +287,7 @@ async def add_card_to_deck(session: AsyncSession, deck_id: int, card: Card) -> b
     deck = await session.get(Deck, deck_id)
     if deck is None:
         return False
+    quantity = max(1, quantity)
     # On an owned deck, a card filed in is owned too (its later edits sync to the collection, #298).
     owned = deck.ownership in ("full", "partial")
     existing = next(
@@ -293,14 +295,41 @@ async def add_card_to_deck(session: AsyncSession, deck_id: int, card: Card) -> b
          and dc.name.lower() == card.name.lower()), None
     )
     if existing:
-        existing.quantity += 1
+        existing.quantity += quantity
     else:
         deck.cards.append(DeckCard(
-            name=card.name, quantity=1, board="main",
+            name=card.name, quantity=quantity, board="main",
             oracle_id=card.oracle_id, scryfall_id=card.scryfall_id, owned=owned,
         ))
     await session.commit()
     return True
+
+
+async def add_cards_to_deck(
+    session: AsyncSession, deck_id: int, scryfall_ids: list, quantity: int = 1
+) -> int:
+    """Add ``quantity`` copies of each printing to a deck's planned list. Returns how many were
+    added.
+
+    Lets a card researched elsewhere — the card page's "don't own this printing yet" section, the
+    search bulkbar — be planned into a deck under construction without going back to the deck page
+    and searching for it by name. Unknown printings are skipped; the deck itself is left alone if
+    it is missing.
+    """
+    deck = await session.get(Deck, deck_id)
+    if deck is None:
+        return 0
+    added = 0
+    for sid in scryfall_ids:
+        try:
+            card = await session.get(Card, uuid.UUID(str(sid)))
+        except ValueError:
+            continue
+        if card is None:
+            continue
+        await add_card_to_deck(session, deck_id, card, quantity=quantity)
+        added += 1
+    return added
 
 
 @dataclass

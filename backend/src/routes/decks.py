@@ -480,7 +480,7 @@ async def edit_deck_card(
     format: str = "",
     session: AsyncSession = Depends(get_session),
 ) -> HTMLResponse:
-    """Inline editor for a deck line's printing + proxy/special flag."""
+    """Modal editor for a deck line's printing, language, finish + proxy/special flags."""
     _guard_writable()
     dc = await _get_deck_card(session, deck_id, card_id)
     if dc.oracle_id is None:
@@ -491,6 +491,7 @@ async def edit_deck_card(
         {
             "deck_id": deck_id,
             "card_id": card_id,
+            "card_name": dc.name,
             "printings": await deck_printings(session, dc.oracle_id),
             "current_sid": str(dc.scryfall_id) if dc.scryfall_id else "",
             "languages": DECK_LANGUAGES,

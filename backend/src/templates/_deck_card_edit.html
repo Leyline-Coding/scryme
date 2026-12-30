@@ -1,48 +1,104 @@
-{# Inline editor for a deck line: choose the printing + mark it proxy/special.
-    Loaded via HTMX into #ed-<card_id>; saving raises ``deck-changed``, which re-renders the
-    boards (closing this editor) and the totals above them (#467). #}
+{# Modal editor for a deck line: choose the printing, language and finish, and mark it
+    proxy/special. HTMX swaps it into #app-modal — outside #deck-boards, so the ``deck-changed``
+    live refresh (#467) can't wipe it mid-edit. Saving posts to the deck-card endpoint; on success
+    the dialog removes itself, on failure it stays open so the edit can be retried. #}
+{% import "forms/select_field.html" as select_field %}
+{% set current_printing = printings | selectattr('scryfall_id', 'equalto', current_sid) | first %}
+{% call modal.render(title='Edit ' ~ card_name, width='max-w-lg') %}
 <form hx-post="/decks/{{ deck_id }}/card/{{ card_id }}" hx-swap="none"
-      class="rounded-xl bg-surface-2 mx-2 my-1.5 p-3 text-sm relative">
-  <button type="button" class="text-muted hover:text-fg absolute top-1.5 right-2" @click="editing = false"><i class="fa-solid fa-circle-xmark"></i></button>
-  <div class="flex flex-wrap gap-x-2">
-    <input type="hidden" name="format" value="{{ fmt }}">
-    <div class="flex flex-col">
-      <label class="text-muted text-xs" for="ed-print-{{ card_id }}">Printing</label>
-      <select name="scryfall_id" id="ed-print-{{ card_id }}"
-              class="max-w-[18rem] truncate rounded-full border border-edge bg-surface px-2 py-1">
+      hx-on::after-request="if (event.detail.successful) this.closest('dialogue').remove();">
+  <input type="hidden" name="format" value="{{ fmt }}">
+  <div class="flex flex-col gap-4 text-sm">
+    <div>
+      <span class="block text-muted text-xs mb-1">Printing</span>
+      {% set printing_label %}
+        {% if current_printing %}
+          {{ set_symbol(current_printing.set_code, None, current_printing.collector_number) }}
+          <span class="truncate max-w-[11rem]">{{ current_printing.set_name or 'Unknown set' }}</span>
+          {% if not current_printing.playable %}<span class="text-amber-500 text-xs shrink-0">non-standard</span>{% endif %}
+        {% else %}
+          <span class="text-muted">Choose a printing…</span>
+        {% endif %}
+      {% endset %}
+      {% call select_field.render(
+        identifier='ed-print-' ~ card_id,
+        field_name='scryfall_id',
+        value=current_sid,
+        label=printing_label,
+        label_style='w-full justify-start rounded-lg bg-surface-2 border border-edge hover:border-accent px-3 py-2',
+        title='Which printing this line uses',
+      ) %}
         {% for p in printings %}
-        <option value="{{ p.scryfall_id }}" {% if current_sid == p.scryfall_id %}selected{% endif %}>
-          {{ (p.set_code or '')|upper }} · {{ p.collector_number }} — {{ p.set_name or 'Unknown set' }}{% if not p.playable %} · non-standard{% endif %}
-        </option>
+        <button type="button" @click="open = false; selected = {{ p.scryfall_id | tojson | forceescape }};"
+                class="flex items-center gap-1.5 w-full text-left px-3 py-1.5 {% if current_sid == p.scryfall_id %}bg-surface-2{% endif %} hover:bg-surface-2">
+          {{ set_symbol(p.set_code, None, p.collector_number) }}
+          <span class="truncate min-w-0">{{ p.set_name or 'Unknown set' }}</span>
+          <span class="text-muted shrink-0">#{{ p.collector_number }}</span>
+          {% if not p.playable %}<span class="text-amber-500 text-xs shrink-0">non-standard</span>{% endif %}
+        </button>
         {% endfor %}
-      </select>
+      {% endcall %}
     </div>
-    <div class="flex flex-col">
-      <label class="text-muted text-xs" for="ed-lang-{{ card_id }}">Language</label>
-      <select name="language" id="ed-lang-{{ card_id }}" class="rounded-full border border-edge bg-surface px-2 py-1 uppercase">
+    <div>
+      <span class="block text-muted text-xs mb-1">Language</span>
+      {% set lang_label %}
+        {{ current_lang | language_badge(show_system_language=True, text_size='text-xs') }}
+      {% endset %}
+      {% call select_field.render(
+        identifier='ed-lang-' ~ card_id,
+        field_name='language',
+        value=current_lang,
+        label=lang_label,
+        label_style='w-full justify-start rounded-lg bg-surface-2 border border-edge hover:border-accent px-3 py-2',
+        title='Language the copy is played in',
+      ) %}
         {% for code, name in languages %}
-        <option value="{{ code }}" {% if current_lang == code %}selected{% endif %}>{{ code|upper }} — {{ name }}</option>
+        <button type="button" @click="open = false; selected = {{ code | tojson | forceescape }};"
+                class="block w-full text-left px-3 py-1.5 {% if current_lang == code %}bg-surface-2{% endif %} hover:bg-surface-2">
+          {{ code | language_badge(show_system_language=True, text_size='text-xs') }} — {{ name }}
+        </button>
         {% endfor %}
-      </select>
+      {% endcall %}
     </div>
-    <div class="flex flex-col">
-      <label class="text-muted text-xs" for="ed-finish-{{ card_id }}">Finish</label>
-      <select name="finish" id="ed-finish-{{ card_id }}" class="rounded-full border border-edge bg-surface px-2 py-1">
-        <option value="normal" {% if current_finish == 'normal' %}selected{% endif %}>Normal</option>
-        <option value="foil" {% if current_finish == 'foil' %}selected{% endif %}>Foil</option>
-        <option value="etched" {% if current_finish == 'etched' %}selected{% endif %}>Etched</option>
-      </select>
+    <div>
+      <span class="block text-muted text-xs mb-1">Finish</span>
+      {% set finish_label %}
+        {{ current_finish | finish_badge(True, False, 'always') }}
+      {% endset %}
+      {% call select_field.render(
+        identifier='ed-finish-' ~ card_id,
+        field_name='finish',
+        value=current_finish,
+        label=finish_label,
+        label_style='w-full justify-start rounded-lg bg-surface-2 border border-edge hover:border-accent px-3 py-2',
+        title='Physical finish of the copy',
+      ) %}
+        {% for f in ('normal', 'foil', 'etched') %}
+        <button type="button" @click="open = false; selected = {{ f | tojson | forceescape }};"
+                class="block w-full text-left px-3 py-1.5 {% if current_finish == f %}bg-surface-2{% endif %} hover:bg-surface-2">
+          {{ f | finish_badge(True, False, 'always') }}
+        </button>
+        {% endfor %}
+      {% endcall %}
     </div>
-    <label class="inline-flex items-center cursor-pointer">
-      <input type="checkbox" name="proxy" value="1" {% if proxy %}checked{% endif %} class="sr-only peer">
-      <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
-      <span class="select-none ml-1 text-sm font-medium text-heading">Proxy</span>
-    </label>
-    <label class="inline-flex items-center cursor-pointer">
-      <input type="checkbox" name="special" value="1" {% if special %}checked{% endif %} class="sr-only peer">
-      <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
-      <span class="select-none ml-1 text-sm font-medium text-heading">Special</span>
-    </label>
-    <button type="submit" class="rounded-full bg-accent px-2 py-1 font-medium text-white"><i class="fa-solid fa-check"></i> Save</button>
+    <div class="flex flex-wrap gap-x-6 gap-y-2">
+      <label class="inline-flex items-center cursor-pointer">
+        <input type="checkbox" name="proxy" value="1" {% if proxy %}checked{% endif %} class="sr-only peer">
+        <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+        <span class="select-none ml-1 text-sm font-medium text-heading">Proxy</span>
+      </label>
+      <label class="inline-flex items-center cursor-pointer">
+        <input type="checkbox" name="special" value="1" {% if special %}checked{% endif %} class="sr-only peer">
+        <div class="relative w-9 h-5 rounded-full border border-edge hover:border-accent bg-surface peer-checked:bg-accent peer-checked:after:translate-x-full peer-checked:after:border-buffer after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+        <span class="select-none ml-1 text-sm font-medium text-heading">Special</span>
+      </label>
+    </div>
+    <div class="flex justify-end gap-2 pt-3 border-t border-edge">
+      <button type="button" onclick="this.closest('dialogue').remove()"
+              class="rounded-full bg-surface-2 hover:bg-surface-3 px-3 py-1.5 text-sm"><i class="fa-solid fa-xmark"></i> Cancel</button>
+      <button type="submit"
+              class="rounded-full bg-accent text-accent-fg px-3 py-1.5 text-sm font-medium"><i class="fa-solid fa-check"></i> Save</button>
+    </div>
   </div>
 </form>
+{% endcall %}

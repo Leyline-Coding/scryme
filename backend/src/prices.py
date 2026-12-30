@@ -2,7 +2,8 @@
 
 `snapshot_prices` records the collection's current value (foil-aware) plus each owned printing's
 market USD. `value_series` returns the value-over-time points; `biggest_movers` diffs the two most
-recent snapshots to find the cards whose price changed most.
+recent snapshots, and `movers_in_range` diffs the newest against the snapshot closest to a chosen
+time range back, to find the cards whose price changed most.
 """
 
 from __future__ import annotations
@@ -180,6 +181,22 @@ _MAX_CHART_POINTS = 400  # downsample beyond this so long ranges stay readable/c
 def range_days(label: str) -> int | None:
     """Days-back for a chart-range label (falls back to the default)."""
     return _RANGE_DAYS.get(label, _RANGE_DAYS[DEFAULT_RANGE])
+
+
+# Comparison ranges offered for the /prices "biggest movers" panel: (label, days-back).
+# Mirrors CHART_RANGES plus the short end (24h / 7d); 7d is the default because it matches
+# the home page's weekly movers digest.
+MOVERS_RANGES = [
+    ("24h", 1), ("7d", 7), ("30d", 30), ("90d", 90), ("6mo", 182),
+    ("1y", 365), ("5y", 1825), ("10y", 3650),
+]
+_MOVERS_RANGE_DAYS = dict(MOVERS_RANGES)
+DEFAULT_MOVERS_RANGE = "7d"
+
+
+def movers_range_days(label: str) -> int:
+    """Days-back for a movers-range label (falls back to the default)."""
+    return _MOVERS_RANGE_DAYS.get(label, _MOVERS_RANGE_DAYS[DEFAULT_MOVERS_RANGE])
 
 
 async def value_series(
@@ -403,16 +420,45 @@ class Mover:
         return round(100 * (self.new - self.old) / self.old, 1) if self.old else 0.0
 
 
+def _snapshot_date_label(dt, reference=None) -> str:
+    """Short date for templates ("Dec 21"); the year is added when ``dt`` sits far below
+    ``reference`` (long-range comparisons can reach years back)."""
+    if dt is None:
+        return ""
+    if reference is not None and (reference - dt).days >= 300:
+        return dt.strftime("%b %d, %Y").replace(" 0", " ")
+    return dt.strftime("%b %d").replace(" 0", " ")
+
+
 @dataclass
 class Movers:
     previous_at: object = None
     latest_at: object = None
     gainers: list | None = None
     losers: list | None = None
+    range_label: str = ""       # the comparison range this was computed for (UI messaging)
+    nearest_at: object = None   # closest snapshot to the target date, even when out of tolerance
 
     @property
     def available(self) -> bool:
         return bool(self.gainers) or bool(self.losers)
+
+    @property
+    def has_baseline(self) -> bool:
+        """True when a baseline snapshot was found, whether or not any price moved."""
+        return self.previous_at is not None
+
+    @property
+    def baseline_label(self) -> str:
+        return _snapshot_date_label(self.previous_at, self.latest_at)
+
+    @property
+    def nearest_label(self) -> str:
+        return _snapshot_date_label(self.nearest_at, self.latest_at)
+
+    @property
+    def latest_label(self) -> str:
+        return _snapshot_date_label(self.latest_at)
 
 
 async def _movers_between(
@@ -511,6 +557,59 @@ async def biggest_movers(session: AsyncSession, limit: int = 10) -> Movers:
     return Movers(previous_at=prev_at, latest_at=latest_at, gainers=gainers, losers=losers)
 
 
+async def _nearest_snapshot(session: AsyncSession, latest_id: int, target: datetime):
+    """The snapshot other than ``latest_id`` whose timestamp sits closest to ``target``.
+
+    Snapshots are captured at most daily, so the whole (id, captured_at) list stays small;
+    picking the closest in Python keeps this dialect-agnostic. Ties prefer the older snapshot
+    (the comparison window is then at least the requested range).
+    """
+    rows = (
+        await session.execute(
+            select(PriceSnapshot.id, PriceSnapshot.captured_at)
+            .where(PriceSnapshot.id != latest_id)
+        )
+    ).all()
+    if not rows:
+        return None
+    return min(rows, key=lambda r: (abs((r[1] - target).total_seconds()), r[1]))
+
+
+async def movers_in_range(
+    session: AsyncSession, days: int, limit: int = 10, range_label: str = ""
+) -> Movers:
+    """Top gainers/losers comparing the newest snapshot against the one nearest ``days`` back.
+
+    An exact match for the target date is the exception (snapshots come at most daily), so the
+    baseline is the snapshot closest to ``newest - days`` on either side, accepted only when it
+    sits within half the requested range — tolerance proportional to the range's size. When
+    nothing is close enough, the result carries ``nearest_at`` so the UI can point at a longer
+    range instead of giving up silently; when only one snapshot exists, both it and ``nearest_at``
+    stay None (with ``latest_at`` set).
+    """
+    latest = (
+        await session.execute(
+            select(PriceSnapshot.id, PriceSnapshot.captured_at)
+            .order_by(desc(PriceSnapshot.captured_at))
+            .limit(1)
+        )
+    ).first()
+    if latest is None:
+        return Movers(gainers=[], losers=[], range_label=range_label)
+    latest_id, latest_at = latest
+    target = latest_at - timedelta(days=days)
+    nearest = await _nearest_snapshot(session, latest_id, target)
+    if nearest is None:  # only one snapshot ever taken — nothing to compare against yet
+        return Movers(latest_at=latest_at, gainers=[], losers=[], range_label=range_label)
+    nearest_id, nearest_at = nearest
+    if abs(nearest_at - target) > timedelta(days=days / 2):
+        return Movers(latest_at=latest_at, nearest_at=nearest_at,
+                      gainers=[], losers=[], range_label=range_label)
+    gainers, losers = await _movers_between(session, nearest_id, latest_id, limit)
+    return Movers(previous_at=nearest_at, latest_at=latest_at, gainers=gainers,
+                  losers=losers, range_label=range_label)
+
+
 @dataclass
 class Digest:
     """Period-over-period collection summary for the home 'movers' panel."""
@@ -559,7 +658,11 @@ async def collection_digest(session: AsyncSession, days: int = 7, **kwargs) -> D
             .order_by(desc(PriceSnapshot.captured_at)).limit(1)
         )).scalars().first()
     if baseline is None:
-        return Digest()
+        # The only snapshot ever taken: nothing to compare against yet, but the home page should
+        # still show its value (and say "first snapshot") instead of $0.00 / "no snapshots".
+        return Digest(latest_at=latest.captured_at,
+                      start_value=float(latest.total_usd or 0),
+                      end_value=float(latest.total_usd or 0))
     gainers, losers = await _movers_between(session, baseline.id, latest.id, **kwargs)
     return Digest(
         available=True, latest_at=latest.captured_at, baseline_at=baseline.captured_at,

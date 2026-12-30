@@ -89,7 +89,7 @@
 
   {% set latest = series[-1] %}
   {% set maxv = (series | map(attribute='total_usd') | max) or 1 %}
-  <div class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-6">
+  <div class="rounded-xl bg-surface ring-1 ring-edge p-4 mb-8">
     <div class="text-xs text-muted">Collection value as of {{ latest.captured_at.strftime('%b %d').replace(' 0', ' ') }}</div>
     <div class="text-2xl font-bold mb-2">{{ (latest.total_usd * fx_rate) | currency_filter(currency) }}</div>
 
@@ -121,32 +121,57 @@
     {% endcall %}
   </div>
 
-  {# Biggest movers #}
-  {% if movers.available %}
-  <p class="text-sm text-muted mb-3">
-    Movers since {{ movers.previous_at.strftime('%b %d').replace(' 0', ' ') }}
-  </p>
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
-        ▲ Top Gainers
-      </h3>
-      {{ mover_list(movers.gainers) }}
-    </section>
-    <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
-      <h3 class="text-sm font-semibold text-rose-600 mb-3 flex items-center gap-1 uppercase">
-        ▼ Top Losers
-      </h3>
-      {{ mover_list(movers.losers) }}
-    </section>
-  </div>
-  {% else %}
-  <p class="text-sm text-muted">Two snapshots are needed to show movers — check back after the next price refresh.</p>
+  {# Biggest movers: compared against the snapshot closest to the selected range back. #}
+  <section class="mb-8">
+    <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Movers over time</h2>
+    <div class="flex flex-wrap gap-1 mb-3">
+      {% for rlabel, _days in movers_ranges %}
+      <a href="/prices?range={{ rlabel }}"
+        class="rounded-full px-2.5 py-0.5 text-xs
+                {% if movers_range == rlabel %}bg-accent text-accent-fg font-medium
+                {% else %}bg-surface-2 text-muted hover:text-fg{% endif %}">{{ rlabel }}</a>
+      {% endfor %}
+    </div>
+
+    {% if movers.has_baseline %}
+    {% if movers.available %}
+    <p class="text-sm text-muted mb-3">Movers since {{ movers.baseline_label }}</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
+        <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
+          ▲ Top Gainers
+        </h3>
+        {{ mover_list(movers.gainers) }}
+      </div>
+      <div class="rounded-xl bg-surface ring-1 ring-edge p-4">
+        <h3 class="text-sm font-semibold text-rose-600 mb-3 flex items-center gap-1 uppercase">
+          ▼ Top Losers
+        </h3>
+        {{ mover_list(movers.losers) }}
+      </div>
+    </div>
+    {% else %}
+    <p class="text-sm text-muted">
+      No price changes between {{ movers.baseline_label }} and {{ movers.latest_label }}.
+    </p>
+    {% endif %}
+  {% elif movers.latest_at %}
+    {% if movers.nearest_at %}
+    <p class="text-sm text-muted">
+      The closest snapshot to {{ movers.range_label }} ago is {{ movers.nearest_label }}, too far
+      for a fair comparison — pick another range.
+    </p>
+    {% else %}
+    <p class="text-sm text-muted">
+      Only one snapshot so far — movers appear after the next price refresh.
+    </p>
+    {% endif %}
   {% endif %}
+  </section>
   {% endif %}
 
   {# Price watchlist (#88) #}
-  <section class="mt-10">
+  <section class="mb-8">
     <h2 class="text-sm font-semibold text-muted mb-3 uppercase tracking-wide">Price watchlist</h2>
     {% if targets %}
     <ul class="divide-y divide-edge rounded-lg border border-edge">

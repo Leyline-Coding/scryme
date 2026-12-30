@@ -5,6 +5,11 @@
     {% for r in cards %}
     <li class="py-1.5 text-sm break-inside-avoid">
       <div class="flex flex-wrap items-center gap-x-2 {% if not r.matched %}text-amber-500{% endif %}">
+        {% if not read_only %}
+        <input type="checkbox" class="deck-bulk-check shrink-0 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]"
+               data-deck-card-ids="{{ r.card_ids | join(',') }}"
+               title="Select for bulk actions" aria-label="Select {{ r.name }} for bulk actions">
+        {% endif %}
         {% if not read_only and r.matched %}
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0{% if cov.deck.commander_id == r.card_id %} opacity-50{% endif %}">
           {% if cov.deck.commander_id == r.card_id %}
@@ -120,12 +125,14 @@
   <div class="card-grid">
     {% for r in cards %}
     <div class="relative">
-      <label for="bulk-{{ r.id }}" class="sr-only">Select for bulk edit</label>
-      <input id="bulk-{{ r.id }}" type="checkbox" 
-         name="deck_card_id"
-         value="{{ r.id }}"
-         onchange="bulkCount()" title="Select for bulk edit"
-         class="absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
+      {% if not read_only %}
+      {# The checkbox stands for every deck line the row represents (one distinct, several
+         combined); the selection JS keeps all renderings of a line in sync. It must stay the
+         <a>'s immediate previous sibling for the .bulk-active accent ring in app.css. #}
+      <input type="checkbox" class="deck-bulk-check absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]"
+             data-deck-card-ids="{{ r.card_ids | join(',') }}"
+             title="Select for bulk actions" aria-label="Select {{ r.name }} for bulk actions">
+      {% endif %}
       {% if r.scryfall_card %}
       <a href="/card/{{ r.scryfall_card.scryfall_id }}"
          class="group block rounded-lg overflow-hidden {% if cov.fmt and r.legality and r.legality != 'legal' and r.legality != 'restricted' %}ring-2 ring-rose-500{% else %}ring-1 ring-edge{% endif %} hover:ring-accent transition"
@@ -229,6 +236,50 @@
     </div>
     {% endif %}
   </div>
+
+  {% if not read_only %}
+  {# Deck lines whose quickswap button would fire: no copy of the exact printing in the deck or
+     collection, but swappable substitutes exist (#bulk Match enables on these alone). #}
+  {% set deck_swappable_ids = [] %}
+  {% for r in cov.main + cov.side %}
+    {% if r.stack_coverage and r.stack_coverage.in_deck == 0 and r.stack_coverage.owned == 0 and r.stack_coverage.swappable > 0 %}
+      {% for cid in r.card_ids %}{% set _ = deck_swappable_ids.append(cid) %}{% endfor %}
+    {% endif %}
+  {% endfor %}
+
+  {# Bulk bar — appears once at least one deck line is checked, mirroring /search's. Every action
+     posts the checked lines to /decks/{id}/bulk; the reply's deck-changed event refreshes the
+     boards, which resets the selection. #}
+  <div id="deck-bulkbar" class="hidden sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg md:col-span-2">
+    <span class="flex flex-wrap items-center gap-2">
+      <span><b id="deck-bulkcount">0</b> selected</span>
+      <button type="button" onclick="deckBulkClear()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square"></i> Clear</button>
+      <button type="button" onclick="deckBulkSelectAll()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square-check"></i> Select All</button>
+    </span>
+    <span class="flex flex-wrap items-center gap-2 md:ml-auto">
+      <button type="button" onclick="deckBulkSubmit('construct')" title="File the selected lines' copies from the collection into the deck"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-solid fa-arrow-right-to-bracket"></i> Construct</button>
+      {{ locations_select.render(
+        grouped_locations,
+        name="deck_bulk_location",
+        id="deck_bulk_location",
+        label="Deconstruct to...",
+        icon="fa-solid fa-arrow-right-from-bracket",
+        on_change_callback="deckBulkSubmit('deconstruct', newValue)",
+        label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm border border-edge hover:border-accent"
+      ) }}
+      <button type="button" onclick="deckBulkSubmit('drop')" title="Remove the selected lines from the deck; copies filed inside the deck return to unfiled"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-solid fa-trash"></i> Drop</button>
+      <button type="button" onclick="deckBulkSubmit('move', null, 'main')" title="Move the selected lines to the mainboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Mainboard</button>
+      <button type="button" onclick="deckBulkSubmit('move', null, 'side')" title="Move the selected lines to the sideboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Sideboard</button>
+      <button type="button" id="deck-bulk-match" onclick="deckBulkSubmit('match')" disabled
+              title="None of the selected cards has a swappable printing in the collection"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-retweet"></i> Match</button>
+    </span>
+  </div>
+  {% endif %}
 
   {# Full width unless there's a sideboard to sit beside it — otherwise a Commander deck's
       grid is squeezed into one column and the cards are unreadable. #}
@@ -356,7 +407,8 @@
           {% endif %}
         {% endcall %}
 
-        {# Actions #}
+        {# Actions — bulk operations on the checked deck lines (same handlers as the bulk bar). #}
+        {% if not read_only %}
         {% set label %}
           <span class="hidden md:inline-block">Actions</span>
         {% endset %}
@@ -366,16 +418,38 @@
           icon="fa-solid fa-ellipsis",
           label_style="rounded-full ml-2 text-muted bg-surface border border-edge px-3 py-1 text-xs font-medium hover:border-accent whitespace-nowrap",
         )%}
-          <button type="button" @click="open = false;" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Construct
+          {% set item_style = "flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize" %}
+          <button type="button" @click="open = false;" onclick="deckBulkSubmit('construct')" class="{{ item_style }}"
+                  title="File the selected lines' copies from the collection into the deck">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Construct
           </button>
-          <button type="button" @click="open = false;" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Deconstruct
+          {{ locations_select.render(
+            grouped_locations,
+            name="deck_action_location",
+            id="deck_action_location",
+            label="Deconstruct to...",
+            icon="fa-solid fa-arrow-right-from-bracket",
+            on_change_callback="deckBulkSubmit('deconstruct', newValue)",
+            label_style=item_style
+          ) }}
+          <button type="button" @click="open = false;" onclick="deckBulkSubmit('drop')" class="{{ item_style }}"
+                  title="Remove the selected lines from the deck; copies filed inside the deck return to unfiled">
+            <i class="fa-solid fa-trash"></i> Drop from deck
           </button>
-          <button type="button" @click="open = false; selected = 'casting_cost';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Drop from deck
+          <button type="button" @click="open = false;" onclick="deckBulkSubmit('move', null, 'main')" class="{{ item_style }}"
+                  title="Move the selected lines to the mainboard">
+            <i class="fa-solid fa-arrow-up"></i> Move to mainboard
+          </button>
+          <button type="button" @click="open = false;" onclick="deckBulkSubmit('move', null, 'side')" class="{{ item_style }}"
+                  title="Move the selected lines to the sideboard">
+            <i class="fa-solid fa-arrow-down"></i> Move to sideboard
+          </button>
+          <button type="button" @click="open = false;" onclick="deckBulkSubmit('match')" class="{{ item_style }}"
+                  title="Swap each selected card for a swappable printing in the collection">
+            <i class="fa-solid fa-retweet"></i> Match from collection
           </button>
         {% endcall %}
+        {% endif %}
       </div>
     </div>
 
@@ -443,6 +517,115 @@
   </section>
   {% endif %}
 </div>
+
+{% if not read_only %}
+<script>
+  // Bulk selection for the deck boards, emulating /search: the bar appears once something is
+  // checked, grid cards get the accent ring, and clicking a checked-mode grid card selects it
+  // instead of opening the card page. Each checkbox carries the deck_card ids its row stands
+  // for (one for a distinct line, all of them for a combined one); the same line can be rendered
+  // up to four times (list/grid x distinct/combined), so the source of truth is the id Set and
+  // every checkbox is resynced from it. The boards partial re-renders on every swap, so this
+  // inline script re-executes — the flag keeps the listeners registered exactly once and the
+  // Set alive across swaps.
+  (function () {
+    if (globalThis.__deckBulkInit) return;
+    globalThis.__deckBulkInit = true;
+    const selected = new Set();
+    const SWAPPABLE = {{ deck_swappable_ids | tojson }};
+    const DECK_ID = {{ cov.deck.id }};
+
+    function boards() { return document.getElementById('deck-boards'); }
+    function checks() {
+      const root = boards();
+      return root ? root.querySelectorAll('.deck-bulk-check') : [];
+    }
+    function idsOf(cb) {
+      return (cb.dataset.deckCardIds || '').split(',').filter(function (s) { return s !== ''; })
+        .map(function (s) { return parseInt(s, 10); });
+    }
+
+    globalThis.deckBulkSync = function () {
+      checks().forEach(function (cb) {
+        cb.checked = idsOf(cb).some(function (id) { return selected.has(id); });
+      });
+      const n = selected.size;
+      const bar = document.getElementById('deck-bulkbar');
+      const count = document.getElementById('deck-bulkcount');
+      if (count) count.textContent = n;
+      if (bar) bar.classList.toggle('hidden', n === 0);
+      const root = boards();
+      if (root) root.querySelectorAll('.card-grid').forEach(function (g) {
+        g.classList.toggle('bulk-active', n > 0);
+      });
+      const match = document.getElementById('deck-bulk-match');
+      if (match) {
+        let any = false;
+        selected.forEach(function (id) { if (SWAPPABLE.indexOf(id) !== -1) any = true; });
+        match.disabled = !any;
+        match.title = any
+          ? 'Swap each selected card for a swappable printing in the collection'
+          : 'None of the selected cards has a swappable printing in the collection';
+      }
+    };
+
+    globalThis.deckBulkToggle = function (cb) {
+      const on = cb.checked; // post-interaction state from the change/click that got us here
+      idsOf(cb).forEach(function (id) { if (on) selected.add(id); else selected.delete(id); });
+      globalThis.deckBulkSync();
+    };
+
+    globalThis.deckBulkClear = function () { selected.clear(); globalThis.deckBulkSync(); };
+
+    globalThis.deckBulkSelectAll = function () {
+      checks().forEach(function (cb) {
+        idsOf(cb).forEach(function (id) { selected.add(id); });
+      });
+      globalThis.deckBulkSync();
+    };
+
+    // htmx serializes the id array as repeated deck_card_ids form fields; the 204 reply carries
+    // HX-Trigger: deck-changed, dispatched on body (the ajax source), which #deck-live catches.
+    globalThis.deckBulkSubmit = function (action, locationId, board) {
+      if (!selected.size) return;
+      const values = { action: action, deck_card_ids: Array.from(selected) };
+      if (locationId) values.location_id = String(locationId);
+      if (board) values.board = board;
+      htmx.ajax('POST', '/decks/' + DECK_ID + '/bulk', { values: values });
+    };
+
+    // Checkbox changes (list rows and grid cards alike) — delegated, so re-rendered boards work.
+    document.addEventListener('change', function (e) {
+      const t = e.target;
+      if (t && t.classList && t.classList.contains('deck-bulk-check')) globalThis.deckBulkToggle(t);
+    });
+
+    // Bulk mode: clicking a grid card selects it instead of navigating to /card/{id}.
+    document.addEventListener('click', function (e) {
+      const bar = document.getElementById('deck-bulkbar');
+      if (!bar || bar.classList.contains('hidden')) return;
+      if (e.target.closest && e.target.closest('#deck-bulkbar')) return;
+      const root = boards();
+      if (!root) return;
+      const cell = e.target.closest ? e.target.closest('.card-grid > div') : null;
+      if (!cell || !root.contains(cell)) return;
+      if (e.target.tagName === 'INPUT' && e.target.type === 'checkbox') return; // native toggle
+      e.preventDefault();
+      e.stopPropagation();
+      const cb = cell.querySelector('.deck-bulk-check');
+      if (cb) { cb.checked = !cb.checked; globalThis.deckBulkToggle(cb); }
+    });
+
+    // The boards swap in fresh (sorting, live refresh) and their checkboxes come back unchecked.
+    document.addEventListener('htmx:afterSwap', function (e) {
+      if (e.target && e.target.id === 'deck-boards') {
+        selected.clear();
+        globalThis.deckBulkSync();
+      }
+    });
+  })();
+</script>
+{% endif %}
 
 {# Live refresh (#467). An edit on this page answers with the ``deck-changed`` event instead of a
    reload; this element then fetches the page in the background and swaps in everything that

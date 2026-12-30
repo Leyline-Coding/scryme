@@ -7,8 +7,9 @@ directories:
   output: release
   buildResources: build
 
-# Auto-update source. electron-updater pulls the latest release + the generated latest*.yml from
-# GitHub Releases. The desktop-release CI workflow publishes here on each tagged release.
+# Update source. electron-updater pulls the latest release + the generated latest*.yml from GitHub
+# Releases. The desktop-release CI workflow publishes here on each tagged release and signs each
+# latest*.yml; the app checks that signature before installing anything (src/updates.js).
 publish:
   provider: github
   owner: Leyline-Coding

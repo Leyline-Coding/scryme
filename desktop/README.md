@@ -164,31 +164,62 @@ The `.github/workflows/desktop-release.yml` workflow builds installers on macOS/
 publishes them — with the `electron-updater` `latest*.yml` manifests — to the GitHub Release. It runs
 when a release is **published** (or manually via *workflow_dispatch*).
 
-**The app notifies about updates; it does not install them.** On launch (packaged builds only) and
-from *Help → Check for Updates…* it reads the release feed. If a newer version exists it shows the
-version and an **Open download page** button, which opens that release on GitHub in the browser;
-the user downloads and installs it deliberately. `autoDownload` and `autoInstallOnAppQuit` are off
-and `quitAndInstall()` is never called.
+**The app never updates itself in the background.** On launch (packaged builds only) and from
+*Help → Check for Updates…* it reads the release feed. `autoDownload` and `autoInstallOnAppQuit` are
+off; what happens when a newer version exists depends on the install:
 
-Why: the installers are **not code-signed**. Without a signature, the only check `electron-updater`
-can make on a downloaded update is the SHA-512 in `latest*.yml` — a file that sits in the same
-GitHub release as the binary. Anyone able to replace the binary can replace the hash too, so a
-silent download-and-install would run whatever is in the release with no independent verification
-(and on macOS an unsigned app cannot self-update at all — Squirrel.Mac refuses). The trade-off is
-convenience: updating takes a click and a manual install instead of a restart.
+| Install | What the app does |
+| --- | --- |
+| Windows (NSIS installer) | Offers **Download and install** |
+| Linux AppImage, in a folder you can write to | Offers **Download and install** |
+| Linux `.deb` | Opens the download page (installing a package needs root) |
+| macOS | Opens the download page (an unsigned app cannot replace itself) |
 
-To restore in-app updates, the builds have to be signed so the updater can verify the *publisher*
-rather than a co-located hash:
+**Download and install** runs these steps, and stops at the first one that fails — nothing is
+installed, and the app offers the download page instead:
 
-- **Windows:** an Authenticode certificate. `electron-updater` then checks the downloaded
-  installer's signature against the running app's publisher name before running it.
-- **macOS:** a Developer ID Application certificate plus notarization. Squirrel.Mac only applies
-  updates signed by the same identity as the running app.
-- **Linux:** AppImages have no enforced signature; in-app update there would remain
-  hash-only, so it should stay notify-only (or move to a signed package repository).
+1. Fetch `latest*.yml` for this platform and its signature (`latest*.yml.sig`) from the release.
+2. Verify the signature against the Ed25519 public key pinned in `src/updates.js`.
+3. Check that the signed manifest is for the version that was offered and that it is newer than
+   the running one, so an old, validly signed release cannot be replayed as a downgrade.
+4. Save a JSON backup of the collection to `update-backups/` in the data folder (the newest three
+   are kept). A new version may migrate the database, and an older version cannot open a migrated
+   one. If the backup fails, the app asks before going on without it.
+5. Download the installer and check its SHA-512 against the **signed** manifest.
+6. Ask before restarting. The app stops its backend and database, then runs the installer.
 
-With that in place, re-enable `autoDownload` (or call `downloadUpdate()` from the dialog) and
-`quitAndInstall()` in `src/main.js` for the signed platforms only.
+Why the signature: the installers are **not code-signed**. Without it, the only check
+`electron-updater` makes on a download is the SHA-512 in `latest*.yml` — a file that sits in the
+same GitHub release as the binary. Anyone able to replace the binary can replace the hash too. The
+signature is made with a key that is not in the release, so replacing release assets is not enough
+to get an update installed.
+
+What it does not cover: someone who can run the signing job (see below) can sign anything. And an
+AppImage update replaces the file in place — if the file name contains the version, the new file
+has the new name, so a launcher pointing at the old name needs updating.
+
+### The update signing key
+
+The `sign` job in `desktop-release.yml` runs `scripts/update-signing.js sign` over every
+`latest*.yml` in the release and uploads a `.sig` beside each. It reads the private key from the
+`SCRYME_UPDATE_SIGNING_KEY` secret of the **`release-signing` environment**. Keeping it there rather
+than as a repository secret means no other job or workflow can read it, and the environment can be
+given required reviewers so each signing is approved by a person.
+
+- The job fails if the key is not one the app pins, so a release never ships signatures that every
+  installed app would reject.
+- A release whose manifests are not signed (the job failed, or the secret is missing) still works:
+  the app reports that it could not verify the update and offers the download page.
+- **Keep a copy of the private key somewhere safe and offline.** If it is lost, installed apps can
+  no longer verify updates and fall back to the download page until a release pins a new key.
+
+To rotate the key: generate a new one (`node scripts/update-signing.js keygen <file>` writes the
+private key to the file and prints the public key), add the public key to `UPDATE_PUBLIC_KEYS` in
+`src/updates.js` **beside** the old one, and ship that release signed with the old key. Once users
+have it, switch the secret to the new key and drop the old public key in a later release.
+
+Real code signing would let macOS update in-app too (Squirrel.Mac only applies updates signed with
+the same Developer ID as the running app) and would remove the first-open warnings.
 
 ### Code signing (optional)
 

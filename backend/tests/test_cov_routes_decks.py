@@ -209,6 +209,9 @@ async def test_edit_modal_printing_picker(session):
     assert "Choose the printing" in body
     assert str(a.scryfall_id) in body and str(b.scryfall_id) in body
     assert 'name="scryfall_id"' in body
+    # The shared picker brings its search field and the selected-printing highlight along.
+    assert 'type="search"' in body
+    assert "border-accent bg-surface-3" in body
 
 
 @pytest.mark.asyncio

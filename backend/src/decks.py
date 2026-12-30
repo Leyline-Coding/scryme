@@ -504,8 +504,8 @@ async def deck_printings(session: AsyncSession, oracle_id) -> list[dict]:
 
     Each dict carries what the printing picker (``templates/reusables/printing_picker.html``)
     shows: ``scryfall_id``, ``set_code``, ``set_name``, ``collector_number``, ``playable``, plus
-    ``name``, ``released_at`` (ISO date) and ``image`` (cached path when the image is on disk,
-    else the Scryfall CDN URL, else empty).
+    ``name``, ``rarity`` (tints the Keyrune set symbol), ``released_at`` (ISO date) and
+    ``image`` (cached path when the image is on disk, else the Scryfall CDN URL, else empty).
     """
     # Late import: src.card -> src.llm -> src.llm_card_analysis -> src.decks, so a module-level
     # import here would close the circle. By call time every module is loaded.
@@ -521,7 +521,7 @@ async def deck_printings(session: AsyncSession, oracle_id) -> list[dict]:
     out = [
         {
             "scryfall_id": str(c.scryfall_id), "set_code": c.set_code, "set_name": c.set_name,
-            "name": c.name, "collector_number": c.collector_number,
+            "name": c.name, "rarity": c.rarity, "collector_number": c.collector_number,
             "playable": _is_playable(c.legalities),
             "released_at": c.released_at.isoformat() if c.released_at else None,
             "image": _image(c),

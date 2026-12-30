@@ -96,6 +96,12 @@ async def test_stack_printing_picker_shows_art_grid(client, session):
     assert 'type="search"' in body
     assert "border-accent bg-surface-3" in body           # selected-printing highlight
     assert "selected === p.scryfall_id" in body          # highlight keys off the current value
+    # Tiles carry the Keyrune set symbol pre-rendered server-side (symbols.set_symbol, the
+    # /search icon markup) — the LEA sibling's symbol only appears in the picker's payload.
+    assert "ss ss-lea" in body
+    # The dialog is the shared modal: bottom sheet on mobile, centred card on md and up.
+    assert 'role="dialog"' in body
+    assert "items-end md:items-center" in body
 
 
 async def _add(session, raw):

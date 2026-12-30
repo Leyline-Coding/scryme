@@ -60,10 +60,14 @@ There are no users, roles or per-user permissions: anyone the app lets in can do
 - **Read-only demo mode.** With `SCRYME_READ_ONLY=true` (used by the public demo) the server
   refuses requests that would change stored data and disables the AI features. Everything in a read-only
   instance is still readable by anyone who can reach it — do not put private data in one.
-- **Desktop builds are unsigned and do not install updates by themselves.** The installers are
+- **Desktop builds are unsigned, and updates are verified by the app instead.** The installers are
   not code-signed or notarized, so your operating system cannot vouch for where they came from:
   download them only from this repository's GitHub Releases page. The app does not silently
-  download and install new versions; updating is something you choose to do.
+  download and install new versions; updating is something you choose to do. When you do, on
+  Windows and the Linux AppImage, the app installs an update only if its manifest carries a valid
+  signature from the scryme release key pinned in the app and the download matches that signed
+  manifest. This protects against a tampered release; it does not protect against a compromise of
+  the release signing job itself. macOS and the `.deb` only link to the download page.
 - **The database is not a security boundary.** The bundled Compose stack does not publish
   PostgreSQL, and its password defaults to a well-known value unless you set `POSTGRES_PASSWORD`.
   Anyone with access to the database has the whole collection; with the data volume as well, they

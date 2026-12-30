@@ -8,6 +8,7 @@
 
 const {
   app, BrowserWindow, dialog, shell, Menu, globalShortcut, Tray, nativeImage, session,
+  net: electronNet,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -16,6 +17,7 @@ const { spawn } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const policy = require("./security");
 const pgcluster = require("./pgcluster");
+const updates = require("./updates");
 
 // Find a free TCP port on 127.0.0.1: prefer `preferred` if it's free, otherwise take any free port.
 // A tiny built-in replacement for the get-port dependency (ESM-only, which forced a fragile dynamic
@@ -445,34 +447,207 @@ function createTray(port) {
   }
 }
 
-// Update *notification* from GitHub Releases (packaged builds only).
+// Updates from GitHub Releases (packaged builds only).
 //
-// scryme's installers are not code-signed, so the only check electron-updater could make on a
-// downloaded update is a SHA-512 from latest*.yml — a file stored in the same GitHub release as the
-// binary, which proves nothing if that release is tampered with. The app therefore never downloads
-// or installs an update itself (autoDownload / autoInstallOnAppQuit off, quitAndInstall never
-// called). It only reads the feed to learn that a newer version exists and offers to open the
-// release page in the browser, where the user downloads it deliberately. That is also the only
-// thing that can work on macOS, where an unsigned app cannot self-update at all. See
-// desktop/README.md ("Releases & updates") for what restoring in-app updates would take.
+// scryme's installers are not code-signed, so the only check electron-updater makes on a downloaded
+// update is a SHA-512 from latest*.yml — a file stored in the same GitHub release as the binary,
+// which proves nothing if that release is tampered with. The app therefore never downloads or
+// installs anything in the background (autoDownload / autoInstallOnAppQuit off). What it does
+// depends on the install (updates.js: installMode):
+//
+//   in-app — the Windows install and a Linux AppImage. When the user asks for it, the app fetches
+//            the manifest and its Ed25519 signature, verifies the signature against the key pinned
+//            in updates.js, backs up the collection, downloads the installer, checks its SHA-512
+//            against the *signed* manifest, and only then offers to restart and install.
+//   notify — macOS (an unsigned app cannot replace itself) and the .deb (needs root). The app only
+//            says a newer version exists and opens the release page in the browser.
+//
+// Anything that fails verification is not installed; the user is pointed at the release page.
+// See desktop/README.md ("Releases & updates").
 let updater = null;
 let manualUpdateCheck = false;   // the check in flight was started from the menu → report every outcome
+let updateInProgress = false;    // a download / verification / install is under way
+
+const UPDATE_BACKUPS_KEPT = 3;
+const SIGNATURE_MAX_BYTES = 1024;
 
 function showMessage(options) {
   return mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options);
 }
 
-async function offerUpdate(version) {
+function setUpdateProgress(fraction) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(fraction);
+}
+
+async function offerDownloadPage(version) {
   const { response } = await showMessage({
     type: "info",
     buttons: ["Open download page", "Later"],
     defaultId: 0,
     cancelId: 1,
     message: `scryme ${version} is available.`,
-    detail: `You have ${app.getVersion()}. scryme does not install updates by itself: the download `
+    detail: `You have ${app.getVersion()}. This kind of install does not update itself: the download `
       + "page opens in your browser, and you install the new version from there.",
   });
   if (response === 0) openExternalSafe(policy.releaseUrlFor(version));
+}
+
+async function offerUpdate(version) {
+  if (updates.installMode({ platform: process.platform, env: process.env }) !== "in-app") {
+    await offerDownloadPage(version);
+    return;
+  }
+  if (updateInProgress) return;
+  const { response } = await showMessage({
+    type: "info",
+    buttons: ["Download and install", "Open download page", "Later"],
+    defaultId: 0,
+    cancelId: 2,
+    message: `scryme ${version} is available.`,
+    detail: `You have ${app.getVersion()}. scryme downloads the update, checks that it was signed `
+      + "with the scryme release key, backs up your collection, and asks again before restarting.",
+  });
+  if (response === 0) await installUpdate(version);
+  else if (response === 1) openExternalSafe(policy.releaseUrlFor(version));
+}
+
+// The update was refused or could not be completed. Nothing was installed.
+async function reportUpdateNotInstalled(version, reason) {
+  process.stderr.write(`[updater] ${version} not installed: ${reason}\n`);
+  const { response } = await showMessage({
+    type: "warning",
+    buttons: ["Open download page", "Close"],
+    defaultId: 0,
+    cancelId: 1,
+    message: `scryme ${version} was not installed.`,
+    detail: `${String(reason).split("\n")[0].slice(0, 300)}\n\nNothing was changed. You can download `
+      + "the new version from the release page instead.",
+  });
+  if (response === 0) openExternalSafe(policy.releaseUrlFor(version));
+}
+
+// A small file from the release (the manifest or its signature). No cookies, no cache.
+async function fetchReleaseFile(url, maxBytes) {
+  const res = await electronNet.fetch(url, { credentials: "omit", cache: "no-store" });
+  if (!res.ok) throw new Error(`The release has no ${url.split("/").pop()} (HTTP ${res.status}).`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length > maxBytes) throw new Error(`${url.split("/").pop()} is larger than expected.`);
+  return bytes;
+}
+
+// Fetch and verify the signed manifest for `version`. Throws with a user-readable message.
+async function fetchVerifiedManifest(version) {
+  const name = updates.manifestNameFor(process.platform, process.arch);
+  const urls = updates.manifestUrls(version, name);
+  const [manifestBytes, signature] = await Promise.all([
+    fetchReleaseFile(urls.manifest, updates.MAX_MANIFEST_BYTES),
+    fetchReleaseFile(urls.signature, SIGNATURE_MAX_BYTES),
+  ]);
+  return updates.verifyManifest({
+    name,
+    manifestBytes,
+    signatureText: signature.toString("utf8"),
+    offeredVersion: version,
+    currentVersion: app.getVersion(),
+    parseYaml: require("js-yaml").load,
+  });
+}
+
+// Save a JSON backup of the collection next to the database before updating: a new version may
+// migrate the database, and an older version cannot open a migrated one. The request goes through
+// the window's session so it carries the login cookie when SCRYME_API_TOKEN is set. Returns the
+// file written; throws when no backup could be made.
+async function backupBeforeUpdate() {
+  const dir = path.join(dataDir(), "update-backups");
+  pgcluster.ensurePrivateDir(dir, (m) => process.stderr.write(`${m}\n`));
+  const res = await session.defaultSession.fetch(`${appOrigin}/backup/download`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "passphrase=",
+  });
+  const type = res.headers.get("content-type") || "";
+  if (!res.ok || !type.includes("application/json")) {
+    throw new Error(`the backup request was answered with HTTP ${res.status} (${type || "no type"})`);
+  }
+  const body = await res.text();
+  if (!JSON.parse(body).tables) throw new Error("the backup came back without any tables");
+  const file = path.join(dir, updates.backupNameFor(app.getVersion()));
+  fs.writeFileSync(file, body, { mode: 0o600 });
+  for (const old of updates.backupsToPrune(fs.readdirSync(dir), UPDATE_BACKUPS_KEPT)) {
+    fs.rmSync(path.join(dir, old), { force: true });
+  }
+  return file;
+}
+
+// true = carry on with the update (a backup was written, or the user chose to go without one).
+async function backupOrConfirm() {
+  try {
+    const file = await backupBeforeUpdate();
+    process.stderr.write(`[updater] backup written to ${file}\n`);
+    return true;
+  } catch (err) {
+    process.stderr.write(`[updater] backup before update failed: ${err?.message || err}\n`);
+    const { response } = await showMessage({
+      type: "warning",
+      buttons: ["Cancel update", "Update without a backup"],
+      defaultId: 0,
+      cancelId: 0,
+      message: "scryme couldn't back up your collection first.",
+      detail: "A new version can change the database in a way an older version cannot read. "
+        + "You can make a backup yourself from the Backup page and check for updates again.",
+    });
+    return response === 1;
+  }
+}
+
+// Stop the backend and the database, then hand over to the installer. The new instance may start
+// before this one has exited (the AppImage updater launches it straight away), so everything it
+// needs — the data folder, the single-instance lock — is released first.
+async function restartIntoUpdate(version) {
+  await shutdown();
+  app.releaseSingleInstanceLock();
+  // Silent install, then start the new version.
+  getUpdater().quitAndInstall(true, true);
+  // quitAndInstall quits the app once the installer is running. If it could not start it, the app
+  // is still here with its backend stopped: say so and close.
+  setTimeout(() => {
+    dialog.showErrorBox("scryme",
+      `scryme ${version} could not be installed. Start scryme again; your collection is untouched. `
+      + "You can download the new version from the release page instead.");
+    app.exit(1);
+  }, 15000);
+}
+
+async function installUpdate(version) {
+  if (updateInProgress) return;
+  updateInProgress = true;
+  try {
+    const manifest = await fetchVerifiedManifest(version);
+    if (!(await backupOrConfirm())) return;
+    setUpdateProgress(0);
+    const files = await getUpdater().downloadUpdate();
+    setUpdateProgress(-1);
+    const installer = files?.[0];
+    if (!installer || !(await updates.downloadMatchesManifest(installer, manifest))) {
+      if (installer) fs.rmSync(installer, { force: true });
+      throw new Error("The downloaded update does not match the signed manifest.");
+    }
+    const { response } = await showMessage({
+      type: "info",
+      buttons: ["Restart and install", "Later"],
+      defaultId: 0,
+      cancelId: 1,
+      message: `scryme ${version} is ready to install.`,
+      detail: "The update was verified. scryme closes, installs it and starts again. "
+        + "Choose Later to keep working; you'll be asked again the next time scryme starts.",
+    });
+    if (response === 0) await restartIntoUpdate(version);
+  } catch (err) {
+    setUpdateProgress(-1);
+    await reportUpdateNotInstalled(version, err?.message || String(err));
+  } finally {
+    updateInProgress = false;
+  }
 }
 
 async function reportUpdateProblem(reason) {
@@ -491,7 +666,7 @@ function getUpdater() {
   if (updater) return updater;
   const { autoUpdater } = require("electron-updater");
   autoUpdater.autoDownload = false;            // never fetch an installer in the background
-  autoUpdater.autoInstallOnAppQuit = false;    // never install one on quit
+  autoUpdater.autoInstallOnAppQuit = false;    // never install one on quit; only installUpdate() does
   autoUpdater.on("update-available", (info) => {
     manualUpdateCheck = false;
     offerUpdate(String(info && info.version)).catch((err) => process.stderr.write(`[updater] ${err}\n`));
@@ -501,10 +676,14 @@ function getUpdater() {
     manualUpdateCheck = false;
     showMessage({ type: "info", message: `scryme ${app.getVersion()} is the latest version.` });
   });
+  autoUpdater.on("download-progress", (progress) => {
+    setUpdateProgress(Math.min(1, Math.max(0, Number(progress?.percent) / 100 || 0)));
+  });
   autoUpdater.on("error", (err) => {
     const reason = err?.message ? err.message : String(err);
     process.stderr.write(`[updater] ${reason}\n`);
-    if (!manualUpdateCheck) return;
+    // A failed download or install is reported by installUpdate itself.
+    if (!manualUpdateCheck || updateInProgress) return;
     manualUpdateCheck = false;
     reportUpdateProblem(reason.split("\n")[0].slice(0, 300));
   });
@@ -519,6 +698,7 @@ async function checkForUpdates({ manual = false } = {}) {
     if (manual) await reportUpdateProblem("Update checks only run in packaged builds.");
     return;
   }
+  if (updateInProgress) return;   // an update is already being downloaded or installed
   try {
     manualUpdateCheck = manual;
     const result = await getUpdater().checkForUpdates();

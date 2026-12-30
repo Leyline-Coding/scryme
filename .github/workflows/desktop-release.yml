@@ -1,12 +1,14 @@
 name: Desktop release
 
 # Builds the desktop installers on each OS and publishes them (plus the electron-updater
-# latest*.yml manifests) to the GitHub Release, so the in-app auto-updater has a source.
+# latest*.yml manifests) to the GitHub Release, then signs those manifests so the app can verify an
+# update before installing it (#520).
 #
 # Triggered when a release is published, or manually. Code signing is optional: set the secrets
 # noted below and electron-builder will sign/notarize; without them it ships unsigned installers
-# (auto-update still works for the Linux AppImage and Windows NSIS; macOS users may need to allow
-# the app on first open).
+# (macOS users may need to allow the app on first open). The manifest signature is separate from
+# code signing and is not optional: without it the app refuses to install an update by itself and
+# sends the user to the download page.
 on:
   release:
     types: [published]
@@ -70,9 +72,41 @@ jobs:
           #   macOS notarize: APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
         run: npx --no-install electron-builder --publish always ${{ matrix.ebargs }}
 
+  # Sign each latest*.yml with the release key (Ed25519) and upload <name>.sig beside it. The app
+  # pins the public key (desktop/src/updates.js) and installs an update only when the manifest's
+  # signature verifies and the downloaded installer matches a hash in that signed manifest — the
+  # hash alone proves nothing, since it is stored in the same release as the installer.
+  #
+  # The key is a secret of the `release-signing` environment, not of the repository, so no other
+  # job or workflow can read it; give that environment required reviewers to approve each signing.
+  # The script refuses a key the app does not pin. It needs no dependencies (Node built-ins only).
+  sign:
+    name: Sign update manifests
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment: release-signing
+    permissions:
+      contents: write  # uploads the .sig files to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Sign the manifests and upload the signatures
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCRYME_UPDATE_SIGNING_KEY: ${{ secrets.SCRYME_UPDATE_SIGNING_KEY }}
+        run: |
+          tag="v$(jq -r .version desktop/package.json)"
+          mkdir feed
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'latest*.yml' --dir feed
+          node desktop/scripts/update-signing.js sign feed/*.yml
+          gh release upload "$tag" feed/*.sig --repo "$GITHUB_REPOSITORY" --clobber
+
   # electron-builder also uploads .blockmap files (delta-update helpers). Auto-update works fine
   # without them (it falls back to a full download), so drop them to keep the release tidy. The
-  # latest*.yml feeds are kept — the in-app updater reads those from the release.
+  # latest*.yml feeds and their .sig files are kept — the in-app updater reads those from the release.
   tidy:
     name: Tidy release assets
     needs: build

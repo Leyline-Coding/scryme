@@ -55,11 +55,15 @@ All state lives in a single folder, so you can back it up or put it on a synced 
   with a QR code and an optional access code. Off by default: the app listens on `127.0.0.1` only
   until you enable it. Switching it on or off restarts the app's built-in server, which takes a few
   seconds (the window shows "Applying the LAN sharing change…" and then comes back).
-- **Update notifications** — the app checks GitHub Releases on launch (and from *Help → Check for
-  Updates…*). When a newer version exists it tells you and opens the download page in your browser;
-  it never downloads or installs anything by itself. Because the installers aren't code-signed yet,
-  the app has no trustworthy way to verify an update on its own, so installing one stays a
-  deliberate step.
+- **Updates** — the app checks GitHub Releases on launch (and from *Help → Check for Updates…*) and
+  tells you when a newer version exists. It never downloads or installs anything in the background.
+    - **Windows and the Linux AppImage** offer **Download and install**. The app checks that the
+      update was signed with the scryme release key, saves a backup of your collection to
+      `update-backups/` in the data folder, verifies the download, and asks again before it
+      restarts. If any check fails nothing is installed and you are offered the download page.
+    - **macOS and the Linux `.deb`** open the download page in your browser, and you install the
+      new version from there. (An unsigned Mac app cannot replace itself, and installing a `.deb`
+      needs administrator rights.)
 
 ## Privacy & local security
 

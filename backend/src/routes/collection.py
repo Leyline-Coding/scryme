@@ -117,6 +117,7 @@ async def _collection_partial_generator(
                     "name": c.name,
                     "set_code": c.set_code,
                     "set_name": c.set_name,
+                    "rarity": c.rarity,
                     "collector_number": c.collector_number,
                     "released_at": c.released_at.isoformat() if c.released_at else None,
                     "image": _image(c),

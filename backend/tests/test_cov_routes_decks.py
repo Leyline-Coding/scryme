@@ -212,6 +212,9 @@ async def test_edit_modal_printing_picker(session):
     # The shared picker brings its search field and the selected-printing highlight along.
     assert 'type="search"' in body
     assert "border-accent bg-surface-3" in body
+    # ...and so does the shared modal chrome: bottom sheet on mobile, centred on md and up.
+    assert 'role="dialog"' in body
+    assert "items-end md:items-center" in body
 
 
 @pytest.mark.asyncio

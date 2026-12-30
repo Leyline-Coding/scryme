@@ -1,6 +1,10 @@
 {# A modal dialog. By default it is a one-shot: HTMX swaps it into the page and closing removes
    it. Pass ``x_show`` (the name of an Alpine boolean in scope, never a value) for a modal that
-   lives in the page and is shown and hidden instead, so its contents keep their state (#441). #}
+   lives in the page and is shown and hidden instead, so its contents keep their state (#441).
+
+   Below the md breakpoint the dialog is a bottom sheet — anchored to the bottom edge, top
+   corners only, scrolling inside itself — matching the scanner's printing picker; at md and
+   above it stays the centred card it has always been. #}
 {% macro render(
   title,
   header_controls = '',
@@ -8,11 +12,11 @@
   x_show = '',
   width = 'max-w-2xl'
 ) %}
-<dialogue class="fixed inset-0 overflow-y-auto bg-black/80 flex items-center justify-center p-4 z-50"
+<dialogue class="fixed inset-0 overflow-y-auto bg-black/80 flex items-end md:items-center justify-center p-0 md:p-4 z-50"
   {% if x_show %}x-show="{{ x_show }}" x-cloak style="display: none;" role="dialog" aria-modal="true"
   @click.self="{{ x_show }} = false" @keydown.escape.window="{{ x_show }} = false"
   {% else %}onclick="if (event.target === this) this.remove()" onkeydown="if(event.key==='Escape') this.remove()"{% endif %}>
-  <div class="bg-surface my-auto rounded-xl w-full {{ width }} flex flex-col border border-edge">
+  <div class="bg-surface md:my-auto rounded-t-xl md:rounded-xl w-full {{ width }} flex flex-col border border-edge max-h-[85vh] md:max-h-none overflow-y-auto md:overflow-visible">
     <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-edge">
       <h3 class="font-semibold text-lg">{{title}}</h3>
       {{header_controls}}

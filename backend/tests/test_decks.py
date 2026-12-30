@@ -277,6 +277,8 @@ async def test_deck_printings_carry_picker_fields(session):
     assert playable["name"] == "Boros Signet"
     assert playable["released_at"] == "2022-01-01"
     assert playable["image"] == "https://img.test/cmm.jpg"
+    # Rarity tints the Keyrune set symbol the template pre-renders for each tile.
+    assert playable["rarity"] == "common"
 
 
 def test_normalize_language():

@@ -19,11 +19,14 @@ from src.wishlist import add_to_wishlist
 # A checklist line is a bare card name, optionally with a leading count and a trailing printing
 # hint / foil marker (so decklists paste in too).
 _QTY = re.compile(r"^\s*\d+\s*[xX]?\s+")
-# The trailing "(SET) 232" / "(SET) 249★" printing hint. Written to match exactly one way, like
-# decks.py's copy, so the scan stays linear: `\Z` rather than `$` (which also matches before a
-# trailing newline), and disjoint character classes on either side of the hint. Trailing
-# whitespace is removed with rstrip() in code rather than absorbed by the pattern.
-_SET_SUFFIX = re.compile(r"\s*\([A-Za-z0-9]{2,6}\)\s*[A-Za-z0-9★†Φ_-]*\Z")
+# The trailing "(SET) 232" / "(SET) 249★" printing hint — decks.py's shape minus the capture
+# groups. Written to match exactly one way so the scan stays linear: `\Z` rather than `$`
+# (which also matches before a trailing newline), and disjoint character classes on either
+# side of the hint. Deliberately no leading `\s*`: the engine tries a match at every start
+# position, so a whitespace run before the "(" would be re-scanned (and backtracked over)
+# at each one — polynomial in the run's length. The line is already stripped, and the space
+# before the hint is left to the .strip() after the sub.
+_SET_SUFFIX = re.compile(r"\([A-Za-z0-9]{2,6}\)\s*[A-Za-z0-9★†Φ_-]*\Z")
 
 
 def _strip_markers(s: str) -> str:

@@ -4,6 +4,17 @@
     the dialog removes itself, on failure it stays open so the edit can be retried. #}
 {% import "forms/select_field.html" as select_field %}
 {% set current_printing = printings | selectattr('scryfall_id', 'equalto', current_sid) | first %}
+{# Each printing also carries the HTML its trigger label should show once chosen, so picking a
+   card updates the button instead of leaving it on the old printing. #}
+{% set ns = namespace(pickers=[]) %}
+{% for p in printings %}
+  {% set p_label %}
+    {{ set_symbol(p.set_code, None, p.collector_number) }}
+    <span class="truncate max-w-[11rem]">{{ p.set_name or 'Unknown set' }}</span>
+    {% if not p.playable %}<span class="text-amber-500 text-xs shrink-0">non-standard</span>{% endif %}
+  {% endset %}
+  {% set ns.pickers = ns.pickers + [dict(p, label=p_label)] %}
+{% endfor %}
 {% call modal.render(title='Edit ' ~ card_name, width='max-w-lg') %}
 <form hx-post="/decks/{{ deck_id }}/card/{{ card_id }}" hx-swap="none"
       hx-on::after-request="if (event.detail.successful) this.closest('dialogue').remove();">
@@ -20,24 +31,15 @@
           <span class="text-muted">Choose a printing…</span>
         {% endif %}
       {% endset %}
-      {% call select_field.render(
+      {{ printing_picker.render(
         identifier='ed-print-' ~ card_id,
         field_name='scryfall_id',
+        printings=ns.pickers,
         value=current_sid,
         label=printing_label,
         label_style='w-full justify-start rounded-lg bg-surface-2 border border-edge hover:border-accent px-3 py-2',
         title='Which printing this line uses',
-      ) %}
-        {% for p in printings %}
-        <button type="button" @click="open = false; selected = {{ p.scryfall_id | tojson | forceescape }};"
-                class="flex items-center gap-1.5 w-full text-left px-3 py-1.5 {% if current_sid == p.scryfall_id %}bg-surface-2{% endif %} hover:bg-surface-2">
-          {{ set_symbol(p.set_code, None, p.collector_number) }}
-          <span class="truncate min-w-0">{{ p.set_name or 'Unknown set' }}</span>
-          <span class="text-muted shrink-0">#{{ p.collector_number }}</span>
-          {% if not p.playable %}<span class="text-amber-500 text-xs shrink-0">non-standard</span>{% endif %}
-        </button>
-        {% endfor %}
-      {% endcall %}
+      ) }}
     </div>
     <div>
       <span class="block text-muted text-xs mb-1">Language</span>

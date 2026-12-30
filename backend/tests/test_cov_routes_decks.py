@@ -194,6 +194,24 @@ async def test_edit_and_update_deck_card(session):
 
 
 @pytest.mark.asyncio
+async def test_edit_modal_printing_picker(session):
+    """The modal's printing field is the shared image-grid picker (reusables/printing_picker.html):
+    every printing of the oracle is offered, and the choice posts as ``scryfall_id``."""
+    oracle = str(uuid.uuid4())
+    a = await _add(session, _raw("Boros Signet", oracle=oracle, set_code="cmm", cn="1"))
+    b = await _add(session, _raw("Boros Signet", oracle=oracle, set_code="aart", cn="5"))
+    deck = await create_deck(session, "C", "1 Boros Signet")
+    dc = deck.cards[0]
+
+    resp = await R.edit_deck_card(_request("/edit"), deck.id, dc.id, "commander", session)
+    assert resp.status_code == 200
+    body = resp.body.decode()
+    assert "Choose the printing" in body
+    assert str(a.scryfall_id) in body and str(b.scryfall_id) in body
+    assert 'name="scryfall_id"' in body
+
+
+@pytest.mark.asyncio
 async def test_deck_card_404_paths(session):
     deck = await create_deck(session, "D", "1 UnmatchedName")
     dc = deck.cards[0]  # oracle_id is None

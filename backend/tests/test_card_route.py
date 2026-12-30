@@ -65,6 +65,34 @@ async def test_card_page_renders(client, session):
     assert "Legalities" in body
 
 
+@pytest.mark.asyncio
+async def test_stack_printing_picker_shows_art_grid(client, session):
+    """The stack's printing selector is the scanner's image grid (reusables/printing_picker.html):
+    every printing of the oracle with its art, posted as the stack-edit ``printing`` field."""
+    oracle = str(uuid.uuid4())
+
+    def raw(set_code, cn):
+        return {"id": str(uuid.uuid4()), "oracle_id": oracle, "name": "Lightning Bolt",
+                "set": set_code, "collector_number": cn, "rarity": "common", "cmc": 1,
+                "type_line": "Instant", "colors": ["R"], "color_identity": ["R"],
+                "released_at": "2020-01-01", "prices": {"usd": "1.00"},
+                "legalities": {"modern": "legal"},
+                "image_uris": {"normal": f"https://img.test/{set_code.lower()}.jpg"}}
+
+    owned = Card(**card_to_columns(raw("MH2", "122")))
+    sibling = Card(**card_to_columns(raw("LEA", "161")))
+    session.add_all([owned, sibling])
+    await session.flush()
+    session.add(CollectionCard(scryfall_id=owned.scryfall_id, quantity=1))
+    await session.commit()
+
+    body = (await client.get(f"/card/{owned.scryfall_id}")).text
+    assert "Choose the printing" in body
+    assert str(sibling.scryfall_id) in body              # the sibling printing is an option
+    assert "https://img.test/mh2.jpg" in body             # the grid carries the art
+    assert 'name="printing"' in body                      # the choice posts with the stack edit
+
+
 async def _add(session, raw):
     raw.setdefault("id", str(uuid.uuid4()))
     raw.setdefault("oracle_id", str(uuid.uuid4()))

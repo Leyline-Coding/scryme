@@ -91,6 +91,7 @@ docker compose exec backend python -m src.cli backfill-images # cache images for
 | `SCRYME_READ_ONLY` | `false` | Demo mode — disables uploads/mutations and shows a banner |
 | `SCRYME_DEFAULT_CURRENCY` | `usd` | Default display currency (`usd` or `eur`) |
 | `SCRYME_BACKUP_DIR` | _(unset)_ | Folder for on-disk/scheduled backups (e.g. a synced folder) |
+| `SCRYME_UPDATE_CHECK` | `true` | Daily check for a newer release, shown as a notice on Settings and Status |
 
 See the [configuration docs](https://docs.scryme.app/getting-started/configuration/) for the full list.
 

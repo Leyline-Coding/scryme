@@ -145,7 +145,7 @@ Where to look when working on an area. Each module's docstring names the issue i
 | Pricing | `/prices`, `/watch`, `/alerts`, `/sell`, `/valuation` | `prices.py`, `pricing.py`, `market_prices.py`, `price_watch.py`, `currency.py`, `fx.py`, `valuation.py`, `sell.py` |
 | Physical organization | `/binders`, `/box`, `/sleeves`, `/sets`, `/calendar`, `/checklists`, `/trade` | `locations.py`, `binder_service.py`, `box_service.py`, `sets.py`, `set_calendar.py`, `checklists.py`, `grading.py`, `trade.py` |
 | AI (optional) | `/ai`, `/decks/{id}/{analyze,suggest,chat,upgrade}` | `llm.py`, `rules_rag.py`, `embeddings.py` |
-| Platform | `/api/v1`, `/admin`, `/settings`, `/prefs`, `/backup`, `/health` | `api.py`, `preferences.py`, `backup.py`, `cryptobackup.py`, `scheduler.py`, `perfcache.py`, `admin_stats.py`, `lan.py` |
+| Platform | `/api/v1`, `/admin`, `/settings`, `/prefs`, `/backup`, `/health` | `api.py`, `preferences.py`, `backup.py`, `cryptobackup.py`, `scheduler.py`, `perfcache.py`, `admin_stats.py`, `lan.py`, `update_check.py` |
 | Cross-app (scanner) | `POST /api/v1/scan`, `/pair` | `scan.py`, `routes/pair.py`, `client_tokens.py`, `lan.py` |
 | Web scanner | `/scan`, `/scan/rt/*`, `/scan/commit` | `routes/scan.py`, `scanner_assets.py`, `static/scan.js`, `static/vendor/collectorvision/` |
 

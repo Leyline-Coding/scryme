@@ -21,6 +21,7 @@ from src.symbols import (
     pl_val,
     set_symbol,
 )
+from src.update_check import available_update
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -103,6 +104,9 @@ templates.env.globals["scanner_available"] = lambda: get_settings().scanner_enab
 # base.html on every page) uses it to hide write actions; most routes also pass a per-page
 # `read_only` context var, but the nav must work everywhere.
 templates.env.globals["read_only_mode"] = lambda: get_settings().read_only
+# The "a newer version is available" notice for self-hosted installs (#520), or None. Rendered by
+# _update_notice.html on the Settings and Status pages.
+templates.env.globals["update_notice"] = available_update
 # Shown in the footer for quick reference.
 templates.env.globals["app_version"] = __version__
 

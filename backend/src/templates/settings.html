@@ -36,6 +36,7 @@
 
   {# --- Instance / operator config: env-bound (read-only here) + entry points --- #}
   <section x-show="tab === 'instance'" x-cloak>
+    {% include "_update_notice.html" %}
     <p class="text-sm text-muted mb-4">
       Operator configuration — set via <code class="text-fg">SCRYME_*</code> environment variables
       and applied at startup, so these values are read-only here.

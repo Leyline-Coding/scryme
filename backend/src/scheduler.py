@@ -81,6 +81,16 @@ async def _image_cache_job() -> None:
         log.error("scryfall.images.scheduled.failed", error=str(exc))
 
 
+async def _update_check_job() -> None:
+    """Learn whether a newer release exists, for the notice on Settings and Status (#520)."""
+    try:
+        from src.update_check import refresh
+
+        await refresh()
+    except Exception as exc:  # noqa: BLE001 - never let a scheduled job crash the loop
+        log.error("update_check.scheduled.failed", error=str(exc))
+
+
 async def _backup_job() -> None:
     settings = get_settings()
     if not settings.backup_dir:
@@ -130,6 +140,17 @@ def start_scheduler(refresh_hours: int = 24) -> AsyncIOScheduler:
         replace_existing=True,
         next_run_time=datetime.now() + timedelta(minutes=5),
     )
+    # Update notice (#520): shortly after startup, then daily. Not scheduled when switched off.
+    from src.update_check import enabled as update_check_enabled
+
+    if update_check_enabled(settings):
+        _scheduler.add_job(
+            _update_check_job,
+            IntervalTrigger(hours=24),
+            id="update_check",
+            replace_existing=True,
+            next_run_time=datetime.now() + timedelta(minutes=2),
+        )
     # Scheduled on-disk backups are opt-in: a backup directory + a positive interval.
     if settings.backup_dir and settings.backup_interval_hours > 0:
         _scheduler.add_job(

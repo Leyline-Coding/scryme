@@ -55,6 +55,7 @@ services:
       SCRYME_RATE_LIMIT_HEAVY:
       SCRYME_RATE_LIMIT_LOGIN:
       SCRYME_STATEMENT_TIMEOUT_MS:   # per-statement DB timeout for web requests
+      SCRYME_UPDATE_CHECK:           # false = never ask GitHub whether a newer release exists
     volumes:
       - scryme-data:/data
     depends_on:

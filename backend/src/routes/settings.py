@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import update_check
 from src.client_tokens import issue_token, list_tokens, revoke_token
 from src.config import get_settings
 from src.db import get_session
@@ -31,7 +32,8 @@ def _instance_groups(s) -> list[dict]:
     return [
         {"title": "General", "rows": [
             ("Environment", s.environment),
-            ("Read-only mode", _onoff(s.read_only)), ("Debug", _onoff(s.debug))]},
+            ("Read-only mode", _onoff(s.read_only)), ("Debug", _onoff(s.debug)),
+            ("Update check", _onoff(update_check.enabled(s)))]},
         {"title": "Storage", "rows": [
             ("Data directory", str(s.data_dir)), ("Image cache", str(s.image_cache_dir))]},
         {"title": "Database", "rows": [

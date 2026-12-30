@@ -7,11 +7,15 @@
      the Alpine method each card button calls with its own element. The element carries
      ``data-sid`` (the printing's scryfall id) and ``data-label`` (the HTML the trigger should
      show for it, when the caller's dicts have a ``label`` key), so handlers read values from
-     attributes instead of having them interpolated into code.
+     attributes instead of having them interpolated into code. When ``current`` names an Alpine
+     expression holding the chosen printing's id, that printing is marked with a thick accent
+     border and a raised background — but only when a selection has actually been made.
    * ``render`` is the self-contained widget: a trigger button showing the current printing, a
-     hidden form field, and the grid dialog. Choosing writes the field and runs
-     ``on_change_callback`` — the same contract as forms/select_field.html — so it drops into
-     the HTMX form flows on /card/x and in the deck-card editor without new plumbing.
+     hidden form field, a search field that sifts the grid by set name / set code / collector
+     number, and the grid dialog. Choosing writes the field and runs ``on_change_callback`` —
+     the same contract as forms/select_field.html — so it drops into the HTMX form flows on
+     /card/x and in the deck-card editor without new plumbing. The search query resets whenever
+     the dialog closes, so reopening always shows the full grid.
 
    Printing dicts need ``scryfall_id``, ``set_code``, ``set_name`` and ``collector_number``;
    ``image``, ``name``, ``released_at``, ``playable`` and ``label`` are optional. #}
@@ -19,10 +23,20 @@
 {% macro grid(items, handler='choose', current='') %}
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
   <template x-for="p in {{ items }}" :key="p.scryfall_id">
+    {% if current %}
+    {# Every tile reserves a 2px border so selecting one never shifts its box; only the border
+       colour and background change. The selected printing gets the thick accent border. #}
     <button type="button" :data-sid="p.scryfall_id" :data-label="p.label || ''"
             @click="{{ handler }}($el)"
-            class="rounded-lg bg-surface ring-1 {% if not current %}ring-edge {% endif %}p-2 text-left hover:ring-accent"
-            {% if current %}:class="{{ current }} === p.scryfall_id ? 'ring-accent' : 'ring-edge'"{% endif %}>
+            class="rounded-lg border-2 p-2 text-left"
+            :class="{{ current }} === p.scryfall_id
+              ? 'border-accent bg-surface-3'
+              : 'border-edge bg-surface hover:border-accent'">
+    {% else %}
+    <button type="button" :data-sid="p.scryfall_id" :data-label="p.label || ''"
+            @click="{{ handler }}($el)"
+            class="rounded-lg bg-surface ring-1 ring-edge p-2 text-left hover:ring-accent">
+    {% endif %}
       <template x-if="p.image">
         <img :src="p.image" :alt="p.name || p.set_name || ''" loading="lazy" class="w-full rounded">
       </template>
@@ -48,10 +62,23 @@
 ) %}
 <div x-data="{
        open: false,
+       query: '',
        selected: {{ value | tojson | forceescape }},
        printings: {{ printings | tojson | forceescape }},
-       choose(el) {
+       get filtered() {
+         const q = this.query.trim().toLowerCase();
+         if (!q) return this.printings;
+         return this.printings.filter((p) =>
+           (p.set_name || '').toLowerCase().includes(q) ||
+           (p.set_code || '').toLowerCase().includes(q) ||
+           String(p.collector_number || '').toLowerCase().includes(q));
+       },
+       close() {
          this.open = false;
+         this.query = '';
+       },
+       choose(el) {
+         this.close();
          this.selected = el.dataset.sid;
          if (el.dataset.label) this.$refs.printingLabel.innerHTML = el.dataset.label;
        },
@@ -60,41 +87,52 @@
      {# Escape closes the picker and stops there — when this sits inside another modal (the
         deck-card editor), the outer dialog must not close in the same keystroke. When closed,
         the event keeps bubbling so an enclosing dialog still gets it. #}
-     @keydown.escape="if (open) { open = false; $event.stopPropagation(); }"
+     @keydown.escape="if (open) { close(); $event.stopPropagation(); }"
      x-init="$watch('selected', (newValue, oldValue) => {
        {{ on_change_callback }};
      })">
-  <button type="button" @click="open = !open" aria-describedby="{{ identifier }}-tooltip"
-          class="{{ label_style }} flex flex-nowrap items-center gap-1">
-    <span x-ref="printingLabel" class="flex flex-nowrap items-center gap-1 min-w-0">{{ label }}</span>
-    <span class="shrink-0 ml-auto">▾</span>
-  </button>
-  {% if title %}
-  <span id="{{ identifier }}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
-    rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition text-center
-    group-hover:opacity-100" role="tooltip">{{ title }}</span>
-  {% endif %}
-  {% if field_name %}
-  <input type="hidden" name="{{ field_name }}" :value="selected" />
-  {% endif %}
-  {# The dialog: same chrome as the scanner's wrong-printing picker. Escape is handled on the
-     root element above, so an enclosing modal isn't closed by the same keystroke. #}
-  <div x-show="open" x-cloak @click.self="open = false"
-       class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 text-fg p-0 sm:p-6">
-    <div class="w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-bg ring-1 ring-edge p-4">
-      <div class="flex items-center">
-        <h2 class="font-semibold">Choose the printing</h2>
-        <button type="button" @click="open = false" aria-label="Close"
-                class="ml-auto px-2 text-muted hover:text-fg">✕</button>
-      </div>
-      {% if not printings %}
-      <p class="mt-4 text-sm text-muted">No printings of this card to choose from.</p>
-      {% else %}
-      <div class="mt-4">
-        {{ grid('printings', handler='choose', current='selected') }}
-      </div>
-      {% endif %}
-    </div>
-  </div>
-</div>
+   <button type="button" @click="open ? close() : open = true" aria-describedby="{{ identifier }}-tooltip"
+           class="{{ label_style }} flex flex-nowrap items-center gap-1">
+     <span x-ref="printingLabel" class="flex flex-nowrap items-center gap-1 min-w-0">{{ label }}</span>
+     <span class="shrink-0 ml-auto">▾</span>
+   </button>
+   {% if title %}
+   <span id="{{ identifier }}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
+     rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition text-center
+     group-hover:opacity-100" role="tooltip">{{ title }}</span>
+   {% endif %}
+   {% if field_name %}
+   <input type="hidden" name="{{ field_name }}" :value="selected" />
+   {% endif %}
+   {# The dialog: same chrome as the scanner's wrong-printing picker. Escape is handled on the
+      root element above, so an enclosing modal isn't closed by the same keystroke. #}
+   <div x-show="open" x-cloak @click.self="close()"
+        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 text-fg p-0 sm:p-6">
+     <div class="w-full sm:max-w-3xl max-h-[85vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-bg ring-1 ring-edge p-4">
+       <div class="flex items-center">
+         <h2 class="font-semibold">Choose the printing</h2>
+         <button type="button" @click="close()" aria-label="Close"
+                 class="ml-auto px-2 text-muted hover:text-fg">✕</button>
+       </div>
+       {% if not printings %}
+       <p class="mt-4 text-sm text-muted">No printings of this card to choose from.</p>
+       {% else %}
+       {# Search: sifts the grid by full set name, set code or collector number. #}
+       <div class="mt-3 flex justify-center">
+         <input type="search" x-model="query" id="{{ identifier }}-search"
+                aria-label="Search printings by set, set code or collector number"
+                placeholder="Search set, code or number…"
+                class="w-full sm:max-w-sm rounded-lg bg-surface-2 border border-edge px-3 py-1.5 text-sm
+                       placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent">
+       </div>
+       <div class="mt-4" x-show="filtered.length > 0">
+         {{ grid('filtered', handler='choose', current='selected') }}
+       </div>
+       <p x-show="filtered.length === 0" class="mt-4 text-center text-sm text-muted">
+         No printings match your search.
+       </p>
+       {% endif %}
+     </div>
+   </div>
+ </div>
 {% endmacro %}

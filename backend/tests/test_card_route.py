@@ -91,6 +91,11 @@ async def test_stack_printing_picker_shows_art_grid(client, session):
     assert str(sibling.scryfall_id) in body              # the sibling printing is an option
     assert "https://img.test/mh2.jpg" in body             # the grid carries the art
     assert 'name="printing"' in body                      # the choice posts with the stack edit
+    # The picker carries a search field (set name / code / collector number) and highlights the
+    # stack's own printing — the value passed in — with the accent treatment.
+    assert 'type="search"' in body
+    assert "border-accent bg-surface-3" in body           # selected-printing highlight
+    assert "selected === p.scryfall_id" in body          # highlight keys off the current value
 
 
 async def _add(session, raw):

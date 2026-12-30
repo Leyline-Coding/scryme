@@ -1,0 +1,18 @@
+{# "A newer version is available" for self-hosted installs (#520). update_notice() is a template
+   global (src/update_check.py): None when up to date, unknown, or the check is switched off. The
+   links are built by the server from the version number only — nothing else from GitHub's answer
+   is rendered. Included by settings.html (Instance tab) and admin.html. #}
+{% set _update = update_notice() %}
+{% if _update %}
+<div role="status" class="rounded-xl bg-surface ring-1 ring-accent p-4 mb-6 text-sm">
+  <div class="font-semibold">scryme {{ _update.version }} is available</div>
+  <p class="text-muted mt-1">
+    This instance runs {{ _update.current }}. scryme does not update itself: pull the new image and
+    restart, and back up first if the release has database migrations.
+  </p>
+  <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+    <a class="underline hover:text-fg" href="{{ _update.release_url }}" target="_blank" rel="noopener">Release notes</a>
+    <a class="underline hover:text-fg" href="{{ _update.guide_url }}" target="_blank" rel="noopener">How to update</a>
+  </p>
+</div>
+{% endif %}

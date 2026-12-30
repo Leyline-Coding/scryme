@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     # Read-only demo mode disables uploads/mutations (used by the public sandbox).
     read_only: bool = False
 
+    # Update notice (#520): once a day, ask GitHub for the latest release and say so on the
+    # Settings and Status pages when it is newer. ``update_check=false`` never makes the request.
+    # Also off in read-only mode and in the desktop app (which has its own updater).
+    update_check: bool = True
+
     # Default display currency for current-value prices (usd | eur native; gbp | cad | aud | jpy
     # converted from USD via FX). Per-visitor override via the `scryme_currency` cookie.
     default_currency: str = "usd"

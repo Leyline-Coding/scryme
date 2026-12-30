@@ -153,10 +153,29 @@ public, put them behind your reverse proxy's auth.
 
 ## Upgrading
 
+scryme does not update itself. Once a day it asks GitHub whether a newer release exists, and when
+one does, **Settings → Instance** and the Status page (`/admin`) show a notice with links to the
+release notes and to this section. That check is one unauthenticated request to
+`api.github.com`; set `SCRYME_UPDATE_CHECK=false` to switch it off. It never runs in read-only
+mode.
+
+If you build from the repository:
+
 ```bash
 git pull
 docker compose up -d --build
 ```
+
+If you run the published image:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+A tool such as [Watchtower](https://containrrr.dev/watchtower/) can do the pull-and-restart for
+you on a schedule. It will not apply database migrations — see the next paragraph — so check the
+release notes before letting it run unattended.
 
 Since 0.30.0 the container no longer applies database migrations when it starts. If a release
 changes the schema, the home page and `/admin` show **Migrations pending** with an **Apply

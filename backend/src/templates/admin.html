@@ -18,6 +18,8 @@
     <a href="/metrics" class="text-sm text-muted hover:text-fg">/metrics →</a>
   </header>
 
+  {% include "_update_notice.html" %}
+
   <h2 class="text-sm font-semibold text-muted uppercase tracking-wide mb-2">Card database</h2>
   <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
     {{ tile("Cards", '{:,}'.format(stats.card_count)) }}

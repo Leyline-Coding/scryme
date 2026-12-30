@@ -76,6 +76,30 @@ async def test_bulk_bar_renders_in_the_htmx_partial(client, session):
 
 
 @pytest.mark.asyncio
+async def test_bulk_bar_layout_and_labels(client, session):
+    """Tuning pass: the bar sits above the view controls, the Remove button is softened,
+    and the board-move buttons name their destination and carry their id sets."""
+    await add_card(session, "Sol Ring")
+    await add_card(session, "Naturalize", collector_number="3", type_line="Instant")
+    deck = await create_deck(session, "D", "1 Sol Ring\nSB: 1 Naturalize")
+
+    body = (await client.get(f"/decks/{deck.id}")).text
+    # The View/Grid/Sideboard controls stay attached to the boards, so the bar goes above them.
+    assert body.index('id="deck-bulkbar"') < body.index("-mb-6 mt-4")
+    assert "Remove from deck" in body
+    assert "fa-rectangle-xmark" in body
+    assert "to Mainboard" in body and "fa-layer-group" in body
+    assert "to Sideboard" in body and "fa-right-left" in body
+    # The board-move buttons carry their board's line ids so the JS can enable the useful
+    # direction only (to Mainboard needs a checked sideboard line, and back).
+    assert "const MAIN_IDS = [" in body
+    assert "const SIDE_IDS = [" in body
+    # The per-board Actions dropdown is gone; only the bulk bar's deconstruct picker remains.
+    assert "deck_action_location" not in body
+    assert "deck_bulk_location" in body
+
+
+@pytest.mark.asyncio
 async def test_combined_row_checkbox_stands_for_every_line(client, session):
     sol = await add_card(session, "Sol Ring")
     deck = await create_deck(session, "D", "1 Sol Ring")

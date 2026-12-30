@@ -191,8 +191,11 @@ class Card(Base):
             re.IGNORECASE,
         )
 
-        # Splits a symbol choice list on ", " or " or "
-        OPTION_SPLIT_RE = re.compile(r"\s*(?:,|\bor\b)\s*", re.IGNORECASE)
+        # Splits a symbol choice list on "," or "or". Whitespace is deliberately not absorbed
+        # into the separators: SYMBOL_RE below pulls the {X} tokens out of each option either
+        # way, and `\s*` runs on both sides of the alternation are what let the engine re-scan
+        # whitespace runs super-linearly.
+        OPTION_SPLIT_RE = re.compile(r",|\bor\b", re.IGNORECASE)
         SYMBOL_RE = re.compile(r"\{([RBWGUC])\}")
 
 

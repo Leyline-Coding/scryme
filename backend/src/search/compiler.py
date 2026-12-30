@@ -54,7 +54,16 @@ def _like_escape(value: str) -> str:
 
 # A regex runs once per row inside Postgres, so its cost is the caller's to choose unless bounded.
 MAX_REGEX_LENGTH = 256
-_BACKREFERENCE = re.compile(r"(?<!\\)(?:\\\\)*\\[1-9]")
+# A whole run of backslashes up to a digit, swallowed greedily: the parity of the run says
+# whether the last backslash is itself escaped. An odd run makes the digit a real back-reference
+# (``\\\1``); an even one leaves it a literal after escaped backslashes (``\\1``). The parity is
+# checked in code because counting the backslash pairs inside the pattern (`(?:\\\\)*`) is what
+# the regex scanner flags as super-linear.
+_BACKREF_RUN = re.compile(r"\\+[1-9]")
+
+
+def _has_backreference(pattern: str) -> bool:
+    return any(len(m.group()) % 2 == 0 for m in _BACKREF_RUN.finditer(pattern))
 
 
 def _checked_regex(term: Term) -> str:
@@ -63,7 +72,7 @@ def _checked_regex(term: Term) -> str:
         raise SearchError(
             f"That regular expression is too long ({MAX_REGEX_LENGTH} characters max)."
         )
-    if _BACKREFERENCE.search(pattern):
+    if _has_backreference(pattern):
         # Back-references make matching exponential; nothing in card text needs them.
         raise SearchError("Back-references (\\1, \\2, …) are not supported in regular expressions.")
     return pattern

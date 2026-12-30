@@ -167,13 +167,16 @@
       <span class="select-none ml-1 text-sm font-medium text-heading"><i class="fa-solid fa-infinity"></i> scroll</span>
     </label>
     <div class="inline-flex rounded-full ring-1 ring-edge overflow-hidden shrink-0">
+      {# The handler rides on the native radio (onchange), not the visual span: arrow-key
+         toggling fires change too, and the span stays a plain label target. The focus-visible
+         ring is the keyboard user's only cue — the radio itself is sr-only. #}
       <label class="cursor-pointer">
-        <input type="radio" name="card-view" value="grid" class="peer sr-only" autocomplete="off" {% if view == 'grid' %}checked=""{% endif %}>
-        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'grid')"><i class="fa-solid fa-grip"></i></span>
+        <input type="radio" name="card-view" value="grid" class="peer sr-only" autocomplete="off" {% if view == 'grid' %}checked=""{% endif %} onchange="setCookiePref('scryme_view', 'grid')">
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-accent"><i class="fa-solid fa-grip"></i></span>
       </label>
       <label class="cursor-pointer border-l border-edge">
-        <input type="radio" name="card-view" value="list" class="peer sr-only" autocomplete="off" {% if view == 'list' %}checked=""{% endif %}>
-        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg" onclick="setCookiePref('scryme_view', 'list')"><i class="fa-solid fa-list"></i></span>
+        <input type="radio" name="card-view" value="list" class="peer sr-only" autocomplete="off" {% if view == 'list' %}checked=""{% endif %} onchange="setCookiePref('scryme_view', 'list')">
+        <span class="block px-3 py-2 text-muted peer-checked:bg-surface peer-checked:text-fg peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-accent"><i class="fa-solid fa-list"></i></span>
       </label>
     </div>
   </div>
@@ -319,8 +322,8 @@
             {% for card in v.cards[4:] %}
               {{ set_symbol(card.set_code, card.rarity, card.collector_number) }}
             {% endfor %}
-            {% endif %}
             </span>
+            {% endif %}
             {% if v.cards | length == 1 %}
             <span class="text-muted uppercase text-xs">{{ v.card.set_code }}</span>
             {% endif %}

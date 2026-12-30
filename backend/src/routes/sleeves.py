@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
+import aiofiles
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -176,8 +177,8 @@ async def serve_sleeve_image(
     # file's own first bytes, not its name: a file stored before uploads were validated may be
     # HTML or SVG under any extension (guessing from the name would run it in this origin), while
     # a genuine image saved back then as ``.jpeg`` or ``.JPG`` must keep working.
-    with path.open("rb") as fh:
-        media_type = _sniff_image(fh.read(16))
+    async with aiofiles.open(path, "rb") as fh:
+        media_type = _sniff_image(await fh.read(16))
     if media_type is None:
         raise HTTPException(status_code=404, detail="Sleeve image not found.")
     return FileResponse(

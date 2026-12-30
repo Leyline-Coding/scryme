@@ -22,8 +22,14 @@
   {% for deck, count, value, symbols, group_name, updated_at, sleeve, min_cost in decks %}
   {# No overflow-hidden on the row: the sleeve display clips itself, and the value tooltip below
      must be free to escape the row. #}
-  <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 relative cursor-pointer"
-      x-data="{url: '/decks/{{ deck.id }}'}" @click="window.location.href = url">
+  {# Row click is the mouse convenience; the deck-name link inside is the accessible path.
+     Keyboard: the row is a tab stop and Enter activates it — but only via .self, so Enter on
+     an inner link/button belongs to that control alone. Areas tagged data-no-nav (the value
+     tooltip) suppress the row click from here instead of carrying a handler of their own. #}
+  <li class="flex items-center gap-3 rounded-xl bg-surface ring-1 ring-edge px-4 py-3 relative cursor-pointer focus-visible:ring-2 focus-visible:ring-accent"
+      x-data="{url: '/decks/{{ deck.id }}'}" tabindex="0"
+      @click="if (!$event.target.closest('[data-no-nav]')) window.location.href = url"
+      @keydown.enter.self="window.location.href = url">
     {% if show_sleeves %}
     {% set commander_dc = deck.cards | selectattr("id", "equalto", deck.commander_id) | first | default(None) if deck.commander_id else None %}
     {% set commander = commander_dc.card if commander_dc else None %}
@@ -47,7 +53,7 @@
         •
         <span title="Updated {{ updated_at.strftime('%Y-%m-%d %H:%M') }}">Updated {{ updated_at | humanize }}</span>
         •
-        <span class="group relative" @click.stop.prevent>{{ value | currency_filter(currency) }} <i class="fa-solid fa-circle-info"></i>{{ deck_value.hover(value, min_cost, currency) }}</span>
+        <span class="group relative" data-no-nav>{{ value | currency_filter(currency) }} <i class="fa-solid fa-circle-info"></i>{{ deck_value.hover(value, min_cost, currency) }}</span>
       </div>
     </div>
     <div class="flex items-center gap-3">

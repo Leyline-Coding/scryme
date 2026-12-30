@@ -42,108 +42,117 @@
     <i class="fa-solid fa-bars text-fg"></i>
   </button>
 
-  {# Backdrop #}
-  <div x-show="navOpen" x-cloak x-transition.opacity @click="navOpen = false"
-       class="fixed inset-0 z-40 md:hidden bg-black/50"></div>
-
-  {# Drawer #}
-  <aside x-show="navOpen" x-cloak role="dialog" aria-modal="true" aria-label="Menu"
-         x-transition:enter="transition-transform duration-300 ease-in-out"
-         x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
-         x-transition:leave="transition-transform duration-300 ease-in-out"
-         x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
-         class="fixed inset-y-0 right-0 z-50 md:hidden w-72 max-w-[85vw] bg-bg border-l border-edge
-                shadow-xl overflow-y-auto p-4">
-    <div class="flex items-center justify-between gap-2">
-      {% include "_brand.html" %}
-      <button type="button" @click="navOpen = false" aria-label="Close menu"
-              class="shrink-0 w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 border border-edge
-                     flex items-center justify-center">
-        <i class="fa-solid fa-xmark text-fg"></i>
-      </button>
-    </div>
-
-    {# Section 1 — the primary sections: the same list as the bottom tab bar. #}
-    <nav class="mt-5 flex flex-col gap-1" aria-label="Primary">
-      {% for label, href, icon, active in tabs %}
-      <a href="{{ href }}"
-         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
-                {{ 'text-accent font-medium' if active else 'text-fg' }}">
-        <i class="{{ icon }} w-4 text-center {{ 'text-accent' if active else 'text-muted' }}"></i>
-        {{ label }}
-      </a>
-      {% endfor %}
-    </nav>
-
-    {# Section 2 — the page's top-level actions. #}
-    {% if mobile_menu_search or mobile_actions %}
-    <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
-      {% if mobile_menu_search %}
-      {% if not read_only_mode() %}
-      <h3 class="px-3 text-xs font-semibold text-muted uppercase tracking-wide">Saved searches</h3>
-      <div class="mt-1 flex flex-col">
-        {% for s in saved_searches %}
-        <a href="/search?q={{ s.query | urlencode }}&scope={{ s.scope }}&sort={{ s.sort }}&dir={{ s.direction }}"
-           class="rounded-lg px-3 py-2 text-sm truncate hover:bg-surface-2" title="{{ s.query }}">{{ s.name }}</a>
-        {% else %}
-        <p class="px-3 py-1 text-sm text-muted">No saved searches yet.</p>
-        {% endfor %}
-        <button type="button" @click="navOpen = false; scrymeSaveSearch()"
-                class="text-left rounded-lg px-3 py-2 text-sm text-accent hover:bg-surface-2">
-          <i class="fa-solid fa-plus"></i> Save current search…
+  {# Drawer: the native <dialog> doubles as the dimmed overlay — a click on the overlay
+     itself (@click.self, i.e. anywhere outside the panel) or Escape closes the drawer, and
+     the dialog element carries the semantics for assistive tech (SonarHTML: the dialog role
+     belongs on <dialog>, not on a generic element). The panel inside slides; the overlay
+     fades alongside it. text-fg keeps the UA dialog color off unclassed drawer text. #}
+  <dialog :open="navOpen" x-show="navOpen" x-cloak aria-label="Menu"
+          x-transition:enter="transition-opacity duration-300"
+          x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+          x-transition:leave="transition-opacity duration-300"
+          x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+          @click.self="navOpen = false"
+          @keydown.escape.window="if (navOpen) navOpen = false"
+          class="fixed inset-0 z-50 md:hidden m-0 h-full w-full max-h-none max-w-none border-0
+                 bg-black/50 p-0 flex justify-end text-fg">
+    <aside x-show="navOpen"
+           x-transition:enter="transition-transform duration-300 ease-in-out"
+           x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+           x-transition:leave="transition-transform duration-300 ease-in-out"
+           x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
+           class="h-full w-72 max-w-[85vw] bg-bg border-l border-edge shadow-xl overflow-y-auto p-4">
+      <div class="flex items-center justify-between gap-2">
+        {% include "_brand.html" %}
+        <button type="button" @click="navOpen = false" aria-label="Close menu"
+                class="shrink-0 w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 border border-edge
+                       flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-fg"></i>
         </button>
       </div>
-      {% endif %}
-      <h3 class="px-3 mt-4 text-xs font-semibold text-muted uppercase tracking-wide">Export</h3>
-      <div class="mt-1 flex flex-col">
-        <button type="button" @click="navOpen = false; scrymeExport('csv')"
-                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">CSV</button>
-        <button type="button" @click="navOpen = false; scrymeExport('txt')"
-                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">Decklist (.txt)</button>
-        <button type="button" @click="navOpen = false; scrymeExport('manabox')"
-                class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">ManaBox CSV</button>
+
+      {# Section 1 — the primary sections: the same list as the bottom tab bar. #}
+      <nav class="mt-5 flex flex-col gap-1" aria-label="Primary">
+        {% for label, href, icon, active in tabs %}
+        <a href="{{ href }}"
+           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                  {{ 'text-accent font-medium' if active else 'text-fg' }}">
+          <i class="{{ icon }} w-4 text-center {{ 'text-accent' if active else 'text-muted' }}"></i>
+          {{ label }}
+        </a>
+        {% endfor %}
+      </nav>
+
+      {# Section 2 — the page's top-level actions. #}
+      {% if mobile_menu_search or mobile_actions %}
+      <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
+        {% if mobile_menu_search %}
+        {% if not read_only_mode() %}
+        <h3 class="px-3 text-xs font-semibold text-muted uppercase tracking-wide">Saved searches</h3>
+        <div class="mt-1 flex flex-col">
+          {% for s in saved_searches %}
+          <a href="/search?q={{ s.query | urlencode }}&scope={{ s.scope }}&sort={{ s.sort }}&dir={{ s.direction }}"
+             class="rounded-lg px-3 py-2 text-sm truncate hover:bg-surface-2" title="{{ s.query }}">{{ s.name }}</a>
+          {% else %}
+          <p class="px-3 py-1 text-sm text-muted">No saved searches yet.</p>
+          {% endfor %}
+          <button type="button" @click="navOpen = false; scrymeSaveSearch()"
+                  class="text-left rounded-lg px-3 py-2 text-sm text-accent hover:bg-surface-2">
+            <i class="fa-solid fa-plus"></i> Save current search…
+          </button>
+        </div>
+        {% endif %}
+        <h3 class="px-3 mt-4 text-xs font-semibold text-muted uppercase tracking-wide">Export</h3>
+        <div class="mt-1 flex flex-col">
+          <button type="button" @click="navOpen = false; scrymeExport('csv')"
+                  class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">CSV</button>
+          <button type="button" @click="navOpen = false; scrymeExport('txt')"
+                  class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">Decklist (.txt)</button>
+          <button type="button" @click="navOpen = false; scrymeExport('manabox')"
+                  class="text-left rounded-lg px-3 py-2 text-sm hover:bg-surface-2">ManaBox CSV</button>
+        </div>
+        {% endif %}
+        {% for a in mobile_actions | default([]) %}
+        {% if a.href is defined %}
+        <a href="{{ a.href }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg hover:bg-surface-2">
+          {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+        </a>
+        {% elif a.js is defined %}
+        <button type="button" @click="navOpen = false; {{ a.js }}"
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+          {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+        </button>
+        {% elif a.event is defined %}
+        <button type="button" @click="navOpen = false; $dispatch('{{ a.event }}')"
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+          {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+        </button>
+        {% elif a.attrs is defined %}
+        <button type="button" @click="navOpen = false"
+                {% for k, v in a.attrs.items() %}{{ k }}="{{ v }}" {% endfor %}
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
+          {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
+        </button>
+        {% endif %}
+        {% endfor %}
       </div>
       {% endif %}
-      {% for a in mobile_actions | default([]) %}
-      {% if a.href is defined %}
-      <a href="{{ a.href }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg hover:bg-surface-2">
-        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
-      </a>
-      {% elif a.js is defined %}
-      <button type="button" @click="navOpen = false; {{ a.js }}"
-              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
-        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
-      </button>
-      {% elif a.event is defined %}
-      <button type="button" @click="navOpen = false; $dispatch('{{ a.event }}')"
-              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
-        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
-      </button>
-      {% elif a.attrs is defined %}
-      <button type="button" @click="navOpen = false"
-              {% for k, v in a.attrs.items() %}{{ k }}="{{ v }}" {% endfor %}
-              class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg text-left hover:bg-surface-2">
-        {% if a.icon %}<i class="{{ a.icon }} w-4 text-center text-muted"></i>{% endif %}{{ a.label }}
-      </button>
-      {% endif %}
-      {% endfor %}
-    </div>
-    {% endif %}
 
-    {# Section 3 — misc. #}
-    <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
-      <a href="/search?scope=all"
-         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
-                {{ 'text-accent font-medium' if is_search and scope_all else 'text-fg' }}">
-        <i class="fa-solid fa-globe w-4 text-center {{ 'text-accent' if is_search and scope_all else 'text-muted' }}"></i>
-        All Cards</a>
-      <a href="/settings"
-         class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
-                {{ 'text-accent font-medium' if nav_path.startswith('/settings') else 'text-fg' }}">
-        <i class="fa-solid fa-gear w-4 text-center {{ 'text-accent' if nav_path.startswith('/settings') else 'text-muted' }}"></i>
-        Settings</a>
-    </div>
-  </aside>
+      {# Section 3 — misc. #}
+      <div class="mt-5 border-t border-edge pt-4 flex flex-col gap-1">
+        <a href="/search?scope=all"
+           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                  {{ 'text-accent font-medium' if is_search and scope_all else 'text-fg' }}">
+          <i class="fa-solid fa-globe w-4 text-center {{ 'text-accent' if is_search and scope_all else 'text-muted' }}"></i>
+          All Cards</a>
+        <a href="/settings"
+           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2
+                  {{ 'text-accent font-medium' if nav_path.startswith('/settings') else 'text-fg' }}">
+          <i class="fa-solid fa-gear w-4 text-center {{ 'text-accent' if nav_path.startswith('/settings') else 'text-muted' }}"></i>
+          Settings</a>
+      </div>
+    </aside>
+  </dialog>
 
   {# Bottom tab bar #}
   {# The tab row deliberately carries no safe-area padding: the viewport meta has no

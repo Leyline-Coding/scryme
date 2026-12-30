@@ -40,8 +40,8 @@
       var ticking = false;
       function visibleWidget() {
         var els = document.querySelectorAll('[data-corner-widget]');
-        for (var i = 0; i < els.length; i++) {
-          if (getComputedStyle(els[i]).display !== 'none') { return els[i]; }
+        for (const el of els) {
+          if (getComputedStyle(el).display !== 'none') { return el; }
         }
         return null;
       }
@@ -61,7 +61,7 @@
             return b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a;
           });
           var tr = target.getBoundingClientRect();
-          var placed = parseFloat(target.style.marginRight) || 0;
+          var placed = Number.parseFloat(target.style.marginRight) || 0;
           var natural = tr.right + placed; /* where the edge sits with no margin */
           var crosses = wr && tr.top < wr.bottom && tr.bottom > wr.top;
           var need = crosses ? Math.max(0, Math.ceil(natural - zoneLeft)) : 0;

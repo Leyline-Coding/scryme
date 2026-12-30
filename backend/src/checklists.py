@@ -19,10 +19,45 @@ from src.wishlist import add_to_wishlist
 # A checklist line is a bare card name, optionally with a leading count and a trailing printing
 # hint / foil marker (so decklists paste in too).
 _QTY = re.compile(r"^\s*\d+\s*[xX]?\s+")
-# Possessive quantifiers keep these suffix-strippers linear (disjoint char classes, so no
-# legitimate backtracking is lost) — a plain `(\s*\*[^*]*\*)+\s*$` backtracks polynomially.
-_MARKER = re.compile(r"\s*+(?:\*[^*]*+\*\s*+)++$")
-_SET_SUFFIX = re.compile(r"\s*+\([A-Za-z0-9]{2,6}\)\s*+[A-Za-z0-9★†Φ_-]*+\s*+$")
+# The trailing "(SET) 232" / "(SET) 249★" printing hint — decks.py's shape minus the capture
+# groups. Written to match exactly one way so the scan stays linear: `\Z` rather than `$`
+# (which also matches before a trailing newline), and disjoint character classes on either
+# side of the hint. Deliberately no leading `\s*`: the engine tries a match at every start
+# position, so a whitespace run before the "(" would be re-scanned (and backtracked over)
+# at each one — polynomial in the run's length. The line is already stripped, and the space
+# before the hint is left to the .strip() after the sub.
+_SET_SUFFIX = re.compile(r"\([A-Za-z0-9]{2,6}\)\s*[A-Za-z0-9★†Φ_-]*\Z")
+
+
+def _strip_markers(s: str) -> str:
+    """Peel trailing ``*F*``-style export markers (and the whitespace around them) off ``s``.
+
+    A backward scan rather than a pattern: ``\\*[^*]*\\*`` groups repeated to the end of the
+    line backtrack polynomially however they are quantified, but here every character is
+    examined once. The scan reproduces the old ``\\s*+(?:\\*[^*]*+\\*\\s*+)++$`` match exactly:
+    peel [closing star, content, opening star, preceding whitespace] groups from the right and
+    stop at the first incomplete peel — that boundary is the pattern's leftmost match.
+    ``str.isspace()`` is the same predicate re's ``\\s`` uses, so whitespace is handled alike.
+    """
+    pos = len(s)
+    while pos and s[pos - 1].isspace():
+        pos -= 1
+    if not pos or s[pos - 1] != "*":
+        return s
+    boundary = pos
+    while True:
+        if not pos or s[pos - 1] != "*":
+            break
+        pos -= 1
+        while pos and s[pos - 1] != "*":
+            pos -= 1
+        if not pos or s[pos - 1] != "*":
+            break
+        pos -= 1
+        while pos and s[pos - 1].isspace():
+            pos -= 1
+        boundary = pos
+    return s[:boundary]
 
 
 def _distinct_names(text: str | None) -> list[str]:
@@ -33,7 +68,7 @@ def _distinct_names(text: str | None) -> list[str]:
         if not s or s.startswith(("#", "//")) or s.lower().startswith("sideboard"):
             continue
         s = _QTY.sub("", s)
-        s = _MARKER.sub("", s)
+        s = _strip_markers(s)
         s = _SET_SUFFIX.sub("", s).strip()
         if not s:
             continue

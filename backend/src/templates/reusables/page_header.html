@@ -1,0 +1,30 @@
+{# Section page header shared by /search, /collection and /prices: the brand lockup plus the
+   quiet tab row. The sibling nav *is* the header — the row's bottom hairline separates it from
+   the content, and the active sibling doubles as the page title (the h1 lives in the nav) so
+   the name is never printed twice.
+
+   Text-only tabs on purpose: an icon on the active tab (or on just some tabs) reads as noise —
+   the row is quiet section navigation, nothing more.
+
+   `active` is the current section's key. Pages that carry extra right-side actions (e.g.
+   /search's saved/export menus) pass them in a {% call %} block; they render after the tab
+   row, inside the same <header>. #}
+{% macro render(active) %}
+<header class="page-head mb-3">
+  {% include "_brand.html" %}
+  <nav class="page-tabs" aria-label="Section">
+    {% for key, label, href in [
+        ('search', 'Search', '/search'),
+        ('collection', 'My Collection', '/collection'),
+        ('prices', 'Prices', '/prices'),
+      ] %}
+      {% if active == key %}
+      <h1 class="page-tab page-tab-active text-lg font-semibold">{{ label }}</h1>
+      {% else %}
+      <a href="{{ href }}" class="page-tab text-lg font-semibold hidden md:inline">{{ label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  {% if caller %}{{ caller() }}{% endif %}
+</header>
+{% endmacro %}

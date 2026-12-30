@@ -2298,9 +2298,22 @@ backups are configured.</p>
 so you can scrape it into Prometheus/Grafana. Both endpoints are read-only; if your instance is
 public, put them behind your reverse proxy's auth.</p>
 <h2 id="upgrading">Upgrading</h2>
+<p>scryme does not update itself. Once a day it asks GitHub whether a newer release exists, and when
+one does, <strong>Settings → Instance</strong> and the Status page (<code>/admin</code>) show a notice with links to the
+release notes and to this section. That check is one unauthenticated request to
+<code>api.github.com</code>; set <code>SCRYME_UPDATE_CHECK=false</code> to switch it off. It never runs in read-only
+mode.</p>
+<p>If you build from the repository:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>git<span class="w"> </span>pull
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 </code></pre></div>
+<p>If you run the published image:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>pull
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p>A tool such as <a href="https://containrrr.dev/watchtower/">Watchtower</a> can do the pull-and-restart for
+you on a schedule. It will not apply database migrations — see the next paragraph — so check the
+release notes before letting it run unattended.</p>
 <p>Since 0.30.0 the container no longer applies database migrations when it starts. If a release
 changes the schema, the home page and <code>/admin</code> show <strong>Migrations pending</strong> with an <strong>Apply
 Migrations Now</strong> button; take a backup first (<code>/backup</code>), then press it. To do the same from a
@@ -2318,7 +2331,7 @@ add them to the <code>backend</code> service's <code>environment:</code> block.<
 </div>
 <h2 id="development-stack">Development stack</h2>
 <p>For hot-reload local development:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.dev.yml<span class="w"> </span>up<span class="w">   </span><span class="c1"># app on http://localhost:8000</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.dev.yml<span class="w"> </span>up<span class="w">   </span><span class="c1"># app on http://localhost:8000</span>
 </code></pre></div>
 <p>The development stack publishes the app and PostgreSQL on <code>127.0.0.1</code> only: it runs with debug
 enabled, no login, and a fixed database password, so it must not be reachable from the network.</p>
@@ -2346,7 +2359,7 @@ enabled, no login, and a fixed database password, so it must not be reachable fr
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 15:51:47 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:13:47 UTC">December 30, 2026</span>
   </span>
 
     

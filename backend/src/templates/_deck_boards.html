@@ -203,40 +203,6 @@
 }'
   x-init="$watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));"
   :class="(layout === 'grid') ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'flex flex-col gap-6'">
-  <div class="md:col-span-2 flex items-center justify-end gap-4 -mb-6 mt-4 pr-3">
-    <div class="flex items-center gap-1">
-      <span class="text-xs text-muted mr-1">View:</span>
-      <button type="button" @click="setView('list')"
-              :class="view === 'list' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">List</button>
-      <button type="button" @click="setView('grid')"
-              :class="view === 'grid' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">Grid</button>
-    </div>
-    
-    <div class="flex items-center gap-1">
-      <span class="text-xs text-muted mr-1">Cards:</span>
-      <button type="button" @click="setCardView('distinct')"
-              :class="cardView === 'distinct' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">Distinct</button>
-      <button type="button" @click="setCardView('combined')"
-              :class="cardView === 'combined' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">Combined</button>
-    </div>
-    
-    {% if cov.side %}
-    <div class="hidden md:block">
-      <span class="text-xs text-muted mr-1">Sideboard:</span>
-      <button type="button" @click="setLayout('rows')"
-              :class="layout === 'rows' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">Below</button>
-      <button type="button" @click="setLayout('grid')"
-              :class="layout === 'grid' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
-              class="rounded px-2 py-0.5 text-xs">Aside</button>
-    </div>
-    {% endif %}
-  </div>
-
   {% if not read_only %}
   {# Deck lines whose quickswap button would fire: no copy of the exact printing in the deck or
      collection, but swappable substitutes exist (#bulk Match enables on these alone). #}
@@ -247,10 +213,17 @@
     {% endif %}
   {% endfor %}
 
+  {# Board membership per line: "to Mainboard" only helps when a checked line sits in the
+     sideboard, and "to Sideboard" only when one sits in the mainboard. #}
+  {% set deck_main_ids = [] %}
+  {% set deck_side_ids = [] %}
+  {% for r in cov.main %}{% for cid in r.card_ids %}{% set _ = deck_main_ids.append(cid) %}{% endfor %}{% endfor %}
+  {% for r in cov.side %}{% for cid in r.card_ids %}{% set _ = deck_side_ids.append(cid) %}{% endfor %}{% endfor %}
+
   {# Bulk bar — appears once at least one deck line is checked, mirroring /search's. Every action
      posts the checked lines to /decks/{id}/bulk; the reply's deck-changed event refreshes the
      boards, which resets the selection. #}
-  <div id="deck-bulkbar" class="hidden sticky top-2 z-30 mb-3 flex flex-wrap items-center gap-2 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg md:col-span-2">
+  <div id="deck-bulkbar" class="hidden sticky top-2 z-30 flex flex-wrap items-center gap-2 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg md:col-span-2">
     <span class="flex flex-wrap items-center gap-2">
       <span><b id="deck-bulkcount">0</b> selected</span>
       <button type="button" onclick="deckBulkClear()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square"></i> Clear</button>
@@ -269,17 +242,54 @@
         label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm border border-edge hover:border-accent"
       ) }}
       <button type="button" onclick="deckBulkSubmit('drop')" title="Remove the selected lines from the deck; copies filed inside the deck return to unfiled"
-              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-solid fa-trash"></i> Drop</button>
-      <button type="button" onclick="deckBulkSubmit('move', null, 'main')" title="Move the selected lines to the mainboard"
-              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Mainboard</button>
-      <button type="button" onclick="deckBulkSubmit('move', null, 'side')" title="Move the selected lines to the sideboard"
-              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent">Sideboard</button>
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-rectangle-xmark"></i> Remove from deck</button>
+      <button type="button" id="deck-bulk-to-main" onclick="deckBulkSubmit('move', null, 'main')" disabled
+              title="Move the selected lines to the mainboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-layer-group"></i> to Mainboard</button>
+      <button type="button" id="deck-bulk-to-side" onclick="deckBulkSubmit('move', null, 'side')" disabled
+              title="Move the selected lines to the sideboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-right-left"></i> to Sideboard</button>
       <button type="button" id="deck-bulk-match" onclick="deckBulkSubmit('match')" disabled
               title="None of the selected cards has a swappable printing in the collection"
               class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-retweet"></i> Match</button>
     </span>
   </div>
   {% endif %}
+
+  {# View controls stay attached to the boards, so the bulk bar sits above them. #}
+  <div class="md:col-span-2 flex items-center justify-end gap-4 -mb-6 pr-3">
+    <div class="flex items-center gap-1">
+      <span class="text-xs text-muted mr-1">View:</span>
+      <button type="button" @click="setView('list')"
+              :class="view === 'list' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">List</button>
+      <button type="button" @click="setView('grid')"
+              :class="view === 'grid' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Grid</button>
+    </div>
+
+    <div class="flex items-center gap-1">
+      <span class="text-xs text-muted mr-1">Cards:</span>
+      <button type="button" @click="setCardView('distinct')"
+              :class="cardView === 'distinct' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Distinct</button>
+      <button type="button" @click="setCardView('combined')"
+              :class="cardView === 'combined' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Combined</button>
+    </div>
+
+    {% if cov.side %}
+    <div class="hidden md:block">
+      <span class="text-xs text-muted mr-1">Sideboard:</span>
+      <button type="button" @click="setLayout('rows')"
+              :class="layout === 'rows' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Below</button>
+      <button type="button" @click="setLayout('grid')"
+              :class="layout === 'grid' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Aside</button>
+    </div>
+    {% endif %}
+  </div>
 
   {# Full width unless there's a sideboard to sit beside it — otherwise a Commander deck's
       grid is squeezed into one column and the cards are unreadable. #}
@@ -407,49 +417,6 @@
           {% endif %}
         {% endcall %}
 
-        {# Actions — bulk operations on the checked deck lines (same handlers as the bulk bar). #}
-        {% if not read_only %}
-        {% set label %}
-          <span class="hidden md:inline-block">Actions</span>
-        {% endset %}
-        {% call select_field.render(
-          identifier="actions",
-          label=label,
-          icon="fa-solid fa-ellipsis",
-          label_style="rounded-full ml-2 text-muted bg-surface border border-edge px-3 py-1 text-xs font-medium hover:border-accent whitespace-nowrap",
-        )%}
-          {% set item_style = "flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize" %}
-          <button type="button" @click="open = false;" onclick="deckBulkSubmit('construct')" class="{{ item_style }}"
-                  title="File the selected lines' copies from the collection into the deck">
-            <i class="fa-solid fa-arrow-right-to-bracket"></i> Construct
-          </button>
-          {{ locations_select.render(
-            grouped_locations,
-            name="deck_action_location",
-            id="deck_action_location",
-            label="Deconstruct to...",
-            icon="fa-solid fa-arrow-right-from-bracket",
-            on_change_callback="deckBulkSubmit('deconstruct', newValue)",
-            label_style=item_style
-          ) }}
-          <button type="button" @click="open = false;" onclick="deckBulkSubmit('drop')" class="{{ item_style }}"
-                  title="Remove the selected lines from the deck; copies filed inside the deck return to unfiled">
-            <i class="fa-solid fa-trash"></i> Drop from deck
-          </button>
-          <button type="button" @click="open = false;" onclick="deckBulkSubmit('move', null, 'main')" class="{{ item_style }}"
-                  title="Move the selected lines to the mainboard">
-            <i class="fa-solid fa-arrow-up"></i> Move to mainboard
-          </button>
-          <button type="button" @click="open = false;" onclick="deckBulkSubmit('move', null, 'side')" class="{{ item_style }}"
-                  title="Move the selected lines to the sideboard">
-            <i class="fa-solid fa-arrow-down"></i> Move to sideboard
-          </button>
-          <button type="button" @click="open = false;" onclick="deckBulkSubmit('match')" class="{{ item_style }}"
-                  title="Swap each selected card for a swappable printing in the collection">
-            <i class="fa-solid fa-retweet"></i> Match from collection
-          </button>
-        {% endcall %}
-        {% endif %}
       </div>
     </div>
 
@@ -533,6 +500,8 @@
     globalThis.__deckBulkInit = true;
     const selected = new Set();
     const SWAPPABLE = {{ deck_swappable_ids | tojson }};
+    const MAIN_IDS = {{ deck_main_ids | tojson }};
+    const SIDE_IDS = {{ deck_side_ids | tojson }};
     const DECK_ID = {{ cov.deck.id }};
 
     function boards() { return document.getElementById('deck-boards'); }
@@ -566,6 +535,19 @@
         match.title = any
           ? 'Swap each selected card for a swappable printing in the collection'
           : 'None of the selected cards has a swappable printing in the collection';
+      }
+      // A board move only does something when a checked line sits on the other board.
+      const toMain = document.getElementById('deck-bulk-to-main');
+      if (toMain) {
+        let any = false;
+        selected.forEach(function (id) { if (SIDE_IDS.indexOf(id) !== -1) any = true; });
+        toMain.disabled = !any;
+      }
+      const toSide = document.getElementById('deck-bulk-to-side');
+      if (toSide) {
+        let any = false;
+        selected.forEach(function (id) { if (MAIN_IDS.indexOf(id) !== -1) any = true; });
+        toSide.disabled = !any;
       }
     };
 

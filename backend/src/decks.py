@@ -12,6 +12,7 @@ import copy
 import datetime
 import re
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select, tuple_
@@ -1299,6 +1300,62 @@ async def deck_stack_coverages(
     return stack_coverage
 
 
+async def constructed_by_board(
+    session: AsyncSession, decks: list[Deck]
+) -> dict[int, dict]:
+    """How constructed each deck is, per board: ``{deck_id: {"main": {...}, "side": {...},
+    "strays": int}}``, each board holding ``list`` (the decklist's card count), ``constructed``
+    (list cards physically built — copies filed in the deck's location and matched against its
+    lines) and ``lines`` (the number of decklist lines).
+
+    Matching follows ``deck_stack_coverages`` (exact stack key: printing + finish + language),
+    but each line takes at most its own quantity — the surplus a coverage line keeps is display
+    only — so constructed can never exceed the list. When two lines share a stack key (the same
+    printing on main and side), the mainboard draws first, so the split does not depend on row
+    order. One grouped query serves every deck on the page. ``strays`` are filed copies no line
+    claimed (not on the list, or surplus over it), so ``main.constructed + side.constructed +
+    strays`` equals everything filed in the deck.
+    """
+    rows = (await session.execute(
+        select(
+            Location.foreign_id,
+            CollectionCard.scryfall_id,
+            CollectionCard.finish,
+            CollectionCard.language,
+            func.sum(CollectionCard.quantity),
+        )
+        .join(Location, CollectionCard.location == Location.id)
+        .where(Location.type == "deck")
+        .group_by(Location.foreign_id, *CollectionCard.get_group_by_unique_columns())
+    )).all()
+    filed: dict[int, dict[str, int]] = defaultdict(dict)
+    for deck_id, scryfall_id, finish, language, quantity in rows:
+        key = CollectionCard._get_unique_stack_key(scryfall_id, finish, language)
+        filed[deck_id][key] = int(quantity or 0)
+
+    stats_by_deck: dict[int, dict] = {}
+    for deck in decks:
+        available = dict(filed.get(deck.id, {}))
+        stats = {
+            "main": {"list": 0, "constructed": 0, "lines": 0},
+            "side": {"list": 0, "constructed": 0, "lines": 0},
+        }
+        # Mainboard lines draw first (stable within a board), so a printing shared between the
+        # boards splits the same way every time.
+        for c in sorted(deck.cards, key=lambda dc: 0 if dc.board == "main" else 1):
+            if c.board in stats:
+                stats[c.board]["list"] += c.quantity
+                stats[c.board]["lines"] += 1
+            if c.scryfall_id is None:
+                continue
+            key = CollectionCard._get_unique_stack_key(c.scryfall_id, c.finish, c.language)
+            available_key = available.get(key, 0)
+            take = min(available_key, c.quantity)
+            available[key] = available_key - take
+            if c.board in stats:
+                stats[c.board]["constructed"] += take
+        stats_by_deck[deck.id] = {**stats, "strays": sum(available.values())}
+    return stats_by_deck
 
 
 async def match_deck_cards_in_deck_collection_cards(

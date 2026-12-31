@@ -85,7 +85,7 @@ async def test_bulk_bar_layout_and_labels(client, session):
 
     body = (await client.get(f"/decks/{deck.id}")).text
     # The View/Grid/Sideboard controls stay attached to the boards, so the bar goes above them.
-    assert body.index('id="deck-bulkbar"') < body.index("-mb-6 mt-4")
+    assert body.index('id="deck-bulkbar"') < body.index("-mb-6 pr-3")
     assert "Remove from deck" in body
     assert "fa-rectangle-xmark" in body
     assert "to Mainboard" in body and "fa-layer-group" in body

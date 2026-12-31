@@ -336,9 +336,11 @@
           <span id="search-spinner-{{ cov.deck.id }}" class="htmx-indicator absolute right-3 top-1.5 text-xs">
             <i class="fa-solid fa-spinner fa-spin"></i>
           </span>
+          {# z-20, one above the grid checkboxes' z-10: at equal z the later-in-DOM checkboxes
+             painted through the open results list. #}
           <div id="search-results-{{ cov.deck.id }}" 
               x-show="q.length > 0 && qIsFocused" x-cloak
-              class="absolute z-10 w-full mt-1 bg-surface-2 border border-edge rounded-lg shadow-lg overflow-hidden">
+              class="absolute z-20 w-full mt-1 bg-surface-2 border border-edge rounded-lg shadow-lg overflow-hidden">
           </div>
         </div>
         {% endif %}
@@ -494,15 +496,20 @@
   // up to four times (list/grid x distinct/combined), so the source of truth is the id Set and
   // every checkbox is resynced from it. The boards partial re-renders on every swap, so this
   // inline script re-executes — the flag keeps the listeners registered exactly once and the
-  // Set alive across swaps.
+  // Set alive across swaps, while the id arrays are re-read each pass so board membership
+  // never goes stale underneath the buttons.
   (function () {
-    if (globalThis.__deckBulkInit) return;
+    // Board membership and swappability change with every render — a bulk move, an addition —
+    // so the id arrays are re-read from each pass of this script. The init flag must only
+    // freeze the listener registration and the selection Set, never the fresh template data.
+    const state = globalThis.__deckBulkState || (globalThis.__deckBulkState = { selected: new Set() });
+    state.swappable = {{ deck_swappable_ids | tojson }};
+    state.mainIds = {{ deck_main_ids | tojson }};
+    state.sideIds = {{ deck_side_ids | tojson }};
+    state.deckId = {{ cov.deck.id }};
+    if (globalThis.__deckBulkInit) { globalThis.deckBulkSync(); return; }
     globalThis.__deckBulkInit = true;
-    const selected = new Set();
-    const SWAPPABLE = {{ deck_swappable_ids | tojson }};
-    const MAIN_IDS = {{ deck_main_ids | tojson }};
-    const SIDE_IDS = {{ deck_side_ids | tojson }};
-    const DECK_ID = {{ cov.deck.id }};
+    const selected = state.selected;
 
     function boards() { return document.getElementById('deck-boards'); }
     function checks() {
@@ -530,7 +537,7 @@
       const match = document.getElementById('deck-bulk-match');
       if (match) {
         let any = false;
-        selected.forEach(function (id) { if (SWAPPABLE.indexOf(id) !== -1) any = true; });
+        selected.forEach(function (id) { if (state.swappable.indexOf(id) !== -1) any = true; });
         match.disabled = !any;
         match.title = any
           ? 'Swap each selected card for a swappable printing in the collection'
@@ -540,13 +547,13 @@
       const toMain = document.getElementById('deck-bulk-to-main');
       if (toMain) {
         let any = false;
-        selected.forEach(function (id) { if (SIDE_IDS.indexOf(id) !== -1) any = true; });
+        selected.forEach(function (id) { if (state.sideIds.indexOf(id) !== -1) any = true; });
         toMain.disabled = !any;
       }
       const toSide = document.getElementById('deck-bulk-to-side');
       if (toSide) {
         let any = false;
-        selected.forEach(function (id) { if (MAIN_IDS.indexOf(id) !== -1) any = true; });
+        selected.forEach(function (id) { if (state.mainIds.indexOf(id) !== -1) any = true; });
         toSide.disabled = !any;
       }
     };
@@ -573,7 +580,7 @@
       const values = { action: action, deck_card_ids: Array.from(selected) };
       if (locationId) values.location_id = String(locationId);
       if (board) values.board = board;
-      htmx.ajax('POST', '/decks/' + DECK_ID + '/bulk', { values: values });
+      htmx.ajax('POST', '/decks/' + state.deckId + '/bulk', { values: values });
     };
 
     // Checkbox changes (list rows and grid cards alike) — delegated, so re-rendered boards work.

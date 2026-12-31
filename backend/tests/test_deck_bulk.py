@@ -4,6 +4,7 @@ The checked deck lines go to ``POST /decks/{id}/bulk`` as repeated ``deck_card_i
 fields; every action answers with the 204 ``deck-changed`` event the live refresh listens for.
 """
 
+import json
 import re
 import uuid
 
@@ -92,11 +93,56 @@ async def test_bulk_bar_layout_and_labels(client, session):
     assert "to Sideboard" in body and "fa-right-left" in body
     # The board-move buttons carry their board's line ids so the JS can enable the useful
     # direction only (to Mainboard needs a checked sideboard line, and back).
-    assert "const MAIN_IDS = [" in body
-    assert "const SIDE_IDS = [" in body
+    assert "state.mainIds = [" in body
+    assert "state.sideIds = [" in body
     # The per-board Actions dropdown is gone; only the bulk bar's deconstruct picker remains.
     assert "deck_action_location" not in body
     assert "deck_bulk_location" in body
+
+
+@pytest.mark.asyncio
+async def test_bulk_membership_arrays_are_refreshed_on_every_render(client, session):
+    """The boards partial is swapped in after every deck-changed event and its script re-executes
+    with it, so the id arrays must be re-read from each render. Freezing them behind the init
+    flag left the move buttons enabled by stale board membership until a full page refresh."""
+    await add_card(session, "Sol Ring")
+    await add_card(session, "Naturalize", collector_number="3", type_line="Instant")
+    deck = await create_deck(session, "D", "1 Sol Ring\nSB: 1 Naturalize")
+    lines = await _lines(session, deck.id)
+
+    def membership(body):
+        main = json.loads(re.search(r"state\.mainIds = (\[[^\]]*\])", body).group(1))
+        side = json.loads(re.search(r"state\.sideIds = (\[[^\]]*\])", body).group(1))
+        return set(main), set(side)
+
+    body = (await client.get(f"/decks/{deck.id}")).text
+    assert membership(body) == ({lines["Sol Ring"].id}, {lines["Naturalize"].id})
+    # The arrays are re-read before the init flag can freeze them, and a re-executed script
+    # resyncs the bar instead of returning silently.
+    assert body.index("state.mainIds = [") < body.index("if (globalThis.__deckBulkInit)")
+    assert "if (globalThis.__deckBulkInit) { globalThis.deckBulkSync(); return; }" in body
+
+    resp = await _bulk(client, deck.id, action="move", board="main",
+                       deck_card_ids=[lines["Naturalize"].id])
+    assert _is_change_event(resp)
+    body = (await client.get(f"/decks/{deck.id}")).text
+    assert membership(body) == ({lines["Sol Ring"].id, lines["Naturalize"].id}, set())
+
+
+@pytest.mark.asyncio
+async def test_search_dropdown_paints_above_the_grid_checkboxes(client, session):
+    """The suggestions dropdown and the grid's bulk checkboxes both float above the page; at
+    equal z-index the later-in-DOM checkboxes painted through the open results list, so the
+    dropdown must carry the higher z."""
+    await add_card(session, "Sol Ring")
+    deck = await create_deck(session, "D", "1 Sol Ring")
+
+    body = (await client.get(f"/decks/{deck.id}")).text
+    drop_tag = body[body.index('<div id="search-results-'):] [:400]
+    cb_tag = body[body.index("deck-bulk-check absolute"):] [:200]
+    drop_z = int(re.search(r"\bz-(\d+)\b", drop_tag).group(1))
+    cb_z = int(re.search(r"\bz-(\d+)\b", cb_tag).group(1))
+    assert drop_z > cb_z, "search results must paint above the grid checkboxes"
 
 
 @pytest.mark.asyncio

@@ -1,7 +1,9 @@
 {% import "reusables/tooltip.html" as tooltip %}
 {# The detail behind a deck's displayed value, wherever it is shown: the value itself (the chosen
-   printings and finishes at market price) beside the minimum construction cost — the cheapest
-   printing of every card, any finish, broken down by board.
+   printings and finishes at market price), what the cards the deck still lacks would cost to buy
+   at those printings (`missing_cost`, when given — it completes the value above it, so it rides
+   right below it), and the minimum construction cost — the cheapest printing of every card, any
+   finish, broken down by board — as its own block underneath.
 
    The chrome (hover reveal, phone-fullscreen treatment) lives in the generic tooltip reusable;
    this macro is the deck-value content. The `group relative` parent must not sit under an
@@ -9,10 +11,17 @@
    explained when it is not the deck's list value (the locations tab shows what is *filed* in the
    deck, not the whole list); `note` then describes where that value comes from. #}
 {% macro hover(total_value, min_cost, currency="USD", label="Deck value",
-              note="The printings & finishes chosen for this deck, at market prices.") %}
+              note="The printings & finishes chosen for this deck, at market prices.",
+              missing_cost=0) %}
 {% call tooltip.render() %}
 <div class="font-semibold">{{ label }} — {{ total_value | currency_filter(currency) }}</div>
 <div class="mt-0.5 text-muted">{{ note }}</div>
+{% if missing_cost %}
+<div class="mt-1 flex justify-between gap-4">
+  <span class="text-muted">To complete the deck</span>
+  <span class="tabular-nums">≈ {{ missing_cost | currency_filter(currency) }}</span>
+</div>
+{% endif %}
 <div class="mt-2 border-t border-edge pt-2">
   <div class="font-semibold">Minimum construction cost — {{ min_cost.total | currency_filter(currency) }}</div>
   <div class="mt-0.5 text-muted">The cheapest printing of every card, any finish — what it costs to build this deck for play:</div>

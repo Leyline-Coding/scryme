@@ -142,8 +142,7 @@
     <ul class="divide-y divide-edge rounded-xl border border-edge bg-surface">
       {% for d in decks %}
       {% set filed_value = location_values.get('deck', {}).get(d.id, 0) %}
-      {% set c = construction[d.id] %}
-      {% set has_side = c.side.list > 0 %}
+      {% set cov = summaries[d.id] %}
       {# Name and stats stack in a column on the left; the bookmark sits right of the column,
          vertically centered against the whole row, so its 36px .tap box is absorbed by the
          row's own height instead of stretching either line. At sm the column becomes the
@@ -154,38 +153,20 @@
           <span class="flex items-center gap-3 shrink-0 text-xs">
             {# Desktop: two fixed-width, right-aligned columns — the stat and the filed value —
                line up down the table no matter how wide the numbers get; on mobile the widths
-               drop and the stats flow naturally. The asterisk flags a sideboard; the tooltip
-               breaks the number down per board, in the deck-value tooltip's style. #}
+               drop and the stats flow naturally. The stat is the deck page's own headline and
+               the tooltip carries the same figures, so a deck reads identically here and on
+               /decks/{id} (reusables/deck_coverage.html). #}
             <span class="group relative inline-flex items-center text-muted tabular-nums">
-              <span class="whitespace-nowrap sm:inline-block sm:w-32 sm:text-right">{{ '{:,}'.format(c.main.constructed) }} of {{ '{:,}'.format(c.main.list) }} cards{% if has_side %}*{% endif %}</span>
+              <span class="whitespace-nowrap sm:inline-block sm:w-32 sm:text-right">{{ deck_coverage.stat(cov) }}</span>
               <i class="fa-solid fa-circle-info ml-1"></i>
               {% call tooltip.render(align="right", width="w-80") %}
-              <div class="font-semibold">Construction — {{ '{:,}'.format(c.main.constructed) }} of {{ '{:,}'.format(c.main.list) }} cards</div>
-              <div class="mt-0.5 text-muted">Mainboard cards physically filed in this deck, matched against the deck list by printing, finish, and language.</div>
-              <div class="mt-2 border-t border-edge pt-2">
-                <div class="flex justify-between gap-4">
-                  <span class="text-muted">Mainboard</span>
-                  <span class="tabular-nums">{{ '{:,}'.format(c.main.constructed) }} of {{ '{:,}'.format(c.main.list) }} · {{ c.main.lines }} line{{ '' if c.main.lines == 1 else 's' }}</span>
-                </div>
-                {% if has_side %}
-                <div class="flex justify-between gap-4">
-                  <span class="text-muted">Sideboard</span>
-                  <span class="tabular-nums">{{ '{:,}'.format(c.side.constructed) }} of {{ '{:,}'.format(c.side.list) }} · {{ c.side.lines }} line{{ '' if c.side.lines == 1 else 's' }}</span>
-                </div>
-                <div class="mt-1 text-muted">* This deck has a sideboard.</div>
-                {% endif %}
-                {% if c.strays == 1 %}
-                <div class="mt-1 text-muted">1 filed card isn't on the list.</div>
-                {% elif c.strays %}
-                <div class="mt-1 text-muted">{{ '{:,}'.format(c.strays) }} filed cards aren't on the list.</div>
-                {% endif %}
-              </div>
+              {{ deck_coverage.tooltip_body(cov) }}
               {% endcall %}
             </span>
             <span class="group relative inline-flex items-center text-muted tabular-nums">
               <span class="whitespace-nowrap sm:inline-block sm:w-20 sm:text-right">{{ filed_value | currency_filter(currency) }}</span>
               <i class="fa-solid fa-circle-info ml-1"></i>
-              {{ deck_value.hover(filed_value, min_costs[d.id], currency, 'Current value of the cards filed in this deck', 'What the cards filed in this deck are worth, at market prices.') }}
+              {{ deck_value.hover(filed_value, min_costs[d.id], currency, 'Current value of the cards filed in this deck', 'What the cards filed in this deck are worth, at market prices.', missing_cost=cov.missing_cost) }}
             </span>
           </span>
         </div>

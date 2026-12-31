@@ -12,7 +12,6 @@ import copy
 import datetime
 import re
 import uuid
-from collections import defaultdict
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select, tuple_
@@ -20,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.collection_edit import move_qty_from_existing_stack, move_stack_location
 from src.currency import unit_price
-from src.deck_card import find_swappable_deck_card_in_collection_card
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location
 from src.pricing import resolve_prices
 from src.printings import star_finish_overrides
@@ -152,6 +150,25 @@ async def _owned_by_oracle(session: AsyncSession) -> dict:
     rows = await session.execute(
         select(Card.oracle_id, func.sum(CollectionCard.quantity))
         .join(CollectionCard, CollectionCard.scryfall_id == Card.scryfall_id)
+        .group_by(Card.oracle_id)
+    )
+    return {o: int(q) for o, q in rows.all() if o}
+
+
+async def _swappable_by_oracle(session: AsyncSession, oracle_ids: set) -> dict:
+    """Owned copies sitting outside deck locations, summed per oracle id — the substitution pool
+    a deck line can draw on. One grouped query stands in for ``deck_card``'s per-line
+    ``find_swappable_deck_card_in_collection_card`` (same filters, many ids at once)."""
+    if not oracle_ids:
+        return {}
+    rows = await session.execute(
+        select(Card.oracle_id, func.sum(CollectionCard.quantity))
+        .join(Card, CollectionCard.scryfall_id == Card.scryfall_id)
+        .outerjoin(Location, CollectionCard.location == Location.id)
+        .where(
+            Card.oracle_id.in_(oracle_ids),
+            (Location.type != "deck") | (Location.id.is_(None)),
+        )
         .group_by(Card.oracle_id)
     )
     return {o: int(q) for o, q in rows.all() if o}
@@ -703,6 +720,77 @@ def _tally_missing(cov, deck, needed_by_oracle, owned, price_by_sid, oracle_sid,
             cov.unmatched += 1
 
 
+def _combine_by_name(rows: list[CardRow]) -> list[CardRow]:
+    """One row per card *name*, merging the group's quantity and stack coverage (deep-copied —
+    the input rows are untouched).
+
+    If any row in the group has no stack coverage (an unmatched line), the combined row has none
+    either and keeps the first row's quantity, since the group's true totals are unknowable.
+    """
+    name_groups: dict[str, list[CardRow]] = {}
+    for row in rows:
+        name_groups.setdefault(row.name, []).append(row)
+
+    combined: list[CardRow] = []
+    for group in name_groups.values():
+        # Start from a deep copy of the first card in the group.
+        combined.append(copy.deepcopy(group[0]))
+        # The combined row stands for every line in the group (bulk selection).
+        combined[-1].card_ids = [r.card_id for r in group]
+        if not combined[-1].stack_coverage or any(r.stack_coverage is None for r in group):
+            combined[-1].stack_coverage = None
+            continue
+
+        # Initialize stack coverage values for this combined card
+        combined[-1].stack_coverage.in_deck = 0
+        combined[-1].stack_coverage.owned = 0
+        combined[-1].stack_coverage.swappable = 0
+
+        # Store all individual scryfall cards for comparison in UI
+        combined[-1].sibling_scryfall_cards = [r.scryfall_card for r in group if r.scryfall_card]
+
+        # Total quantity by summing all copies; in_deck accumulates across the printings
+        combined_quantity = 0
+        for r in group:
+            combined_quantity += r.quantity
+            combined[-1].stack_coverage.in_deck += r.stack_coverage.in_deck
+
+        # For owned, we sum all owned quantities across copies (since they are different
+        # printings)
+        combined[-1].stack_coverage.owned = sum(r.stack_coverage.owned for r in group)
+
+        # For swappable, we sum the owned + swappable of each stack and then take the
+        # maximum — the total potential substitute cards available for this card name
+        max_total_potential = max(
+            r.stack_coverage.owned + r.stack_coverage.swappable for r in group
+        )
+        combined[-1].stack_coverage.swappable = (
+            max_total_potential - combined[-1].stack_coverage.owned
+        )
+        # Set the final quantity for this combined card
+        combined[-1].quantity = combined_quantity
+
+    return combined
+
+
+def _coverage_totals(combined_boards: list[list[CardRow]]) -> tuple[int, int]:
+    """(total_owned, total_in_deck) across name-combined rows, each capped at its own quantity.
+    Rows without stack coverage (unmatched lines) contribute nothing."""
+    total_owned = 0
+    total_in_deck = 0
+    for rows in combined_boards:
+        for card_row in rows:
+            if card_row.stack_coverage is not None:
+                total_in_deck += min(card_row.quantity, card_row.stack_coverage.in_deck)
+                total_owned += min(
+                    card_row.quantity,
+                    card_row.stack_coverage.in_deck
+                    + card_row.stack_coverage.owned
+                    + card_row.stack_coverage.swappable,
+                )
+    return total_owned, total_in_deck
+
+
 async def deck_coverage(
     session: AsyncSession, deck: Deck, fmt: str | None = None, currency: str = "usd",
     source: str = "tcgplayer",
@@ -796,89 +884,11 @@ async def deck_coverage(
         cov.total_needed += c.quantity
 
     # Add a second coverage by combining CardRow by name
-    cov.main_combined = []
-    cov.side_combined = []
-    for result_store, source_board in [
-        [cov.main_combined, cov.main], [cov.side_combined, cov.side]
-    ]:
-        # Group cards by name to combine duplicates
-        name_groups = {}
-        for row in source_board:
-            if row.name not in name_groups:
-                name_groups[row.name] = []
-            name_groups[row.name].append(row)
-
-        # Process each group of cards with the same name
-        for rows_to_be_combined in name_groups.values():
-            # Create a combined card row from the first card in the group
-            result_store.append(copy.deepcopy(rows_to_be_combined[0]))
-            # The combined row stands for every line in the group (bulk selection).
-            result_store[-1].card_ids = [row.card_id for row in rows_to_be_combined]
-
-            # Handle stack coverage for combined cards - if any card in the group has no
-            # stack_coverage (None),
-            # we should set the combined stack coverage to None as well
-            if not result_store[-1].stack_coverage or any(
-                row.stack_coverage is None for row in rows_to_be_combined
-            ):
-                result_store[-1].stack_coverage = None
-            else:
-                # Initialize stack coverage values for this combined card
-                result_store[-1].stack_coverage.in_deck = 0
-                result_store[-1].stack_coverage.owned = 0
-                result_store[-1].stack_coverage.swappable = 0
-
-                # Store all individual scryfall cards for comparison in UI
-                result_store[-1].sibling_scryfall_cards = [
-                    row.scryfall_card for row in rows_to_be_combined if row.scryfall_card
-                ]
-
-                # Calculate total quantity by summing all copies
-                combined_quantity = 0
-                for row_to_be_combined in rows_to_be_combined:
-                    combined_quantity += row_to_be_combined.quantity
-                    result_store[-1].stack_coverage.in_deck += (
-                        row_to_be_combined.stack_coverage.in_deck
-                    )
-
-                # For owned, we sum all owned quantities across copies (since they are different
-                # printings)
-                owned_sum = 0
-                for row_to_be_combined in rows_to_be_combined:
-                    owned_sum += row_to_be_combined.stack_coverage.owned
-
-                result_store[-1].stack_coverage.owned = owned_sum
-
-                # For swappable, we sum the owned + swappable of each stack and then take the
-                # maximum
-                # This gives us the total potential substitute cards available for this card name
-                max_total_potential = 0
-                for row_to_be_combined in rows_to_be_combined:
-                    total_potential = (
-                        row_to_be_combined.stack_coverage.owned
-                        + row_to_be_combined.stack_coverage.swappable
-                    )
-                    if total_potential > max_total_potential:
-                        max_total_potential = total_potential
-
-                result_store[-1].stack_coverage.swappable = (
-                    max_total_potential-result_store[-1].stack_coverage.owned
-                )
-                # Set the final quantity for this combined card
-                result_store[-1].quantity = combined_quantity
+    cov.main_combined = _combine_by_name(cov.main)
+    cov.side_combined = _combine_by_name(cov.side)
 
     # Count total cards in deck location (those that are not in a deck location or are in this deck)
-    cov.total_owned = 0
-    cov.total_in_deck = 0
-    for card_row in cov.main_combined+cov.side_combined:
-        if card_row.stack_coverage is not None:
-            cov.total_in_deck += min(card_row.quantity, card_row.stack_coverage.in_deck)
-            cov.total_owned += min(
-                card_row.quantity,
-                card_row.stack_coverage.in_deck
-                +card_row.stack_coverage.owned
-                +card_row.stack_coverage.swappable,
-            )
+    cov.total_owned, cov.total_in_deck = _coverage_totals([cov.main_combined, cov.side_combined])
     cov.pct_own = round(100 * cov.total_owned / cov.total_needed) if cov.total_needed else 0
     cov.pct_in_deck = round(100 * cov.total_in_deck / cov.total_needed) if cov.total_needed else 0
 
@@ -1220,51 +1230,36 @@ async def deck_legality(
 
 
 
-async def deck_stack_coverages(
-    session: AsyncSession, deck: Deck) -> dict[int, StackCoverage]:
-    """Calculate detailed coverage for each stack in the deck."""
-    await session.refresh(deck, ["location"])
-    # Get all collection cards that are located in this deck (already in the deck)
-    deck_collection_cards = {}
-    if deck.location and deck.location.id is not None:
-        result = (await session.execute(
-            select(
-                CollectionCard.scryfall_id, CollectionCard.finish, CollectionCard.language,
-                func.sum(CollectionCard.quantity).label('quantity')
-            )
-            .where(CollectionCard.location == deck.location.id)
-            .group_by(*CollectionCard.get_group_by_unique_columns())
-        )).all()
-        deck_collection_cards = {
-            CollectionCard._get_unique_stack_key(*row[:3]): row.quantity for row in result
-        }
-    # Get all collection cards that might match which are not in any deck location (available for
-    # building the deck)
-    unreserved_collection_cards = {}
-    result = (await session.execute(
-        select(
-            CollectionCard.scryfall_id, CollectionCard.finish, CollectionCard.language,
-            func.sum(CollectionCard.quantity).label('quantity')
-        )
-        .outerjoin(Location, CollectionCard.location == Location.id)
-        .where((Location.type != "deck") | (Location.id.is_(None)))
-        .group_by(*CollectionCard.get_group_by_unique_columns())
-    )).all()
-    unreserved_collection_cards = {
-        CollectionCard._get_unique_stack_key(*row[:3]): row.quantity for row in result
-    }
-    # Two lines for the same printing (say main and side) draw on the same copies, so the copies
-    # are shared out between them rather than counted once per line (#490). Every line but the
-    # last takes only what it needs; the last keeps the remainder, so surplus copies still show.
+def _allocate_stack_coverages(
+    deck_cards: list[DeckCard],
+    deck_collection_cards: dict[str, int],
+    unreserved_collection_cards: dict[str, int],
+    swappable_by_oracle: dict,
+) -> dict[int, StackCoverage]:
+    """Share collection copies out to a deck's lines: ``{deck_card.id: StackCoverage}``.
+
+    Pure in-memory allocation — the caller supplies the three pools keyed by stack key
+    (printing + finish + language): what's filed in this deck's location, what sits outside every
+    deck location, and the total owned quantity per oracle id (the substitution pool).
+
+    Two lines for the same printing (say main and side) draw on the same copies, so the copies
+    are shared out between them rather than counted once per line (#490). Every line but the
+    last takes only what it needs; the last keeps the remainder, so surplus copies still show.
+
+    The pools are copied, not mutated: one unreserved pool can be shared across decks.
+    """
+    deck_collection_cards = dict(deck_collection_cards)
+    unreserved_collection_cards = dict(unreserved_collection_cards)
+
     lines_left: dict[str, int] = {}
-    for dc in deck.cards:
+    for dc in deck_cards:
         if dc.scryfall_id is not None:
             key = dc.get_unique_stack_key()
             lines_left[key] = lines_left.get(key, 0) + 1
 
     # Calculate coverage for each deck card stack
-    stack_coverage = {}
-    for dc in deck.cards:
+    stack_coverage: dict[int, StackCoverage] = {}
+    for dc in deck_cards:
         if dc.scryfall_id is None:
             continue
         # Create StackCoverage object
@@ -1287,11 +1282,10 @@ async def deck_stack_coverages(
             sc.owned = available if last else min(available, max(0, dc.quantity - sc.in_deck))
             unreserved_collection_cards[match_id] = available - sc.owned
 
-        # For swappable cards, we simply find all other cards in collection (outside of decks) with
-        # the same oracle ID
-        result = await find_swappable_deck_card_in_collection_card(session, dc.oracle_id)
-        if(result):
-            sc.swappable = max(0, sum([x.quantity for x in result])-sc.owned)
+        # Swappable: all other cards in the collection (outside decks) with the same oracle ID
+        swappable_total = swappable_by_oracle.get(dc.oracle_id, 0) if dc.oracle_id else 0
+        if swappable_total:
+            sc.swappable = max(0, swappable_total - sc.owned)
 
         ## We use dc.id and not dc.scryfall_id because a deck could specify multiple different
         ## stacks with the same scryfall_id, for example one normal copy and one foil copy
@@ -1300,62 +1294,139 @@ async def deck_stack_coverages(
     return stack_coverage
 
 
-async def constructed_by_board(
-    session: AsyncSession, decks: list[Deck]
-) -> dict[int, dict]:
-    """How constructed each deck is, per board: ``{deck_id: {"main": {...}, "side": {...},
-    "strays": int}}``, each board holding ``list`` (the decklist's card count), ``constructed``
-    (list cards physically built — copies filed in the deck's location and matched against its
-    lines) and ``lines`` (the number of decklist lines).
-
-    Matching follows ``deck_stack_coverages`` (exact stack key: printing + finish + language),
-    but each line takes at most its own quantity — the surplus a coverage line keeps is display
-    only — so constructed can never exceed the list. When two lines share a stack key (the same
-    printing on main and side), the mainboard draws first, so the split does not depend on row
-    order. One grouped query serves every deck on the page. ``strays`` are filed copies no line
-    claimed (not on the list, or surplus over it), so ``main.constructed + side.constructed +
-    strays`` equals everything filed in the deck.
-    """
-    rows = (await session.execute(
+async def deck_stack_coverages(
+    session: AsyncSession, deck: Deck) -> dict[int, StackCoverage]:
+    """Calculate detailed coverage for each stack in the deck."""
+    await session.refresh(deck, ["location"])
+    # Get all collection cards that are located in this deck (already in the deck)
+    deck_collection_cards = {}
+    if deck.location and deck.location.id is not None:
+        result = (await session.execute(
+            select(
+                CollectionCard.scryfall_id, CollectionCard.finish, CollectionCard.language,
+                func.sum(CollectionCard.quantity).label('quantity')
+            )
+            .where(CollectionCard.location == deck.location.id)
+            .group_by(*CollectionCard.get_group_by_unique_columns())
+        )).all()
+        deck_collection_cards = {
+            CollectionCard._get_unique_stack_key(*row[:3]): row.quantity for row in result
+        }
+    # Get all collection cards that might match which are not in any deck location (available for
+    # building the deck)
+    result = (await session.execute(
         select(
-            Location.foreign_id,
-            CollectionCard.scryfall_id,
-            CollectionCard.finish,
-            CollectionCard.language,
-            func.sum(CollectionCard.quantity),
+            CollectionCard.scryfall_id, CollectionCard.finish, CollectionCard.language,
+            func.sum(CollectionCard.quantity).label('quantity')
+        )
+        .outerjoin(Location, CollectionCard.location == Location.id)
+        .where((Location.type != "deck") | (Location.id.is_(None)))
+        .group_by(*CollectionCard.get_group_by_unique_columns())
+    )).all()
+    unreserved_collection_cards = {
+        CollectionCard._get_unique_stack_key(*row[:3]): row.quantity for row in result
+    }
+    # One grouped query serves every line's substitution pool (was one query per line).
+    swappable_by_oracle = await _swappable_by_oracle(
+        session, {dc.oracle_id for dc in deck.cards if dc.oracle_id})
+    return _allocate_stack_coverages(
+        deck.cards, deck_collection_cards, unreserved_collection_cards, swappable_by_oracle
+    )
+
+
+async def deck_summaries(
+    session: AsyncSession, decks: list[Deck], currency: str = "usd", source: str = "tcgplayer",
+) -> dict[int, DeckCoverage]:
+    """The deck page's summary figures for many decks in one pass: ``{deck_id: DeckCoverage}``
+    with only the summary stats filled (owned / in-deck totals and percentages, missing counts
+    and cost) — no card rows, no legality.
+
+    /collection/locations reports the same owned-vs-constructed figures as /decks/{id}, so both
+    pages must agree to the card. Running ``deck_coverage`` per deck there meant a handful of
+    queries per deck line; this batches the collection pools into four queries for the whole page
+    and shares the allocation, combining and missing-count helpers with ``deck_coverage``, so the
+    two pages cannot drift apart. Decks must arrive with ``cards`` (and their ``card``) loaded —
+    ``all_decks`` does.
+    """
+    owned = await _owned_by_oracle(session)
+
+    # What's filed in each deck's location, per deck.
+    filed_rows = await session.execute(
+        select(
+            Location.foreign_id, CollectionCard.scryfall_id, CollectionCard.finish,
+            CollectionCard.language, func.sum(CollectionCard.quantity),
         )
         .join(Location, CollectionCard.location == Location.id)
         .where(Location.type == "deck")
         .group_by(Location.foreign_id, *CollectionCard.get_group_by_unique_columns())
-    )).all()
-    filed: dict[int, dict[str, int]] = defaultdict(dict)
-    for deck_id, scryfall_id, finish, language, quantity in rows:
-        key = CollectionCard._get_unique_stack_key(scryfall_id, finish, language)
-        filed[deck_id][key] = int(quantity or 0)
+    )
+    in_deck_by_loc: dict[int, dict[str, int]] = {}
+    for foreign_id, scryfall_id, finish, language, quantity in filed_rows.all():
+        pool = in_deck_by_loc.setdefault(foreign_id, {})
+        pool[CollectionCard._get_unique_stack_key(scryfall_id, finish, language)] = int(quantity)
 
-    stats_by_deck: dict[int, dict] = {}
+    # Everything sitting outside deck locations — one pool every deck draws on.
+    unreserved_rows = await session.execute(
+        select(
+            CollectionCard.scryfall_id, CollectionCard.finish, CollectionCard.language,
+            func.sum(CollectionCard.quantity).label('quantity')
+        )
+        .outerjoin(Location, CollectionCard.location == Location.id)
+        .where((Location.type != "deck") | (Location.id.is_(None)))
+        .group_by(*CollectionCard.get_group_by_unique_columns())
+    )
+    unreserved = {
+        CollectionCard._get_unique_stack_key(*row[:3]): int(row.quantity)
+        for row in unreserved_rows.all()
+    }
+
+    swappable_by_oracle = await _swappable_by_oracle(
+        session, {c.oracle_id for d in decks for c in d.cards if c.oracle_id})
+
+    summaries: dict[int, DeckCoverage] = {}
     for deck in decks:
-        available = dict(filed.get(deck.id, {}))
-        stats = {
-            "main": {"list": 0, "constructed": 0, "lines": 0},
-            "side": {"list": 0, "constructed": 0, "lines": 0},
-        }
-        # Mainboard lines draw first (stable within a board), so a printing shared between the
-        # boards splits the same way every time.
-        for c in sorted(deck.cards, key=lambda dc: 0 if dc.board == "main" else 1):
-            if c.board in stats:
-                stats[c.board]["list"] += c.quantity
-                stats[c.board]["lines"] += 1
-            if c.scryfall_id is None:
-                continue
-            key = CollectionCard._get_unique_stack_key(c.scryfall_id, c.finish, c.language)
-            available_key = available.get(key, 0)
-            take = min(available_key, c.quantity)
-            available[key] = available_key - take
-            if c.board in stats:
-                stats[c.board]["constructed"] += take
-        stats_by_deck[deck.id] = {**stats, "strays": sum(available.values())}
-    return stats_by_deck
+        cov = DeckCoverage(deck=deck)
+        needed_by_oracle: dict = {}
+        price_by_sid: dict[str, dict] = {}
+        oracle_sid: dict = {}
+        main_rows: list[CardRow] = []
+        side_rows: list[CardRow] = []
+        stack_coverages = _allocate_stack_coverages(
+            deck.cards, in_deck_by_loc.get(deck.id, {}), unreserved, swappable_by_oracle)
+
+        for c in deck.cards:
+            cov.total_needed += c.quantity
+            if c.oracle_id:
+                needed_by_oracle[c.oracle_id] = needed_by_oracle.get(c.oracle_id, 0) + c.quantity
+            # Prices ride along on the joined Card — no extra query per deck.
+            if c.card is not None:
+                price_by_sid[str(c.card.scryfall_id)] = resolve_prices(
+                    c.card.prices, c.card.market_prices, source) or {}
+                if c.card.oracle_id:
+                    oracle_sid[c.card.oracle_id] = str(c.card.scryfall_id)
+            row = CardRow(
+                name=c.name,
+                scryfall_card=None,
+                board=c.board,
+                quantity=c.quantity,
+                stack_coverage=stack_coverages.get(c.id),
+                matched=c.oracle_id is not None,
+            )
+            (main_rows if c.board == "main" else side_rows).append(row)
+
+        cov.main_combined = _combine_by_name(main_rows)
+        cov.side_combined = _combine_by_name(side_rows)
+        cov.total_owned, cov.total_in_deck = _coverage_totals(
+            [cov.main_combined, cov.side_combined])
+        cov.pct_own = round(100 * cov.total_owned / cov.total_needed) if cov.total_needed else 0
+        cov.pct_in_deck = (
+            round(100 * cov.total_in_deck / cov.total_needed) if cov.total_needed else 0)
+
+        # Missing math, counted once per oracle (and per unmatched line).
+        _tally_missing(cov, deck, needed_by_oracle, owned, price_by_sid, oracle_sid, currency)
+        summaries[deck.id] = cov
+
+    return summaries
 
 
 async def match_deck_cards_in_deck_collection_cards(

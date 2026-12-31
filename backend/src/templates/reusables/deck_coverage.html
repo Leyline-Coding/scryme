@@ -1,0 +1,33 @@
+{# The owned-vs-constructed summary: the headline stat and the tooltip behind it, shared by the
+   deck's own page (/decks/{id}) and the deck rows on /collection/locations, so the two pages
+   never report different figures for the same deck. `cov` is a DeckCoverage — the full object
+   on the deck page, the summary-only object deck_summaries() returns elsewhere; both carry the
+   fields rendered here. The stat leads with ownership until anything is filed in the deck's
+   location, and with construction once it is. Callers own the tooltip chrome (align/width) and
+   the `group relative` hover parent. #}
+{% import "reusables/tooltip.html" as tooltip %}
+
+{% macro stat(cov) -%}
+{%- if cov.total_in_deck == 0 %}{{ cov.pct_own }}% owned
+{%- else %}{{ cov.pct_in_deck }}% constructed
+{%- endif %}
+{%- endmacro %}
+
+{% macro tooltip_body(cov) %}
+<div class="font-semibold">Deck coverage</div>
+<div class="mt-1 flex justify-between gap-4">
+  <span class="text-muted">Owned</span>
+  <span class="tabular-nums">{{ cov.total_owned }} of {{ cov.total_needed }} · {{ cov.pct_own }}%</span>
+</div>
+<div class="flex justify-between gap-4">
+  <span class="text-muted">In deck</span>
+  <span class="tabular-nums">{{ cov.total_in_deck }} of {{ cov.total_needed }} · {{ cov.pct_in_deck }}%</span>
+</div>
+{% if cov.missing_count %}
+<div class="mt-2 border-t border-edge pt-2 text-amber-500">{{ cov.missing_count }} missing
+  <span class="text-muted">({{ cov.unique_missing }} distinct)</span>
+</div>
+{% else %}
+<div class="mt-2 border-t border-edge pt-2 text-emerald-500">Complete — you own everything</div>
+{% endif %}
+{% endmacro %}

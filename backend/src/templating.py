@@ -116,10 +116,59 @@ templates.env.filters["markdown"] = render_markdown
 templates.env.filters["css_color"] = css_color
 templates.env.filters["http_url"] = http_url
 
+
+class _ReusableModule:
+    """Stand-in for a reusable template's ``module``, built on first attribute access.
+
+    Jinja2 builds a template module against a *copy* of ``env.globals`` (``new_context`` does
+    ``dict(globals, **vars)``) and the exported macros stay bound to that context, so a reusable
+    only ever sees the globals that existed when its module was built. Deferring the build until
+    every reusable is registered — ``register_reusables`` does — lets each module's macros
+    resolve every other reusable, whatever the registration order.
+    """
+
+    def __init__(self, template):
+        self._template = template
+        self._module = None
+
+    def _build(self):
+        if self._module is None:
+            self._module = self._template.module
+        return self._module
+
+    def __getattr__(self, name):
+        return getattr(self._build(), name)
+
+
+def register_reusables(jinja_env, files) -> None:
+    """Register every reusable template file as a Jinja global named after its stem.
+
+    ``files`` is an iterable of ``Path``s directly under ``<templates dir>/reusables/``. The
+    registration is two-pass: a ``_ReusableModule`` stand-in goes into ``globals`` for every file
+    first, then the real modules are built — eagerly, as before, so a broken reusable still fails
+    at startup instead of mid-request.
+
+    Building the modules file-by-file instead snapshots a partial ``globals`` into each one: a
+    reusable that calls another's macro — the printing picker opens the shared modal without
+    importing it — would get a context without it and fail at render time with
+    ``UndefinedError: '<name>' is undefined``. Whether that happens depends on ``iterdir`` order:
+    the Windows dev box yields roughly alphabetical order (``modal`` before ``printing_picker``,
+    so it works), while the container's Linux filesystem yields directory-hash order, where the
+    picker can come first and every render of it dies. Hence: prod-only, and deterministic.
+    """
+    stand_ins = {}
+    for file in files:
+        stand_ins[file.stem] = _ReusableModule(jinja_env.get_template(f"reusables/{file.name}"))
+        jinja_env.globals[file.stem] = stand_ins[file.stem]
+    for stand_in in stand_ins.values():
+        stand_in._build()
+
+
 # Reusables are compiled at import time, so they must come last: every filter and global above is
 # available to them (e.g. deck_value.html formats with currency_filter).
 if REUSABLES_DIR.exists() and REUSABLES_DIR.is_dir():
-    jinja_env = templates.env
-    for file in REUSABLES_DIR.iterdir():
-        if file.is_file() and file.suffix in [".html", ".jinja", ".j2"]:
-            jinja_env.globals[file.stem] = jinja_env.get_template(f"reusables/{file.name}").module
+    register_reusables(
+        templates.env,
+        (f for f in REUSABLES_DIR.iterdir()
+         if f.is_file() and f.suffix in [".html", ".jinja", ".j2"]),
+    )

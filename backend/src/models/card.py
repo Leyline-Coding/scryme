@@ -146,9 +146,9 @@ class Card(Base):
 
 
     def simple_price(self, finish="normal") -> float | None:
-        if(self.prices and finish=="foil" and self.prices['usd_foil']):
+        if(self.prices and finish=="foil" and self.prices.get('usd_foil')):
             return float(self.prices['usd_foil'])
-        elif(self.prices and self.prices['usd']):
+        elif(self.prices and self.prices.get('usd')):
             return float(self.prices['usd'])
         else:
             return None

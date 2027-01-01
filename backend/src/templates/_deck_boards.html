@@ -5,6 +5,11 @@
     {% for r in cards %}
     <li class="py-1.5 text-sm break-inside-avoid">
       <div class="flex flex-wrap items-center gap-x-2 {% if not r.matched %}text-amber-500{% endif %}">
+        {% if not read_only %}
+        <input type="checkbox" class="deck-bulk-check shrink-0 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]"
+               data-deck-card-ids="{{ r.card_ids | join(',') }}"
+               title="Select for bulk actions" aria-label="Select {{ r.name }} for bulk actions">
+        {% endif %}
         {% if not read_only and r.matched %}
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0{% if cov.deck.commander_id == r.card_id %} opacity-50{% endif %}">
           {% if cov.deck.commander_id == r.card_id %}
@@ -120,12 +125,14 @@
   <div class="card-grid">
     {% for r in cards %}
     <div class="relative">
-      <label for="bulk-{{ r.id }}" class="sr-only">Select for bulk edit</label>
-      <input id="bulk-{{ r.id }}" type="checkbox" 
-         name="deck_card_id"
-         value="{{ r.id }}"
-         onchange="bulkCount()" title="Select for bulk edit"
-         class="absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]" />
+      {% if not read_only %}
+      {# The checkbox stands for every deck line the row represents (one distinct, several
+         combined); the selection JS keeps all renderings of a line in sync. It must stay the
+         <a>'s immediate previous sibling for the .bulk-active accent ring in app.css. #}
+      <input type="checkbox" class="deck-bulk-check absolute top-1.5 left-1.5 z-10 w-4 h-4 cursor-pointer accent-[color:var(--c-accent)]"
+             data-deck-card-ids="{{ r.card_ids | join(',') }}"
+             title="Select for bulk actions" aria-label="Select {{ r.name }} for bulk actions">
+      {% endif %}
       {% if r.scryfall_card %}
       <a href="/card/{{ r.scryfall_card.scryfall_id }}"
          class="group block rounded-lg overflow-hidden {% if cov.fmt and r.legality and r.legality != 'legal' and r.legality != 'restricted' %}ring-2 ring-rose-500{% else %}ring-1 ring-edge{% endif %} hover:ring-accent transition"
@@ -174,6 +181,28 @@
   </div>
 {% endmacro %}
 
+{# Grouped board: one section per card type — a label + total-quantity header, then that type's
+   list rows or grid cells. The mainboard's "Group by type" view uses this in both layouts;
+   `break-inside-avoid` keeps a group whole in the list view's multi-column flow. #}
+{% macro grouped(groups, kind) %}
+  {% for label, group_rows in groups %}
+  <section class="break-inside-avoid mb-4 last:mb-0">
+    <div class="flex items-center gap-2 mb-1.5">
+      <h3 class="text-sm font-semibold text-muted uppercase tracking-wide">{{ label }}</h3>
+      <span class="text-xs text-muted tabular-nums">({{ group_rows | map(attribute='quantity') | sum }})</span>
+      {% if kind == 'grid' %}
+      <div class="flex-1 border-t border-edge" aria-hidden="true"></div>
+      {% endif %}
+    </div>
+    {% if kind == 'list' %}
+    {{ rows(group_rows) }}
+    {% else %}
+    {{ grid(group_rows) }}
+    {% endif %}
+  </section>
+  {% endfor %}
+{% endmacro %}
+
 
 <div x-data='{
   preferredLang: {{prefs.lang | tojson | forceescape}}, 
@@ -182,9 +211,11 @@
   attribute_view: localStorage.getItem("scryme_deck_attribute_view") || "coverage",
   deckSortBy: localStorage.getItem("scryme_deck_sort_by") || "name",
   layout: localStorage.getItem("scryme_deck_layout") || "rows",
+  groupBy: localStorage.getItem("scryme_deck_group") || "none",
   setView(v) { this.view = v; localStorage.setItem("scryme_deck_view", v); },
   setCardView(v) { this.cardView = v; localStorage.setItem("scryme_deck_card_view", v); },
   setLayout(l) { this.layout = l; localStorage.setItem("scryme_deck_layout", l); },
+  setGroupBy(g) { this.groupBy = g; localStorage.setItem("scryme_deck_group", g); },
   setDeckSortBy(a) { this.deckSortBy = a; localStorage.setItem("scryme_deck_sort_by", a); },
   setDeckAttributeView(a) { this.attribute_view = a; localStorage.setItem("scryme_deck_attribute_view", a); },
   grid_elements: JSON.parse(localStorage.getItem("search_grid_elements")) || {
@@ -196,7 +227,61 @@
 }'
   x-init="$watch('grid_elements', val => localStorage.setItem('search_grid_elements', JSON.stringify(val)));"
   :class="(layout === 'grid') ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'flex flex-col gap-6'">
-  <div class="md:col-span-2 flex items-center justify-end gap-4 -mb-6 mt-4 pr-3">
+  {% if not read_only %}
+  {# Deck lines whose quickswap button would fire: no copy of the exact printing in the deck or
+     collection, but swappable substitutes exist (#bulk Match enables on these alone). #}
+  {% set deck_swappable_ids = [] %}
+  {% for r in cov.main + cov.side %}
+    {% if r.stack_coverage and r.stack_coverage.in_deck == 0 and r.stack_coverage.owned == 0 and r.stack_coverage.swappable > 0 %}
+      {% for cid in r.card_ids %}{% set _ = deck_swappable_ids.append(cid) %}{% endfor %}
+    {% endif %}
+  {% endfor %}
+
+  {# Board membership per line: "to Mainboard" only helps when a checked line sits in the
+     sideboard, and "to Sideboard" only when one sits in the mainboard. #}
+  {% set deck_main_ids = [] %}
+  {% set deck_side_ids = [] %}
+  {% for r in cov.main %}{% for cid in r.card_ids %}{% set _ = deck_main_ids.append(cid) %}{% endfor %}{% endfor %}
+  {% for r in cov.side %}{% for cid in r.card_ids %}{% set _ = deck_side_ids.append(cid) %}{% endfor %}{% endfor %}
+
+  {# Bulk bar — appears once at least one deck line is checked, mirroring /search's. Every action
+     posts the checked lines to /decks/{id}/bulk; the reply's deck-changed event refreshes the
+     boards, which resets the selection. #}
+  <div id="deck-bulkbar" class="hidden sticky top-2 z-30 flex flex-wrap items-center gap-2 w-full rounded-xl bg-surface ring-1 ring-accent px-3 py-2 text-sm shadow-lg md:col-span-2">
+    <span class="flex flex-wrap items-center gap-2">
+      <span><b id="deck-bulkcount">0</b> selected</span>
+      <button type="button" onclick="deckBulkClear()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square"></i> Clear</button>
+      <button type="button" onclick="deckBulkSelectAll()" class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-square-check"></i> Select All</button>
+    </span>
+    <span class="flex flex-wrap items-center gap-2 md:ml-auto">
+      <button type="button" onclick="deckBulkSubmit('construct')" title="File the selected lines' copies from the collection into the deck"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-solid fa-arrow-right-to-bracket"></i> Construct</button>
+      {{ locations_select.render(
+        grouped_locations,
+        name="deck_bulk_location",
+        id="deck_bulk_location",
+        label="Deconstruct to...",
+        icon="fa-solid fa-arrow-right-from-bracket",
+        on_change_callback="deckBulkSubmit('deconstruct', newValue)",
+        label_style="rounded-full bg-surface-2 px-2.5 py-1 text-sm border border-edge hover:border-accent"
+      ) }}
+      <button type="button" onclick="deckBulkSubmit('drop')" title="Remove the selected lines from the deck; copies filed inside the deck return to unfiled"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent"><i class="fa-regular fa-rectangle-xmark"></i> Remove from deck</button>
+      <button type="button" id="deck-bulk-to-main" onclick="deckBulkSubmit('move', null, 'main')" disabled
+              title="Move the selected lines to the mainboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-layer-group"></i> to Mainboard</button>
+      <button type="button" id="deck-bulk-to-side" onclick="deckBulkSubmit('move', null, 'side')" disabled
+              title="Move the selected lines to the sideboard"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-right-left"></i> to Sideboard</button>
+      <button type="button" id="deck-bulk-match" onclick="deckBulkSubmit('match')" disabled
+              title="None of the selected cards has a swappable printing in the collection"
+              class="rounded-full bg-surface-2 px-2.5 py-1 border border-edge hover:border-accent disabled:opacity-40 disabled:hover:border-edge"><i class="fa-solid fa-retweet"></i> Match</button>
+    </span>
+  </div>
+  {% endif %}
+
+  {# View controls stay attached to the boards, so the bulk bar sits above them. #}
+  <div class="md:col-span-2 flex items-center justify-end gap-4 -mb-6 pr-3">
     <div class="flex items-center gap-1">
       <span class="text-xs text-muted mr-1">View:</span>
       <button type="button" @click="setView('list')"
@@ -206,7 +291,7 @@
               :class="view === 'grid' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
               class="rounded px-2 py-0.5 text-xs">Grid</button>
     </div>
-    
+
     <div class="flex items-center gap-1">
       <span class="text-xs text-muted mr-1">Cards:</span>
       <button type="button" @click="setCardView('distinct')"
@@ -216,7 +301,17 @@
               :class="cardView === 'combined' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
               class="rounded px-2 py-0.5 text-xs">Combined</button>
     </div>
-    
+
+    <div class="flex items-center gap-1" title="Group the mainboard into sections by card type">
+      <span class="text-xs text-muted mr-1">Group:</span>
+      <button type="button" @click="setGroupBy('none')"
+              :class="groupBy === 'none' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Off</button>
+      <button type="button" @click="setGroupBy('type')"
+              :class="groupBy === 'type' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Type</button>
+    </div>
+
     {% if cov.side %}
     <div class="hidden md:block">
       <span class="text-xs text-muted mr-1">Sideboard:</span>
@@ -275,9 +370,11 @@
           <span id="search-spinner-{{ cov.deck.id }}" class="htmx-indicator absolute right-3 top-1.5 text-xs">
             <i class="fa-solid fa-spinner fa-spin"></i>
           </span>
+          {# z-20, one above the grid checkboxes' z-10: at equal z the later-in-DOM checkboxes
+             painted through the open results list. #}
           <div id="search-results-{{ cov.deck.id }}" 
               x-show="q.length > 0 && qIsFocused" x-cloak
-              class="absolute z-10 w-full mt-1 bg-surface-2 border border-edge rounded-lg shadow-lg overflow-hidden">
+              class="absolute z-20 w-full mt-1 bg-surface-2 border border-edge rounded-lg shadow-lg overflow-hidden">
           </div>
         </div>
         {% endif %}
@@ -356,26 +453,6 @@
           {% endif %}
         {% endcall %}
 
-        {# Actions #}
-        {% set label %}
-          <span class="hidden md:inline-block">Actions</span>
-        {% endset %}
-        {% call select_field.render(
-          identifier="actions",
-          label=label,
-          icon="fa-solid fa-ellipsis",
-          label_style="rounded-full ml-2 text-muted bg-surface border border-edge px-3 py-1 text-xs font-medium hover:border-accent whitespace-nowrap",
-        )%}
-          <button type="button" @click="open = false;" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Construct
-          </button>
-          <button type="button" @click="open = false;" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Deconstruct
-          </button>
-          <button type="button" @click="open = false; selected = 'casting_cost';" class="flex items-center gap-1 w-full text-left px-3 py-1.5 hover:bg-surface-2 capitalize">
-            TODO: Drop from deck
-          </button>
-        {% endcall %}
       </div>
     </div>
 
@@ -425,11 +502,18 @@
     {% endif %}
     
     {# Full-width mainboard: flow the (often long) list into columns on wide screens so it doesn't
-        become one endless narrow column. Beside a sideboard it stays single-column. #}
-    <div x-show="view === 'list' && cardView === 'distinct'" :class="layout === 'rows' || {{ 'true' if not cov.side else 'false' }} ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''">{{ rows(cov.main) }}</div>
-    <div x-show="view === 'grid' && cardView === 'distinct'" x-cloak>{{ grid(cov.main) }}</div>
-    <div x-show="view === 'list' && cardView === 'combined'" x-cloak :class="layout === 'rows' || {{ 'true' if not cov.side else 'false' }} ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''">{{ rows(cov.main_combined) }}</div>
-    <div x-show="view === 'grid' && cardView === 'combined'" x-cloak>{{ grid(cov.main_combined) }}</div>
+        become one endless narrow column. Beside a sideboard it stays single-column. The grouped
+        variants (Group: Type) bucket the same rows by card type — each group keeps the board's
+        sort order within itself and stays whole in the multi-column flow (break-inside-avoid). #}
+    {% set list_columns = "layout === 'rows' || " ~ ('true' if not cov.side else 'false') ~ " ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''" %}
+    <div x-show="view === 'list' && cardView === 'distinct' && groupBy === 'none'" :class="{{ list_columns }}">{{ rows(cov.main) }}</div>
+    <div x-show="view === 'grid' && cardView === 'distinct' && groupBy === 'none'" x-cloak>{{ grid(cov.main) }}</div>
+    <div x-show="view === 'list' && cardView === 'combined' && groupBy === 'none'" x-cloak :class="{{ list_columns }}">{{ rows(cov.main_combined) }}</div>
+    <div x-show="view === 'grid' && cardView === 'combined' && groupBy === 'none'" x-cloak>{{ grid(cov.main_combined) }}</div>
+    <div x-show="view === 'list' && cardView === 'distinct' && groupBy === 'type'" x-cloak :class="{{ list_columns }}">{{ grouped(cov.main_grouped, 'list') }}</div>
+    <div x-show="view === 'grid' && cardView === 'distinct' && groupBy === 'type'" x-cloak>{{ grouped(cov.main_grouped, 'grid') }}</div>
+    <div x-show="view === 'list' && cardView === 'combined' && groupBy === 'type'" x-cloak :class="{{ list_columns }}">{{ grouped(cov.main_grouped_combined, 'list') }}</div>
+    <div x-show="view === 'grid' && cardView === 'combined' && groupBy === 'type'" x-cloak>{{ grouped(cov.main_grouped_combined, 'grid') }}</div>
   </section>
   {% if cov.side %}
   <section class="rounded-xl bg-surface ring-1 ring-edge p-4">
@@ -443,6 +527,135 @@
   </section>
   {% endif %}
 </div>
+
+{% if not read_only %}
+<script>
+  // Bulk selection for the deck boards, emulating /search: the bar appears once something is
+  // checked, grid cards get the accent ring, and clicking a checked-mode grid card selects it
+  // instead of opening the card page. Each checkbox carries the deck_card ids its row stands
+  // for (one for a distinct line, all of them for a combined one); the same line can be rendered
+  // up to four times (list/grid x distinct/combined), so the source of truth is the id Set and
+  // every checkbox is resynced from it. The boards partial re-renders on every swap, so this
+  // inline script re-executes — the flag keeps the listeners registered exactly once and the
+  // Set alive across swaps, while the id arrays are re-read each pass so board membership
+  // never goes stale underneath the buttons.
+  (function () {
+    // Board membership and swappability change with every render — a bulk move, an addition —
+    // so the id arrays are re-read from each pass of this script. The init flag must only
+    // freeze the listener registration and the selection Set, never the fresh template data.
+    const state = globalThis.__deckBulkState || (globalThis.__deckBulkState = { selected: new Set() });
+    state.swappable = {{ deck_swappable_ids | tojson }};
+    state.mainIds = {{ deck_main_ids | tojson }};
+    state.sideIds = {{ deck_side_ids | tojson }};
+    state.deckId = {{ cov.deck.id }};
+    if (globalThis.__deckBulkInit) { globalThis.deckBulkSync(); return; }
+    globalThis.__deckBulkInit = true;
+    const selected = state.selected;
+
+    function boards() { return document.getElementById('deck-boards'); }
+    function checks() {
+      const root = boards();
+      return root ? root.querySelectorAll('.deck-bulk-check') : [];
+    }
+    function idsOf(cb) {
+      return (cb.dataset.deckCardIds || '').split(',').filter(function (s) { return s !== ''; })
+        .map(function (s) { return parseInt(s, 10); });
+    }
+
+    globalThis.deckBulkSync = function () {
+      checks().forEach(function (cb) {
+        cb.checked = idsOf(cb).some(function (id) { return selected.has(id); });
+      });
+      const n = selected.size;
+      const bar = document.getElementById('deck-bulkbar');
+      const count = document.getElementById('deck-bulkcount');
+      if (count) count.textContent = n;
+      if (bar) bar.classList.toggle('hidden', n === 0);
+      const root = boards();
+      if (root) root.querySelectorAll('.card-grid').forEach(function (g) {
+        g.classList.toggle('bulk-active', n > 0);
+      });
+      const match = document.getElementById('deck-bulk-match');
+      if (match) {
+        let any = false;
+        selected.forEach(function (id) { if (state.swappable.indexOf(id) !== -1) any = true; });
+        match.disabled = !any;
+        match.title = any
+          ? 'Swap each selected card for a swappable printing in the collection'
+          : 'None of the selected cards has a swappable printing in the collection';
+      }
+      // A board move only does something when a checked line sits on the other board.
+      const toMain = document.getElementById('deck-bulk-to-main');
+      if (toMain) {
+        let any = false;
+        selected.forEach(function (id) { if (state.sideIds.indexOf(id) !== -1) any = true; });
+        toMain.disabled = !any;
+      }
+      const toSide = document.getElementById('deck-bulk-to-side');
+      if (toSide) {
+        let any = false;
+        selected.forEach(function (id) { if (state.mainIds.indexOf(id) !== -1) any = true; });
+        toSide.disabled = !any;
+      }
+    };
+
+    globalThis.deckBulkToggle = function (cb) {
+      const on = cb.checked; // post-interaction state from the change/click that got us here
+      idsOf(cb).forEach(function (id) { if (on) selected.add(id); else selected.delete(id); });
+      globalThis.deckBulkSync();
+    };
+
+    globalThis.deckBulkClear = function () { selected.clear(); globalThis.deckBulkSync(); };
+
+    globalThis.deckBulkSelectAll = function () {
+      checks().forEach(function (cb) {
+        idsOf(cb).forEach(function (id) { selected.add(id); });
+      });
+      globalThis.deckBulkSync();
+    };
+
+    // htmx serializes the id array as repeated deck_card_ids form fields; the 204 reply carries
+    // HX-Trigger: deck-changed, dispatched on body (the ajax source), which #deck-live catches.
+    globalThis.deckBulkSubmit = function (action, locationId, board) {
+      if (!selected.size) return;
+      const values = { action: action, deck_card_ids: Array.from(selected) };
+      if (locationId) values.location_id = String(locationId);
+      if (board) values.board = board;
+      htmx.ajax('POST', '/decks/' + state.deckId + '/bulk', { values: values });
+    };
+
+    // Checkbox changes (list rows and grid cards alike) — delegated, so re-rendered boards work.
+    document.addEventListener('change', function (e) {
+      const t = e.target;
+      if (t && t.classList && t.classList.contains('deck-bulk-check')) globalThis.deckBulkToggle(t);
+    });
+
+    // Bulk mode: clicking a grid card selects it instead of navigating to /card/{id}.
+    document.addEventListener('click', function (e) {
+      const bar = document.getElementById('deck-bulkbar');
+      if (!bar || bar.classList.contains('hidden')) return;
+      if (e.target.closest && e.target.closest('#deck-bulkbar')) return;
+      const root = boards();
+      if (!root) return;
+      const cell = e.target.closest ? e.target.closest('.card-grid > div') : null;
+      if (!cell || !root.contains(cell)) return;
+      if (e.target.tagName === 'INPUT' && e.target.type === 'checkbox') return; // native toggle
+      e.preventDefault();
+      e.stopPropagation();
+      const cb = cell.querySelector('.deck-bulk-check');
+      if (cb) { cb.checked = !cb.checked; globalThis.deckBulkToggle(cb); }
+    });
+
+    // The boards swap in fresh (sorting, live refresh) and their checkboxes come back unchecked.
+    document.addEventListener('htmx:afterSwap', function (e) {
+      if (e.target && e.target.id === 'deck-boards') {
+        selected.clear();
+        globalThis.deckBulkSync();
+      }
+    });
+  })();
+</script>
+{% endif %}
 
 {# Live refresh (#467). An edit on this page answers with the ``deck-changed`` event instead of a
    reload; this element then fetches the page in the background and swaps in everything that

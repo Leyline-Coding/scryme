@@ -500,21 +500,33 @@ async def apply_deck_card_edit(
 
 
 async def deck_printings(session: AsyncSession, oracle_id) -> list[dict]:
-    """Every printing of a card, newest first with playable printings ahead of variants."""
-    rows = (
+    """Every printing of a card, newest first with playable printings ahead of variants.
+
+    Each dict carries what the printing picker (``templates/reusables/printing_picker.html``)
+    shows: ``scryfall_id``, ``set_code``, ``set_name``, ``collector_number``, ``playable``, plus
+    ``name``, ``rarity`` (tints the Keyrune set symbol), ``released_at`` (ISO date) and
+    ``image`` (cached path when the image is on disk, else the Scryfall CDN URL, else empty).
+    """
+    # Late import: src.card -> src.llm -> src.llm_card_analysis -> src.decks, so a module-level
+    # import here would close the circle. By call time every module is loaded.
+    from src.card import _image
+
+    cards = (
         await session.execute(
-            select(
-                Card.scryfall_id, Card.set_code, Card.set_name,
-                Card.collector_number, Card.legalities, Card.released_at,
-            )
+            select(Card)
             .where(Card.oracle_id == oracle_id)
             .order_by(Card.released_at.desc().nulls_last())
         )
-    ).all()
+    ).scalars().all()
     out = [
-        {"scryfall_id": str(sid), "set_code": sc, "set_name": sn,
-         "collector_number": cn, "playable": _is_playable(leg)}
-        for sid, sc, sn, cn, leg, _rel in rows
+        {
+            "scryfall_id": str(c.scryfall_id), "set_code": c.set_code, "set_name": c.set_name,
+            "name": c.name, "rarity": c.rarity, "collector_number": c.collector_number,
+            "playable": _is_playable(c.legalities),
+            "released_at": c.released_at.isoformat() if c.released_at else None,
+            "image": _image(c),
+        }
+        for c in cards
     ]
     out.sort(key=lambda p: not p["playable"])  # stable: playable first, newest order kept within
     return out

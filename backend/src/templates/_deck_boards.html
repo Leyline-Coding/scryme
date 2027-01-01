@@ -3,7 +3,7 @@
   <ul class="divide-y divide-edge">
     <li></li>
     {% for r in cards %}
-    <li class="py-1.5 text-sm break-inside-avoid" x-data="{ editing: false }">
+    <li class="py-1.5 text-sm break-inside-avoid">
       <div class="flex flex-wrap items-center gap-x-2 {% if not r.matched %}text-amber-500{% endif %}">
         {% if not read_only and r.matched %}
         <span class="inline-flex items-center rounded-full bg-surface-2 overflow-hidden shrink-0{% if cov.deck.commander_id == r.card_id %} opacity-50{% endif %}">
@@ -100,15 +100,15 @@
             {% endif %}
           {% endif %}
         {% endif %}
+        {# Opens the edit modal in #app-modal — outside #deck-boards, so the deck-changed
+             refresh below can't wipe the dialog while it is open. #}
         <button type="button" title="Change printing / mark as proxy"
                 class="shrink-0 text-xs text-muted hover:text-accent tap"
                 x-show="cardView === 'distinct'"
-                @click="editing = !editing"
                 hx-get="/decks/{{ cov.deck.id }}/card/{{ r.card_id }}/edit?format={{ cov.fmt or '' }}"
-                hx-target="#ed-{{ r.card_id }}" hx-swap="innerHTML"><i class="fa-solid fa-pen"></i></button>
+                hx-target="#app-modal" hx-swap="innerHTML"><i class="fa-solid fa-pen"></i></button>
         {% endif %}
       </div>
-      <div id="ed-{{ r.card_id }}" x-show="editing" x-cloak></div>
     </li>
     {% endfor %}
   </ul>

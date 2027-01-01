@@ -23,7 +23,7 @@ from src.deck_card import find_swappable_deck_card_in_collection_card
 from src.models import Card, CollectionCard, Deck, DeckCard, DeckVersion, Location
 from src.pricing import resolve_prices
 from src.printings import star_finish_overrides
-from src.stats import Bar, _bars, _color_bucket, _primary_type
+from src.stats import _TYPES, Bar, _bars, _color_bucket, _primary_type
 
 # These patterns are written so each has exactly one way to match, which is what keeps them
 # linear: no `$` anchor (in Python `$` also matches *before* a trailing newline, so a `\s*$` tail
@@ -442,6 +442,24 @@ class CardRow:
     card_ids: list[int] = field(default_factory=list)
 
 
+def group_by_type(rows: list[CardRow]) -> list[tuple[str, list[CardRow]]]:
+    """Bucket deck rows by primary card type for the grouped board view.
+
+    Buckets follow the canonical type order the stats charts use (`src.stats._TYPES`); rows with
+    no known type — including unmatched lines that resolved to no card at all — land in "Other",
+    last. Rows keep the order they arrive in within a bucket, so callers sort the board first
+    and group second.
+    """
+    buckets: dict[str, list[CardRow]] = {}
+    for row in rows:
+        label = _primary_type(row.scryfall_card.type_line if row.scryfall_card else None)
+        buckets.setdefault(label, []).append(row)
+    order = [t for t in _TYPES if t in buckets]
+    if "Other" in buckets:
+        order.append("Other")
+    return [(label, buckets[label]) for label in order]
+
+
 async def _legalities_by_oracle(session: AsyncSession, oracles: set) -> dict:
     """Legalities per oracle id, taken from a *playable* printing.
 
@@ -587,6 +605,11 @@ class DeckCoverage:
     side: list[CardRow] = field(default_factory=list)
     main_combined: list[CardRow] = field(default_factory=list)
     side_combined: list[CardRow] = field(default_factory=list)
+    # Mainboard rows grouped by primary card type — ordered (label, rows) pairs from
+    # group_by_type — for the boards' "Group by type" view. The deck view route fills these
+    # after sorting, so each group keeps the chosen sort order within itself.
+    main_grouped: list[tuple[str, list[CardRow]]] = field(default_factory=list)
+    main_grouped_combined: list[tuple[str, list[CardRow]]] = field(default_factory=list)
     # Statistics for deck coverage
     total_owned: int = 0
     pct_own: float = 0.0

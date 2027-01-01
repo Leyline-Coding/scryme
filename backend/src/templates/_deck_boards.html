@@ -181,6 +181,28 @@
   </div>
 {% endmacro %}
 
+{# Grouped board: one section per card type — a label + total-quantity header, then that type's
+   list rows or grid cells. The mainboard's "Group by type" view uses this in both layouts;
+   `break-inside-avoid` keeps a group whole in the list view's multi-column flow. #}
+{% macro grouped(groups, kind) %}
+  {% for label, group_rows in groups %}
+  <section class="break-inside-avoid mb-4 last:mb-0">
+    <div class="flex items-center gap-2 mb-1.5">
+      <h3 class="text-sm font-semibold text-muted uppercase tracking-wide">{{ label }}</h3>
+      <span class="text-xs text-muted tabular-nums">({{ group_rows | map(attribute='quantity') | sum }})</span>
+      {% if kind == 'grid' %}
+      <div class="flex-1 border-t border-edge" aria-hidden="true"></div>
+      {% endif %}
+    </div>
+    {% if kind == 'list' %}
+    {{ rows(group_rows) }}
+    {% else %}
+    {{ grid(group_rows) }}
+    {% endif %}
+  </section>
+  {% endfor %}
+{% endmacro %}
+
 
 <div x-data='{
   preferredLang: {{prefs.lang | tojson | forceescape}}, 
@@ -189,9 +211,11 @@
   attribute_view: localStorage.getItem("scryme_deck_attribute_view") || "coverage",
   deckSortBy: localStorage.getItem("scryme_deck_sort_by") || "name",
   layout: localStorage.getItem("scryme_deck_layout") || "rows",
+  groupBy: localStorage.getItem("scryme_deck_group") || "none",
   setView(v) { this.view = v; localStorage.setItem("scryme_deck_view", v); },
   setCardView(v) { this.cardView = v; localStorage.setItem("scryme_deck_card_view", v); },
   setLayout(l) { this.layout = l; localStorage.setItem("scryme_deck_layout", l); },
+  setGroupBy(g) { this.groupBy = g; localStorage.setItem("scryme_deck_group", g); },
   setDeckSortBy(a) { this.deckSortBy = a; localStorage.setItem("scryme_deck_sort_by", a); },
   setDeckAttributeView(a) { this.attribute_view = a; localStorage.setItem("scryme_deck_attribute_view", a); },
   grid_elements: JSON.parse(localStorage.getItem("search_grid_elements")) || {
@@ -276,6 +300,16 @@
       <button type="button" @click="setCardView('combined')"
               :class="cardView === 'combined' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
               class="rounded px-2 py-0.5 text-xs">Combined</button>
+    </div>
+
+    <div class="flex items-center gap-1" title="Group the mainboard into sections by card type">
+      <span class="text-xs text-muted mr-1">Group:</span>
+      <button type="button" @click="setGroupBy('none')"
+              :class="groupBy === 'none' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Off</button>
+      <button type="button" @click="setGroupBy('type')"
+              :class="groupBy === 'type' ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted hover:text-fg'"
+              class="rounded px-2 py-0.5 text-xs">Type</button>
     </div>
 
     {% if cov.side %}
@@ -468,11 +502,18 @@
     {% endif %}
     
     {# Full-width mainboard: flow the (often long) list into columns on wide screens so it doesn't
-        become one endless narrow column. Beside a sideboard it stays single-column. #}
-    <div x-show="view === 'list' && cardView === 'distinct'" :class="layout === 'rows' || {{ 'true' if not cov.side else 'false' }} ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''">{{ rows(cov.main) }}</div>
-    <div x-show="view === 'grid' && cardView === 'distinct'" x-cloak>{{ grid(cov.main) }}</div>
-    <div x-show="view === 'list' && cardView === 'combined'" x-cloak :class="layout === 'rows' || {{ 'true' if not cov.side else 'false' }} ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''">{{ rows(cov.main_combined) }}</div>
-    <div x-show="view === 'grid' && cardView === 'combined'" x-cloak>{{ grid(cov.main_combined) }}</div>
+        become one endless narrow column. Beside a sideboard it stays single-column. The grouped
+        variants (Group: Type) bucket the same rows by card type — each group keeps the board's
+        sort order within itself and stays whole in the multi-column flow (break-inside-avoid). #}
+    {% set list_columns = "layout === 'rows' || " ~ ('true' if not cov.side else 'false') ~ " ? 'lg:columns-2 xl:columns-3 [column-gap:2rem]' : ''" %}
+    <div x-show="view === 'list' && cardView === 'distinct' && groupBy === 'none'" :class="{{ list_columns }}">{{ rows(cov.main) }}</div>
+    <div x-show="view === 'grid' && cardView === 'distinct' && groupBy === 'none'" x-cloak>{{ grid(cov.main) }}</div>
+    <div x-show="view === 'list' && cardView === 'combined' && groupBy === 'none'" x-cloak :class="{{ list_columns }}">{{ rows(cov.main_combined) }}</div>
+    <div x-show="view === 'grid' && cardView === 'combined' && groupBy === 'none'" x-cloak>{{ grid(cov.main_combined) }}</div>
+    <div x-show="view === 'list' && cardView === 'distinct' && groupBy === 'type'" x-cloak :class="{{ list_columns }}">{{ grouped(cov.main_grouped, 'list') }}</div>
+    <div x-show="view === 'grid' && cardView === 'distinct' && groupBy === 'type'" x-cloak>{{ grouped(cov.main_grouped, 'grid') }}</div>
+    <div x-show="view === 'list' && cardView === 'combined' && groupBy === 'type'" x-cloak :class="{{ list_columns }}">{{ grouped(cov.main_grouped_combined, 'list') }}</div>
+    <div x-show="view === 'grid' && cardView === 'combined' && groupBy === 'type'" x-cloak>{{ grouped(cov.main_grouped_combined, 'grid') }}</div>
   </section>
   {% if cov.side %}
   <section class="rounded-xl bg-surface ring-1 ring-edge p-4">

@@ -53,6 +53,7 @@ from src.decks import (
     deck_printings,
     deck_stats,
     deconstruct_deck,
+    group_by_type,
     match_deck_cards_in_deck_collection_cards,
     min_construction_cost,
     move_qty_from_existing_stack,
@@ -393,6 +394,11 @@ async def view_deck(
         coverage.side.sort(key=lambda x: x.name.lower(), reverse=(sort_dir == "desc"))
         coverage.main_combined.sort(key=lambda x: x.name.lower(), reverse=(sort_dir == "desc"))
         coverage.side_combined.sort(key=lambda x: x.name.lower(), reverse=(sort_dir == "desc"))
+
+    # Grouped-by-type variants of the mainboard for the boards' "Group by type" view. Grouping
+    # runs after sorting so each type group keeps the chosen order within itself.
+    coverage.main_grouped = group_by_type(coverage.main)
+    coverage.main_grouped_combined = group_by_type(coverage.main_combined)
 
     # Check if this is an HTMX request for just the deck boards partial
     is_htmx = request.headers.get("HX-Request") == "true" and not live

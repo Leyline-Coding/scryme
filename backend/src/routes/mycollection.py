@@ -19,7 +19,7 @@ from src.collection_edit import color_identity_group
 from src.config import get_settings
 from src.currency import get_currency, info, unit_price
 from src.db import get_session
-from src.decks import all_decks, cheapest_by_oracle, min_cost_by_boards
+from src.decks import all_decks, cheapest_by_oracle, deck_summaries, min_cost_by_boards
 from src.locations import (
     find_or_create_grouped_locations,
     get_location_summaries_remapped,
@@ -205,13 +205,9 @@ async def collection(
             ctx["boxes"].sort(key=lambda x: x.name, reverse=(sort_dir == "desc"))
 
         ctx["decks"] = await all_decks(session)
-        ctx["deck_sizes"] = {
-            d.id: {
-                board: sum(c.quantity for c in d.cards if c.board == board)
-                for board in ['main','side']
-            }
-            for d in ctx["decks"]
-        }
+        # The deck rows report the same owned-vs-constructed figures as the decks' own pages —
+        # one batched pass over every deck on the page, so the two pages cannot disagree.
+        ctx["summaries"] = await deck_summaries(session, ctx["decks"], currency, source)
 
         # The deck rows here price the cards *filed* in each deck location; the minimum
         # construction cost is a deck-list property and rides beside that value in the

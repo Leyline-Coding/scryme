@@ -93,54 +93,32 @@
 
     {# Coverage summary #}
     <section class="md:col-span-5 rounded-xl bg-surface ring-1 ring-edge p-4">
+      {# Compact summary: one stat + an info tooltip carrying both the owned and constructed
+         figures plus the missing detail — the same stat and tooltip the deck rows on
+         /collection/locations show (reusables/deck_coverage.html). The wishlist button lives in
+         the button row; the "to complete" cost rides in the deck-value tooltip. The whole stat
+         block is the hover target, like the deck-value block opposite. #}
       <div class="flex flex-row items-end justify-between gap-3 mb-2">
-        <div>
-          <div class="text-2xl font-bold">
-            {% if cov.pct_own == 0 %}
-            {{ cov.pct_own }}% owned
-            {% elif cov.pct_in_deck >= 100 %}
-            {{ cov.pct_in_deck }}% constructed
+        <div class="group relative">
+          <div class="text-2xl font-bold">{{ deck_coverage.stat(cov) }}</div>
+          <div class="text-xs text-muted">
+            {% if cov.total_in_deck == 0 %}
+            {{ cov.total_owned }} of {{ cov.total_needed }} cards owned
             {% else %}
-            {{ cov.pct_own }}% owned, {{ cov.pct_in_deck }}% constructed
+            {{ cov.total_in_deck }} of {{ cov.total_needed }} cards in deck
             {% endif %}
+            <span class="inline-block">
+              <i class="fa-solid fa-circle-info"></i>
+              {% call tooltip.render(align="left", width="w-80") %}
+              {{ deck_coverage.tooltip_body(cov) }}
+              {% endcall %}
+            </span>
           </div>
-          <div class="text-xs text-muted">{{ cov.total_owned }} of {{ cov.total_needed }} cards owned, {{ cov.total_in_deck }} in deck</div>
-          {% if cov.missing_count %}
-          <div class="text-amber-500 font-medium md:hidden text-xs">{{ cov.missing_count }} missing
-            <span class="text-muted">({{ cov.unique_missing }} distinct)</span>
-          </div>
-          {% endif %}
-        </div>
-        <div class="text-center hidden md:block">
-          {% if cov.missing_count %}
-          <div class="text-amber-500 font-medium">{{ cov.missing_count }} missing
-            <span class="text-muted">({{ cov.unique_missing }} distinct)</span>
-          </div>
-          {% if not read_only and cov.unique_missing > cov.unmatched %}
-          <form method="post" action="/decks/{{ cov.deck.id }}/wishlist" class="mt-1">
-            <button type="submit" class="text-xs rounded-full bg-surface-2 border border-edge hover:border-accent  px-2 py-1">
-              ☆ Add missing to wishlist
-            </button>
-          </form>
-          {% endif %}
-          {% else %}
-          <div class="text-emerald-500 font-medium">Complete — you own everything</div>
-          {% endif %}
         </div>
         <div class="text-right text-sm group relative">
           <div class="text-xs text-muted">Deck value ({{ currency }}) <i class="fa-solid fa-circle-info"></i></div>
           <div class="text-2xl font-bold">{{ stats.total_value | currency_filter(currency) }}</div>
-          {% if cov.missing_count %}
-          {% if cov.missing_cost %}<div class="text-muted text-xs">≈ {{ cov.missing_cost | currency_filter(currency) }} to complete</div>{% endif %}
-          {% endif %}
-          {% if cov.missing_count and not read_only and cov.unique_missing > cov.unmatched %}
-          <form method="post" action="/decks/{{ cov.deck.id }}/wishlist" class="mt-1 md:hidden">
-            <button type="submit" class="text-xs rounded-full bg-surface-2 hover:bg-surface-3 px-2 py-1">
-              ☆ Add missing to wishlist
-            </button>
-          </form>
-          {% endif %}
-          {{ deck_value.hover(stats.total_value, min_cost, currency) }}
+          {{ deck_value.hover(stats.total_value, min_cost, currency, missing_cost=cov.missing_cost) }}
         </div>
       </div>
       <div class="mb-2">
@@ -208,6 +186,13 @@
             on_change_callback='document.getElementById("deconstruct-deck").submit()',
             label_style="rounded-full bg-surface-2 border border-edge hover:border-accent px-1.5 py-1 max-w-[10rem] overflow_hidden whitespace-nowrap"
           ) }}
+        </form>
+        {% endif %}
+        {% if cov.missing_count and cov.unique_missing > cov.unmatched %}
+        <form method="post" action="/decks/{{ cov.deck.id }}/wishlist">
+          <button type="submit" class="rounded-full bg-surface-2 border border-edge hover:border-accent px-2.5 py-1">
+            ☆ Add missing to wishlist
+          </button>
         </form>
         {% endif %}
       </div>
@@ -343,7 +328,7 @@
 
   <div id="deck-playtest-slot">
   {% if cov.main %}
-  <div class="mt-6">{% include "_goldfish.html" %}</div>
+  <div class="mt-6 mb-6">{% include "_goldfish.html" %}</div>
   {% endif %}
   </div>
 

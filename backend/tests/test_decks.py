@@ -263,6 +263,24 @@ async def test_deck_printings_lists_playable_first(session):
     assert prints[-1]["playable"] is False
 
 
+@pytest.mark.asyncio
+async def test_deck_printings_carry_picker_fields(session):
+    """The printing picker (reusables/printing_picker.html) serializes these dicts as-is, so they
+    must carry the art, name and release date the grid shows — not just the set identity."""
+    from src.decks import deck_printings
+    oracle, cards = await _seed_signet(session)
+    # Rebind (not mutate) so SQLAlchemy sees the change and the image survives a refresh.
+    cards["CMM"].raw = {**cards["CMM"].raw, "image_uris": {"normal": "https://img.test/cmm.jpg"}}
+    await session.commit()
+    prints = await deck_printings(session, uuid.UUID(oracle))
+    playable = next(p for p in prints if p["playable"])
+    assert playable["name"] == "Boros Signet"
+    assert playable["released_at"] == "2022-01-01"
+    assert playable["image"] == "https://img.test/cmm.jpg"
+    # Rarity tints the Keyrune set symbol the template pre-renders for each tile.
+    assert playable["rarity"] == "common"
+
+
 def test_normalize_language():
     from src.decks import normalize_language
     assert normalize_language("JA") == "ja"
@@ -322,6 +340,65 @@ async def test_deck_routes_and_delete(client, session):
 
     await client.post(f"/decks/{deck_id}/delete", follow_redirects=True)
     assert await session.scalar(select(func.count()).select_from(Deck)) == 0
+
+
+@pytest.mark.asyncio
+async def test_summary_header_is_a_single_stat_with_a_tooltip(client, session):
+    """The header compacts to one stat + an info tooltip: ownership outside, both figures and the
+    missing detail inside; the to-complete cost rides in the deck-value tooltip."""
+    await _seed_cards(session)          # own 1 Bolt (LEA); no Forest
+    await client.post("/decks", data={"name": "Burn", "decklist": "4 Lightning Bolt\n20 Forest"},
+                      follow_redirects=True)
+    deck_id = await session.scalar(select(Deck.id))
+    page = (await client.get(f"/decks/{deck_id}")).text
+
+    # Nothing is filed in the deck yet: the stat leads with ownership.
+    assert "4% owned" in page
+    assert "1 of 24 cards owned" in page
+
+    # The tooltip carries BOTH figures plus the missing detail.
+    assert "Deck coverage" in page
+    assert "1 of 24 · 4%" in page       # Owned
+    assert "0 of 24 · 0%" in page       # In deck
+    assert "23 missing" in page and "(2 distinct)" in page
+
+    # The completion cost is folded into the deck-value tooltip, not the summary.
+    assert "To complete the deck" in page
+
+    # The wishlist button sits in the button row, styled like the deconstruct button — once.
+    assert page.count(f'action="/decks/{deck_id}/wishlist"') == 1
+    assert ('<button type="submit" class="rounded-full bg-surface-2 border border-edge '
+            'hover:border-accent px-2.5 py-1">') in page
+
+
+@pytest.mark.asyncio
+async def test_summary_header_switches_to_constructed_once_filed(client, session):
+    """With cards filed in the deck the stat leads with construction; the tooltip shows both."""
+    await _seed_cards(session)
+    await client.post("/decks", data={"name": "Burn", "decklist": "4 Lightning Bolt\n20 Forest"},
+                      follow_redirects=True)
+    deck_id = await session.scalar(select(Deck.id))
+    # File the owned Bolt into the deck.
+    assert (await client.post(f"/decks/{deck_id}/checkout", data={"mainboard": "true"})
+            ).status_code == 303
+    page = (await client.get(f"/decks/{deck_id}")).text
+
+    assert "4% constructed" in page
+    assert "1 of 24 cards in deck" in page
+    assert "1 of 24 · 4%" in page       # Owned — still in the tooltip...
+    assert "0 of 24 · 0%" not in page   # ...but the in-deck figure moved with it
+    assert "Deconstruct deck to ..." in page   # the deconstruct button appears once filed
+
+
+@pytest.mark.asyncio
+async def test_summary_wishlist_button_hidden_when_read_only(client, session, monkeypatch):
+    await _seed_cards(session)
+    await client.post("/decks", data={"name": "Burn", "decklist": "4 Lightning Bolt"},
+                      follow_redirects=True)
+    deck_id = await session.scalar(select(Deck.id))
+    monkeypatch.setattr(get_settings(), "read_only", True)
+    page = (await client.get(f"/decks/{deck_id}")).text
+    assert f'/decks/{deck_id}/wishlist' not in page
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,47 @@
+# Re-runs a "Desktop release" build job that GitHub cancelled because no runner
+# ever picked it up (the job is annotated "not acquired by Runner"). It retries
+# up to three times, waiting longer before each attempt.
+name: Retry unassigned desktop build
+on:
+  workflow_run:
+    workflows: ["Desktop release"]
+    types: [completed]
+permissions: {}
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      actions: write
+      checks: read
+    steps:
+    - name: Re-run the job that never got a runner
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ github.event.workflow_run.id }}
+      run: |
+       set -euo pipefail
+       shopt -s inherit_errexit
+       api="repos/$GITHUB_REPOSITORY"
+       run="$api/actions/runs/$RUN_ID"
+       unassigned() {
+        local ids id notes
+        ids="$(gh api "$run/jobs?filter=latest&per_page=100" --jq '.jobs[] | select(.conclusion == "cancelled") | .id')"
+        for id in $ids; do
+         notes="$(gh api "$api/check-runs/$id/annotations" --jq '.[].message')"
+         if [[ "$notes" == *"not acquired by Runner"* ]]; then echo "$id"; return; fi
+        done
+       }
+       for delay in 5 15 30; do
+        job="$(unassigned)"
+        if [ -z "$job" ]; then exit 0; fi
+        sleep "${delay}m"
+        attempt="$(gh api "$run" --jq .run_attempt)"
+        gh api -X POST "$api/actions/jobs/$job/rerun"
+        until [ "$(gh api "$run" --jq '"\(.run_attempt) \(.status)"')" = "$((attempt + 1)) completed" ]; do sleep 30; done
+       done
+       if [ -n "$(unassigned)" ]; then
+        echo "::error::Still no runner after 3 re-runs."
+        exit 1
+       fi

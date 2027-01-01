@@ -7,8 +7,9 @@ which cards moved the most, and reports your acquisition profit/loss.
   current market value: total **cost basis**, current **market value**, and the **unrealized
   profit/loss** (dollars and percentage), plus your biggest winners and losers.
 - **Collection value over time** — a bar per snapshot, with the current value highlighted.
-- **Biggest movers** — the top gainers and losers between the two most recent snapshots, each with
-  the old → new price, the dollar change, and the percentage, linking to the card page.
+- **Biggest movers** — the top gainers and losers over a selectable comparison range (24h, 7d,
+  30d, 90d, 6mo, 1y, 5y, 10y), each with the old → new price, the dollar change, and the
+  percentage, linking to the card page.
 
 ## Acquisition profit/loss
 
@@ -35,8 +36,13 @@ You can also capture one manually:
 python -m src.cli snapshot-prices
 ```
 
-Two snapshots are needed before movers appear, so the page fills in over time. On the read-only
-public demo the scheduled refresh is disabled, so snapshots don't accumulate there.
+Movers compare the newest snapshot against the one **closest to the end of the selected range** —
+snapshots are captured at most daily, so an exact date match is the exception. A baseline is
+accepted when it sits within **half the range** of the target date (the tolerance scales with the
+range's size); otherwise the page names the closest snapshot and suggests picking another range.
+With only one snapshot captured there is nothing to compare yet, and the page says movers appear
+after the next price refresh. On the read-only public demo the scheduled refresh is disabled, so
+snapshots don't accumulate there.
 
 ## Per-card price history
 

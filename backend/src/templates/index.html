@@ -208,6 +208,8 @@
         <p class="text-xs text-muted mb-1">
           {% if digest and digest.baseline_at %}
           Changes since {{ digest.baseline_at.strftime('%b %d').replace(' 0', ' ') }}
+          {% elif digest and digest.latest_at %}
+          First snapshot on {{ digest.latest_at.strftime('%b %d').replace(' 0', ' ') }} — movers appear after the next price refresh
           {% else %}
           No price snapshots yet
           {% endif %}
@@ -220,9 +222,13 @@
         x-data="{url: '/collection/stats'}"
         @click="window.location.href = url">
         <p class="font-bold flex text-xs justify-end gap-2">
+          {% if digest.baseline_at %}
           {% if digest.delta >= 0 %}<span class="text-emerald-600">▲ + {{ (digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>
           {% else %}<span class="text-rose-600">▼ − {{ (-digest.delta*cur.usd_to_cur_rate) | currency_filter(currency) }}</span>{% endif %}
           <span class="font-normal text-muted">({{ '{:+.1f}'.format(digest.pct) }}%)</span>
+          {% else %}
+          <span class="font-normal text-muted">Two snapshots are needed to show movers — check back after the next price refresh.</span>
+          {% endif %}
         </p>
         <p class="text-2xl font-bold">
           {{ (digest.end_value*cur.usd_to_cur_rate) | currency_filter(currency) }}
@@ -233,7 +239,8 @@
       </div>
     </div>
     
-    {% if digest and digest.available and digest.gainers and digest.losers %}
+    {% if digest and digest.available %}
+    {% if digest.gainers or digest.losers %}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
       <div class="bg-gradient-to-br from-emerald-900/10 to-emerald-500/10 rounded-lg p-4 border border-emerald-100/50">
         <h3 class="text-sm font-semibold text-emerald-600 mb-3 flex items-center gap-1 uppercase">
@@ -285,8 +292,13 @@
         </ul>
       </div>
     </div>
+    {% else %}
+    <p class="mt-3 text-sm text-muted">
+      No price changes since {{ digest.baseline_at.strftime('%b %d').replace(' 0', ' ') }}.
+    </p>
+    {% endif %}
+    {% endif %}
   </div>
-  {% endif %}
 
   {% else %}
   {# Empty collection: prompt the first upload (wired up in Phase 3). #}

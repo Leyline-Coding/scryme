@@ -405,6 +405,11 @@ async def view_deck(
         "read_only": get_settings().read_only,
         "fx_rate": rate(currency) or 1.0,
          "prefs": _display_prefs(request),
+        # The boards' bulk bar deconstructs to a chosen place, so its location picker needs
+        # the grouped locations in the partial render too, not only on the full page.
+        "grouped_locations": await find_or_create_grouped_locations(
+          session, binders=True, boxes=True, decks=False
+        ),
     }
 
     if is_htmx:
@@ -428,9 +433,6 @@ async def view_deck(
             "share_new": await just_minted_token(session, DECK, deck.id, shared),
             "ai_ready": (await get_config(session)).ready,
             "locations": locations,
-            "grouped_locations": await find_or_create_grouped_locations(
-              session, binders=True, boxes=True, decks=False
-            ),
             **ctx
         },
     )
@@ -616,6 +618,85 @@ async def change_deck_card_qty(
         deck = await session.get(Deck, deck_id)
         if deck is not None:
             await sync_quantity(session, deck, dc, applied)
+    return _deck_changed()
+
+
+async def _drop_deck_card(session: AsyncSession, deck: Deck, dc: DeckCard) -> None:
+    """Drop one deck line entirely — the same effect as decrementing its quantity to zero
+    (change_deck_card_qty): the line is deleted and any collection copies filed inside the deck
+    are moved back to unfiled, largest stacks first."""
+    quantity = dc.quantity
+    if dc.scryfall_id:
+        location = (
+            await session.scalars(
+                select(Location).where(Location.type == "deck", Location.foreign_id == deck.id)
+            )
+        ).first()
+        matches = await match_deck_cards_in_deck_collection_cards(
+            session, source_cards=[dc], source_location=location.id if location else None
+        )
+        for collection_card in sorted(
+            matches[dc.get_unique_stack_key()], key=lambda c: c.quantity, reverse=True
+        ):
+            if collection_card.quantity <= 0:
+                continue
+            await move_qty_from_existing_stack(
+                session, collection_card=collection_card,
+                quantity=collection_card.quantity, new_location_id=None,
+            )
+    await session.delete(dc)
+    await session.commit()
+    # Mirror the removal into the collection for an owned deck. The deleted dc is still usable
+    # afterwards: the session does not expire objects on commit (src/db.py).
+    if quantity:
+        await sync_quantity(session, deck, dc, -quantity)
+
+
+@router.post("/decks/{deck_id}/bulk")
+async def bulk_deck_action(
+    deck_id: int,
+    action: str = Form(...),
+    deck_card_ids: list[int] = Form(...),
+    location_id: str = Form(""),
+    board: str = Form(""),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Apply one bulk action to the checked deck lines (the boards' bulk bar).
+
+    construct/deconstruct run the page-level routines over the selection only; drop removes the
+    lines (filing their deck copies back to unfiled, like decrementing each to zero); move
+    re-boards them; match quickswaps each line to a swappable printing in the collection.
+    """
+    _guard_writable()
+    deck = await session.get(Deck, deck_id)
+    if deck is None:
+        raise HTTPException(status_code=404, detail=_DECK_NOT_FOUND)
+
+    ids = set(deck_card_ids)
+    selected = [dc for dc in deck.cards if dc.id in ids]
+
+    if action == "construct":
+        await checkout_deck(session, deck, mainboard=True, sideboard=True, only_ids=ids)
+    elif action == "deconstruct":
+        await deconstruct_deck(
+            session, deck, location=int(location_id) if location_id else None, only_ids=ids
+        )
+    elif action == "drop":
+        for dc in selected:
+            if dc.id == deck.commander_id:
+                continue  # the commander line stays, like its disabled qty buttons
+            await _drop_deck_card(session, deck, dc)
+    elif action == "move":
+        if board not in ("main", "side"):
+            raise HTTPException(status_code=400, detail="Unknown board.")
+        for dc in selected:
+            dc.board = board
+        await session.commit()
+    elif action == "match":
+        for dc in selected:
+            await quickswap_deck_card(session, dc)
+    else:
+        raise HTTPException(status_code=400, detail="Unknown bulk action.")
     return _deck_changed()
 
 

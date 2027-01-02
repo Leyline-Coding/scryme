@@ -263,6 +263,24 @@ async def test_deck_printings_lists_playable_first(session):
     assert prints[-1]["playable"] is False
 
 
+@pytest.mark.asyncio
+async def test_deck_printings_carry_picker_fields(session):
+    """The printing picker (reusables/printing_picker.html) serializes these dicts as-is, so they
+    must carry the art, name and release date the grid shows — not just the set identity."""
+    from src.decks import deck_printings
+    oracle, cards = await _seed_signet(session)
+    # Rebind (not mutate) so SQLAlchemy sees the change and the image survives a refresh.
+    cards["CMM"].raw = {**cards["CMM"].raw, "image_uris": {"normal": "https://img.test/cmm.jpg"}}
+    await session.commit()
+    prints = await deck_printings(session, uuid.UUID(oracle))
+    playable = next(p for p in prints if p["playable"])
+    assert playable["name"] == "Boros Signet"
+    assert playable["released_at"] == "2022-01-01"
+    assert playable["image"] == "https://img.test/cmm.jpg"
+    # Rarity tints the Keyrune set symbol the template pre-renders for each tile.
+    assert playable["rarity"] == "common"
+
+
 def test_normalize_language():
     from src.decks import normalize_language
     assert normalize_language("JA") == "ja"

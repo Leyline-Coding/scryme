@@ -437,6 +437,9 @@ class CardRow:
     finish: str = "normal"          # normal | foil | etched — drives this line's price
     # List of all sibling scryfall cards in a combined stack (for combined coverage olny)
     sibling_scryfall_cards: list[Card] | None = None
+    # Every deck_card id this row stands for: one for a distinct row, all of them for a
+    # combined row. Bulk selection keys off this (the row is rendered twice, list + grid).
+    card_ids: list[int] = field(default_factory=list)
 
 
 async def _legalities_by_oracle(session: AsyncSession, oracles: set) -> dict:
@@ -500,21 +503,33 @@ async def apply_deck_card_edit(
 
 
 async def deck_printings(session: AsyncSession, oracle_id) -> list[dict]:
-    """Every printing of a card, newest first with playable printings ahead of variants."""
-    rows = (
+    """Every printing of a card, newest first with playable printings ahead of variants.
+
+    Each dict carries what the printing picker (``templates/reusables/printing_picker.html``)
+    shows: ``scryfall_id``, ``set_code``, ``set_name``, ``collector_number``, ``playable``, plus
+    ``name``, ``rarity`` (tints the Keyrune set symbol), ``released_at`` (ISO date) and
+    ``image`` (cached path when the image is on disk, else the Scryfall CDN URL, else empty).
+    """
+    # Late import: src.card -> src.llm -> src.llm_card_analysis -> src.decks, so a module-level
+    # import here would close the circle. By call time every module is loaded.
+    from src.card import _image
+
+    cards = (
         await session.execute(
-            select(
-                Card.scryfall_id, Card.set_code, Card.set_name,
-                Card.collector_number, Card.legalities, Card.released_at,
-            )
+            select(Card)
             .where(Card.oracle_id == oracle_id)
             .order_by(Card.released_at.desc().nulls_last())
         )
-    ).all()
+    ).scalars().all()
     out = [
-        {"scryfall_id": str(sid), "set_code": sc, "set_name": sn,
-         "collector_number": cn, "playable": _is_playable(leg)}
-        for sid, sc, sn, cn, leg, _rel in rows
+        {
+            "scryfall_id": str(c.scryfall_id), "set_code": c.set_code, "set_name": c.set_name,
+            "name": c.name, "rarity": c.rarity, "collector_number": c.collector_number,
+            "playable": _is_playable(c.legalities),
+            "released_at": c.released_at.isoformat() if c.released_at else None,
+            "image": _image(c),
+        }
+        for c in cards
     ]
     out.sort(key=lambda p: not p["playable"])  # stable: playable first, newest order kept within
     return out
@@ -774,6 +789,7 @@ async def deck_coverage(
             special=c.special,
             language=c.language,
             finish=c.finish,
+            card_ids=[c.id],
         )
         (cov.main if c.board == "main" else cov.side).append(row)
         cov.total_needed += c.quantity
@@ -795,6 +811,8 @@ async def deck_coverage(
         for rows_to_be_combined in name_groups.values():
             # Create a combined card row from the first card in the group
             result_store.append(copy.deepcopy(rows_to_be_combined[0]))
+            # The combined row stands for every line in the group (bulk selection).
+            result_store[-1].card_ids = [row.card_id for row in rows_to_be_combined]
 
             # Handle stack coverage for combined cards - if any card in the group has no
             # stack_coverage (None),
@@ -1392,7 +1410,8 @@ async def match_deck_cards_in_collection_cards(
 
 
 async def checkout_deck(
-    session: AsyncSession, deck: Deck, mainboard: bool = True, sideboard: bool = False
+    session: AsyncSession, deck: Deck, mainboard: bool = True, sideboard: bool = False,
+    only_ids: set[int] | None = None,
 ) -> bool:
     """ Move cards in the collection (other than decks) to this deck's location.
     deck_card are filed by multiple matching collection_card if necessary
@@ -1403,6 +1422,8 @@ async def checkout_deck(
        and try next stack if available
     3. If there are exactly matching card stack quanities in collection simply move them and stop
     4. If there are more cards than needed (quantity), splitting by quantity and then move them
+
+    ``only_ids`` restricts the run to the given deck_card ids (bulk construction); None means all.
     """
     await session.refresh(deck, ["location"])
 
@@ -1412,6 +1433,8 @@ async def checkout_deck(
         deck_cards += [c for c in deck.cards if c.board == "main"]
     if sideboard:
         deck_cards += [c for c in deck.cards if c.board == "side"]
+    if only_ids is not None:
+        deck_cards = [c for c in deck_cards if c.id in only_ids]
 
     unreserved_matching_stacks = await match_deck_cards_in_unreserved_collection_cards(
         session, deck_cards
@@ -1423,6 +1446,8 @@ async def checkout_deck(
     # For each card to checkout:
     for deck_card in deck_cards:
 
+        if deck_card.scryfall_id is None:
+            continue  # unmatched lines have no printing to construct from
         unique_stack_key = deck_card.get_unique_stack_key()
         available_cards = sum([c.quantity for c in unreserved_matching_stacks[unique_stack_key]])
         existing_cards = sum([c.quantity for c in deck_matching_stacks[unique_stack_key]])
@@ -1456,11 +1481,19 @@ async def checkout_deck(
     return True
 
 
-async def deconstruct_deck(session: AsyncSession, deck: Deck, location: int | None = None) -> bool:
-    """ Move cards in a deck to the specified location. """
+async def deconstruct_deck(
+    session: AsyncSession, deck: Deck, location: int | None = None,
+    only_ids: set[int] | None = None,
+) -> bool:
+    """ Move cards in a deck to the specified location.
+
+    ``only_ids`` restricts the run to the given deck_card ids (bulk deconstruction); None means all.
+    """
 
     # For each deck card, find all matching collection cards and move them to the location
     for deck_card in deck.cards:
+        if only_ids is not None and deck_card.id not in only_ids:
+            continue
         if deck_card.scryfall_id is not None:
             # Find all collection cards that match this scryfall_id (regardless of their current
             # location)

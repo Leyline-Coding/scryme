@@ -1,0 +1,156 @@
+{# The printing picker: the scanner's "choose the printing" image grid, made reusable.
+
+   Two macros:
+
+   * ``grid`` renders the image grid itself and is data-driven: ``items`` names an Alpine array
+     in scope — injected server-side or filled by a fetch, as on /scan — and ``handler`` names
+     the Alpine method each card button calls with its own element. The element carries
+     ``data-sid`` (the printing's scryfall id) and ``data-label`` (the HTML the trigger should
+     show for it, when the caller's dicts have a ``label`` key), so handlers read values from
+     attributes instead of having them interpolated into code. When ``current`` names an Alpine
+     expression holding the chosen printing's id, that printing is marked with a thick accent
+     border and a raised background — but only when a selection has actually been made.
+   * ``render`` is the self-contained widget: a trigger button showing the current printing, a
+     hidden form field, a search field that sifts the grid by set name / set code / collector
+     number, and the grid dialog — which reuses ``reusables/modal.html`` (bottom sheet on
+     mobile, centred card on md and up) so the picker converges on the app's shared dialog
+     chrome. Choosing writes the field and runs ``on_change_callback`` — the same contract as
+     forms/select_field.html — so it drops into the HTMX form flows on /card/x and in the
+     deck-card editor without new plumbing. The search query resets whenever the dialog
+     closes, so reopening always shows the full grid.
+
+   The payload is serialised server-side in ``render``, which pre-computes each printing's
+   ``symbol``: the Keyrune set symbol (tooltip included) from ``symbols.set_symbol`` — the
+   same global the /search grid cards use. Tiles inject the finished markup with ``x-html``;
+   the icon's class formula, tint and escaping live in exactly one place.
+
+   Printing dicts need ``scryfall_id``, ``set_code``, ``set_name`` and ``collector_number``;
+   ``image``, ``name``, ``rarity``, ``released_at``, ``playable`` and ``label`` are optional.
+   ``rarity`` only tints the set symbol the way /search does. #}
+
+{% macro grid(items, handler='choose', current='') %}
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+  <template x-for="p in {{ items }}" :key="p.scryfall_id">
+    {% if current %}
+    {# Every tile reserves a 2px border so selecting one never shifts its box; only the border
+       colour and background change. The selected printing gets the thick accent border. #}
+    <button type="button" :data-sid="p.scryfall_id" :data-label="p.label || ''"
+            @click="{{ handler }}($el)"
+            class="rounded-lg border-2 p-2 text-left"
+            :class="{{ current }} === p.scryfall_id
+              ? 'border-accent bg-surface-3'
+              : 'border-edge bg-surface hover:border-accent'">
+    {% else %}
+    <button type="button" :data-sid="p.scryfall_id" :data-label="p.label || ''"
+            @click="{{ handler }}($el)"
+            class="rounded-lg bg-surface ring-1 ring-edge p-2 text-left hover:ring-accent">
+    {% endif %}
+      <template x-if="p.image">
+        <img :src="p.image" :alt="p.name || p.set_name || ''" loading="lazy" class="w-full rounded">
+      </template>
+      {# Info lines mirror the /search grid card (reusables/_result_card.html): name on the
+         left, set symbol on the right. The symbol is Keyrune font markup rendered by
+         symbols.set_symbol, which the payload pre-computes server-side (see render) so the
+         tile never re-implements the class formula. #}
+      <div class="py-1 text-xs text-fg flex flex-1 items-center gap-x-1">
+        <span class="truncate" x-text="p.set_name" x-bind:title="p.set_name"></span>
+        <span class="ml-auto whitespace-nowrap" x-html="p.symbol"></span>
+      </div>
+      <span class="block truncate text-xs text-muted">
+         <span x-text="(p.set_code || '').toUpperCase()"></span> · #<span x-text="p.collector_number"></span><span x-show="p.released_at"> · <span x-text="(p.released_at || '').slice(0, 4)"></span></span><span x-show="p.playable === false" class="text-amber-500"> · non-standard</span>
+      </span>
+    </button>
+  </template>
+</div>
+{% endmacro %}
+
+{% macro render(
+  identifier,
+  printings,
+  value=None,
+  label='',
+  label_style='',
+  title='',
+  field_name='',
+  on_change_callback=''
+) %}
+{# The payload is assembled here, server-side, so every tile value is plain JSON — including the
+   Keyrune set symbol. set_symbol (symbols.py, the same global the /search grid cards use) runs
+   once per printing here, so the icon's class formula, tooltip and rarity tint live in exactly
+   one place and the client tile only injects the finished markup. Producers may optionally
+   supply ``rarity`` so the symbol tints the way /search does. #}
+{% set payload = [] %}
+{% for p in printings %}
+  {% set _ = payload.append(dict(p, symbol=set_symbol(p.get('set_code'), p.get('rarity'), p.get('collector_number')))) %}
+{% endfor %}
+<div x-data="{
+       open: false,
+       query: '',
+       selected: {{ value | tojson | forceescape }},
+       printings: {{ payload | tojson | forceescape }},
+       get filtered() {
+         const q = this.query.trim().toLowerCase();
+         if (!q) return this.printings;
+         return this.printings.filter((p) =>
+           (p.set_name || '').toLowerCase().includes(q) ||
+           (p.set_code || '').toLowerCase().includes(q) ||
+           String(p.collector_number || '').toLowerCase().includes(q));
+       },
+       close() {
+         this.open = false;
+       },
+       choose(el) {
+         this.close();
+         this.selected = el.dataset.sid;
+         if (el.dataset.label) this.$refs.printingLabel.innerHTML = el.dataset.label;
+       },
+     }"
+     class="relative group"
+     {# Escape closes the picker and stops there — when this sits inside another modal (the
+        deck-card editor), the outer dialog must not close in the same keystroke. When closed,
+        the event keeps bubbling so an enclosing dialog still gets it. #}
+     @keydown.escape="if (open) { close(); $event.stopPropagation(); }"
+     x-init="$watch('selected', (newValue, oldValue) => {
+       {{ on_change_callback }};
+     }); $watch('open', (isOpen) => { if (!isOpen) query = ''; })">
+   <button type="button" @click="open ? close() : open = true" aria-describedby="{{ identifier }}-tooltip"
+           class="{{ label_style }} flex flex-nowrap items-center gap-1">
+     <span x-ref="printingLabel" class="flex flex-nowrap items-center gap-1 min-w-0">{{ label }}</span>
+     <span class="shrink-0 ml-auto">▾</span>
+   </button>
+   {% if title %}
+   <span id="{{ identifier }}-tooltip" class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2
+     rounded-lg bg-black px-2.5 py-1 text-xs text-white opacity-0 transition text-center
+     group-hover:opacity-100" role="tooltip">{{ title }}</span>
+   {% endif %}
+   {% if field_name %}
+   <input type="hidden" name="{{ field_name }}" :value="selected" />
+   {% endif %}
+   {# The dialog is the shared modal (reusables/modal.html): bottom sheet on mobile, centred
+      card on md and up — the same chrome every other dialog in the app uses. Every close path
+      (backdrop click, Escape, the modal's own close button) sets ``open`` false, and the
+      watcher in x-init above turns that into a search reset. Escape is intercepted on the
+      root element first, so an enclosing modal (the deck-card editor) isn't closed by the
+      same keystroke. #}
+   {% call modal.render('Choose the printing', x_show='open', width='max-w-3xl') %}
+     {% if not printings %}
+     <p class="text-sm text-muted">No printings of this card to choose from.</p>
+     {% else %}
+     {# Search: sifts the grid by full set name, set code or collector number. #}
+     <div class="flex justify-center">
+       <input type="search" x-model="query" id="{{ identifier }}-search"
+              aria-label="Search printings by set, set code or collector number"
+              placeholder="Search set, code or number…"
+              class="w-full sm:max-w-sm rounded-lg bg-surface-2 border border-edge px-3 py-1.5 text-sm
+                     placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent">
+     </div>
+     <div class="mt-3" x-show="filtered.length > 0">
+       {{ grid('filtered', handler='choose', current='selected') }}
+     </div>
+     <p x-show="filtered.length === 0" class="mt-3 text-center text-sm text-muted">
+       No printings match your search.
+     </p>
+     {% endif %}
+   {% endcall %}
+ </div>
+{% endmacro %}

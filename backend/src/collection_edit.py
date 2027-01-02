@@ -257,7 +257,7 @@ async def move_stacks_location(
             CollectionCard.scryfall_id.in_([card.scryfall_id for card in stacks_to_move])
         )
     )).all()
-    location = await session.get(Location, location_id)
+    location = await session.get(Location, location_id) if location_id is not None else None
     into_deck = bool(location and location.type == "deck" and deck_card_creation_check)
     # What the deck already holds, counted before anything moves, so the copies arriving now can
     # be told apart from the ones that were already filling its list (#490).
